@@ -436,7 +436,7 @@ export default function OverviewPage({ navigate }: { navigate: (r: Route) => voi
           <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line/70 pt-4 text-xs text-slate-500">
             <span className="inline-flex items-center gap-1.5">
               <CheckCircle2 className="h-3.5 w-3.5 text-proof-400" />
-              100% on-device vault
+              On-device local vault
             </span>
             <span className="inline-flex items-center gap-1.5">
               <CheckCircle2 className="h-3.5 w-3.5 text-proof-400" />

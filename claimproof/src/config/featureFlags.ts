@@ -63,7 +63,7 @@ export interface FeatureFlags {
   operatorProfiles: boolean;
   /** Courier Handover Custody Proof PDF with digital signature pad & pickup agent photo. */
   handoverCustodyPdf: boolean;
-  /** 100% local marketplace settlement CSV reconciliation & discrepancy detector. */
+  /** Local-only marketplace settlement CSV reconciliation & discrepancy detector. */
   settlementReconciliation: boolean;
   /** Local high-return SKU & courier risk analytics leaderboards. */
   riskAnalytics: boolean;

@@ -57,19 +57,21 @@ export const ForensicsPanel = memo(function ForensicsPanel({
   }
 
   return (
-    <Card className="space-y-3 p-4" data-testid="forensics-panel">
-      <div className="font-display text-sm font-bold text-white">{t('forensics.title')}</div>
+    <Card className="space-y-3 p-4" data-testid="capture-details-panel">
+      <div className="font-display text-sm font-bold text-white">{t('captureDetails.title')}</div>
 
       {isFeatureEnabled('weighingScale') && (
         <div className="space-y-1">
           <div className="flex items-center justify-between text-[11px] text-slate-400">
-            <span>{t('forensics.weightLabel')}</span>
+            <span>{t('captureDetails.weightLabel')}</span>
             <button
               type="button"
               onClick={onToggleScale}
               className="text-[10px] font-semibold text-proof-300 hover:underline"
             >
-              {scaleConnected ? t('forensics.scaleDisconnect') : t('forensics.scaleConnect')}
+              {scaleConnected
+                ? t('captureDetails.scaleDisconnect')
+                : t('captureDetails.scaleConnect')}
             </button>
           </div>
           <input
@@ -80,7 +82,7 @@ export const ForensicsPanel = memo(function ForensicsPanel({
             onChange={(e) => onWeightChange(e.target.value)}
             placeholder="e.g. 420"
             className="w-full rounded-lg border border-line bg-ink-900 px-2.5 py-1.5 font-mono text-xs text-slate-100"
-            data-testid="forensics-weight-input"
+            data-testid="capture-weight-input"
           />
         </div>
       )}
@@ -89,7 +91,7 @@ export const ForensicsPanel = memo(function ForensicsPanel({
         <>
           <div className="space-y-1">
             <div className="flex items-center justify-between text-[11px] text-slate-400">
-              <span>{t('forensics.sealLabel')}</span>
+              <span>{t('captureDetails.sealLabel')}</span>
               {returnMode && linkedDispatch?.sealId && sealId.trim() && (
                 <Badge
                   tone={
@@ -106,12 +108,12 @@ export const ForensicsPanel = memo(function ForensicsPanel({
               onChange={(e) => onSealChange(e.target.value.toUpperCase())}
               placeholder="e.g. BAG-88412"
               className="w-full rounded-lg border border-line bg-ink-900 px-2.5 py-1.5 font-mono text-xs text-slate-100"
-              data-testid="forensics-seal-input"
+              data-testid="capture-seal-input"
             />
           </div>
 
           <div className="space-y-1">
-            <span className="text-[11px] text-slate-400">{t('forensics.itemScanLabel')}</span>
+            <span className="text-[11px] text-slate-400">{t('captureDetails.itemScanLabel')}</span>
             <div className="flex gap-1.5">
               <input
                 type="text"
@@ -145,13 +147,13 @@ export const ForensicsPanel = memo(function ForensicsPanel({
 
       {isFeatureEnabled('operatorProfiles') && operators.length > 0 && (
         <div className="space-y-1">
-          <span className="text-[11px] text-slate-400">{t('forensics.operatorLabel')}</span>
+          <span className="text-[11px] text-slate-400">{t('captureDetails.operatorLabel')}</span>
           <select
             value={activeOperatorId}
             onChange={(e) => onOperatorChange(e.target.value ? Number(e.target.value) : '')}
             className="w-full rounded-lg border border-line bg-ink-900 px-2.5 py-1.5 text-xs text-slate-100"
           >
-            <option value="">{t('forensics.operatorNone')}</option>
+            <option value="">{t('captureDetails.operatorNone')}</option>
             {operators.map((op) => (
               <option key={op.id} value={op.id}>
                 {op.name} ({op.role})

@@ -1,15 +1,15 @@
 import { expect, test } from '@playwright/test';
 
 test.describe('Phase 2 Competitive Upgrades', () => {
-  test('Recorder shows Forensics panel (weight, security seal, item/IMEI scan)', async ({
+  test('Recorder shows Evidence Capture Details panel (weight, security seal, item/IMEI scan)', async ({
     page
   }) => {
     await page.goto('/#/recorder');
-    const panel = page.getByTestId('forensics-panel');
+    const panel = page.getByTestId('capture-details-panel');
     await expect(panel).toBeVisible();
-    await page.getByTestId('forensics-weight-input').fill('420');
-    await page.getByTestId('forensics-seal-input').fill('BAG-88412');
-    await expect(page.getByTestId('forensics-seal-input')).toHaveValue('BAG-88412');
+    await page.getByTestId('capture-weight-input').fill('420');
+    await page.getByTestId('capture-seal-input').fill('BAG-88412');
+    await expect(page.getByTestId('capture-seal-input')).toHaveValue('BAG-88412');
   });
 
   test('Vault shows Operators & Shift KPIs panel and lets seller add a local operator', async ({

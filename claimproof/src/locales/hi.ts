@@ -673,21 +673,21 @@ export const hi: Record<I18nKey, string> = {
   'footer.takeTour': '1-मिनट टूर देखें',
 
   // ==========================================
-  // Phase 2: Forensics (Scale, Seal, IMEI/Serial)
+  // Phase 2: Capture Details (Scale, Seal, IMEI/Serial)
   // ==========================================
-  'forensics.title': 'फ़ॉरेंसिक कैप्चर विवरण',
-  'forensics.weightLabel': 'पार्सल वजन (ग्राम)',
-  'forensics.scaleConnect': 'USB काँटा जोड़ें',
-  'forensics.scaleDisconnect': 'काँटा हटाएँ',
-  'forensics.scaleConnected': 'USB वेइंग स्केल जुड़ गया',
-  'forensics.scaleUnsupported':
+  'captureDetails.title': 'साक्ष्य कैप्चर विवरण',
+  'captureDetails.weightLabel': 'पार्सल वजन (ग्राम)',
+  'captureDetails.scaleConnect': 'USB काँटा जोड़ें',
+  'captureDetails.scaleDisconnect': 'काँटा हटाएँ',
+  'captureDetails.scaleConnected': 'USB वेइंग स्केल जुड़ गया',
+  'captureDetails.scaleUnsupported':
     'इस ब्राउज़र में Web Serial उपलब्ध नहीं है। Chrome/Edge उपयोग करें या वजन मैन्युअली लिखें।',
-  'forensics.scaleError': 'वेइंग स्केल त्रुटि',
-  'forensics.sealLabel': 'सिक्योरिटी बैग / टैगलूप सील ID',
-  'forensics.itemScanLabel': 'आइटम / SKU / IMEI स्कैन',
-  'forensics.duplicateSerial': 'यह IMEI या सीरियल नंबर इस पार्सल में पहले ही स्कैन हो चुका है।',
-  'forensics.operatorLabel': 'सक्रिय ऑपरेटर',
-  'forensics.operatorNone': 'अचयनित',
+  'captureDetails.scaleError': 'वेइंग स्केल त्रुटि',
+  'captureDetails.sealLabel': 'सिक्योरिटी बैग / टैगलूप सील ID',
+  'captureDetails.itemScanLabel': 'आइटम / SKU / IMEI स्कैन',
+  'captureDetails.duplicateSerial': 'यह IMEI या सीरियल नंबर इस पार्सल में पहले ही स्कैन हो चुका है।',
+  'captureDetails.operatorLabel': 'सक्रिय ऑपरेटर',
+  'captureDetails.operatorNone': 'अचयनित',
 
   // ==========================================
   // Phase 2: Courier Handover Custody Proof PDF

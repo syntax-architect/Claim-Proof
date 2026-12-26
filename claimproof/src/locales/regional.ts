@@ -29,8 +29,8 @@ export const REGIONAL_PACKS: Record<RegionalLocaleCode, RegionalPackMeta> = {
       'nav.vault': 'સબૂત વોલ્ટ',
       'nav.verify': 'પ્રૂફ ચકાસો',
       'commands.toolbarButton': 'કમાન્ડ શીટ',
-      'forensics.title': 'ફોરેન્સિક વિગતો',
-      'forensics.weightLabel': 'પાર્સલ વજન (ગ્રામ)',
+      'captureDetails.title': 'પુરાવા વિગતો',
+      'captureDetails.weightLabel': 'પાર્સલ વજન (ગ્રામ)',
       'common.save': 'સાચવો',
       'common.cancel': 'રદ કરો'
     }
@@ -48,8 +48,8 @@ export const REGIONAL_PACKS: Record<RegionalLocaleCode, RegionalPackMeta> = {
       'nav.vault': 'पुरावा व्हॉल्ट',
       'nav.verify': 'पुरावा तपासा',
       'commands.toolbarButton': 'कमांड शीट',
-      'forensics.title': 'फॉरेन्सिक तपशील',
-      'forensics.weightLabel': 'पार्सल वजन (ग्रॅम)',
+      'captureDetails.title': 'पुरावा तपशील',
+      'captureDetails.weightLabel': 'पार्सल वजन (ग्रॅम)',
       'common.save': 'जतन करा',
       'common.cancel': 'रद्द करा'
     }
@@ -67,8 +67,8 @@ export const REGIONAL_PACKS: Record<RegionalLocaleCode, RegionalPackMeta> = {
       'nav.vault': 'ஆதார வால்ட்',
       'nav.verify': 'சான்று சரிபார்க்க',
       'commands.toolbarButton': 'கட்டளை தாள்',
-      'forensics.title': 'தடயவியல் விவரங்கள்',
-      'forensics.weightLabel': 'பார்சல் எடை (கிராம்)',
+      'captureDetails.title': 'ஆதார விவரங்கள்',
+      'captureDetails.weightLabel': 'பார்சல் எடை (கிராம்)',
       'common.save': 'சேமி',
       'common.cancel': 'ரத்து செய்'
     }
@@ -86,8 +86,8 @@ export const REGIONAL_PACKS: Record<RegionalLocaleCode, RegionalPackMeta> = {
       'nav.vault': 'సాక్ష్య వాల్ట్',
       'nav.verify': 'ఆధారం తనిఖీ',
       'commands.toolbarButton': 'కమాండ్ షీట్',
-      'forensics.title': 'ఫోరెన్సిక్ వివరాలు',
-      'forensics.weightLabel': 'పార్శిల్ బరువు (గ్రాములు)',
+      'captureDetails.title': 'సాక్ష్య వివరాలు',
+      'captureDetails.weightLabel': 'పార్శిల్ బరువు (గ్రాములు)',
       'common.save': 'సేవ్ చేయండి',
       'common.cancel': 'రద్దు చేయండి'
     }
@@ -105,8 +105,8 @@ export const REGIONAL_PACKS: Record<RegionalLocaleCode, RegionalPackMeta> = {
       'nav.vault': 'প্রমাণ ভল্ট',
       'nav.verify': 'প্রমাণ যাচাই',
       'commands.toolbarButton': 'কমান্ড শিট',
-      'forensics.title': 'ফরেনসিক বিবরণ',
-      'forensics.weightLabel': 'পার্সেল ওজন (গ্রাম)',
+      'captureDetails.title': 'প্রমাণ বিবরণ',
+      'captureDetails.weightLabel': 'পার্সেল ওজন (গ্রাম)',
       'common.save': 'সংরক্ষণ',
       'common.cancel': 'বাতিল'
     }

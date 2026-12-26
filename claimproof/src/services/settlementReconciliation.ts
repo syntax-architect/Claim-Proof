@@ -1,4 +1,4 @@
-/* SABOOT Suite — 100% Local Marketplace Settlement CSV Reconciliation.
+/* SABOOT Suite — Local-Only Marketplace Settlement CSV Reconciliation.
  * Parses seller settlement CSVs (Meesho, Flipkart, Amazon, custom) entirely in
  * browser memory with zero bank logins or cloud uploads. All currency math uses
  * strictly integer paise (Rule 8).

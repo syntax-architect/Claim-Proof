@@ -2,7 +2,7 @@
  *
  * IMPORTANT LEGAL GUARDRAIL:
  * Always clearly labeled as a DRAFT TEMPLATE requiring legal counsel review before
- * any court, tribunal, or consumer-forum filing. Never claims guaranteed admissibility.
+ * any court, tribunal, or consumer-forum filing. Never claims automatic admissibility.
  */
 
 import { BRAND } from '../config/brand';

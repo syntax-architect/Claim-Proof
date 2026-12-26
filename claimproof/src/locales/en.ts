@@ -485,7 +485,7 @@ export const en = {
   // ==========================================
   'verify.title': 'Verify Proof Integrity',
   'verify.subtitle':
-    'Check any packing or return unboxing video against its SHA-256 fingerprint — 100% offline with zero uploads.',
+    'Check any packing or return unboxing video against its SHA-256 fingerprint — offline with zero uploads.',
   'verify.badge.zeroUpload': 'ZERO UPLOAD',
   'verify.privacyNote': 'Files are hashed inside your browser and never leave this device.',
   'verify.disabledNotice': 'Offline SHA-256 verification is disabled via feature flag.',
@@ -673,21 +673,21 @@ export const en = {
   'footer.takeTour': 'Take 1-min tour',
 
   // ==========================================
-  // Phase 2: Forensics (Scale, Seal, IMEI/Serial)
+  // Phase 2: Capture Details (Scale, Seal, IMEI/Serial)
   // ==========================================
-  'forensics.title': 'Forensic Capture Details',
-  'forensics.weightLabel': 'Parcel Weight (grams)',
-  'forensics.scaleConnect': 'Connect USB Scale',
-  'forensics.scaleDisconnect': 'Disconnect Scale',
-  'forensics.scaleConnected': 'USB weighing scale connected',
-  'forensics.scaleUnsupported':
+  'captureDetails.title': 'Evidence Capture Details',
+  'captureDetails.weightLabel': 'Parcel Weight (grams)',
+  'captureDetails.scaleConnect': 'Connect USB Scale',
+  'captureDetails.scaleDisconnect': 'Disconnect Scale',
+  'captureDetails.scaleConnected': 'USB weighing scale connected',
+  'captureDetails.scaleUnsupported':
     'Web Serial is not supported in this browser. Use Chrome/Edge or enter grams manually.',
-  'forensics.scaleError': 'Weighing scale error',
-  'forensics.sealLabel': 'Security Bag / Tagloop Seal ID',
-  'forensics.itemScanLabel': 'Item / SKU / IMEI Scan',
-  'forensics.duplicateSerial': 'This IMEI or serial number was already scanned for this parcel.',
-  'forensics.operatorLabel': 'Active Operator',
-  'forensics.operatorNone': 'Unassigned',
+  'captureDetails.scaleError': 'Weighing scale error',
+  'captureDetails.sealLabel': 'Security Bag / Tagloop Seal ID',
+  'captureDetails.itemScanLabel': 'Item / SKU / IMEI Scan',
+  'captureDetails.duplicateSerial': 'This IMEI or serial number was already scanned for this parcel.',
+  'captureDetails.operatorLabel': 'Active Operator',
+  'captureDetails.operatorNone': 'Unassigned',
 
   // ==========================================
   // Phase 2: Courier Handover Custody Proof PDF

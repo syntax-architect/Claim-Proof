@@ -111,7 +111,7 @@ export class RecordingPipeline {
     this.forceDemo = opts?.demoMode ?? false;
   }
 
-  /** Updates live forensic overlay fields mid-recording (e.g. live USB scale reading or seal scan). */
+  /** Updates live overlay fields mid-recording (e.g. live USB scale reading or seal scan). */
   updateOverlayMeta(patch: Partial<Pick<OverlayMeta, 'weightGrams' | 'sealId'>>): void {
     if (this.meta) {
       this.meta = { ...this.meta, ...patch };
@@ -648,7 +648,7 @@ export class RecordingPipeline {
 
     /* Cardboard box with a gentle "breathing" wobble.
        In idle/waiting state, rest the parcel cleanly lower and dimmed so
-       the WAITING FOR SCAN overlay prompt stays 100% legible. */
+       the WAITING FOR SCAN overlay prompt stays clearly legible. */
     const wobble = Math.sin(t * 1.4) * 6;
     const boxX = 400 + wobble;
     const boxY = (isIdle ? 380 : 210) + Math.cos(t * 1.1) * 4;

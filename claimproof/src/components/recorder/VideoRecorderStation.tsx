@@ -373,7 +373,7 @@ export function VideoRecorderStation({ className }: { className?: string }) {
   const [secondaryCamId, setSecondaryCamId] = useState<string>('');
   const [pipActive, setPipActive] = useState(false);
 
-  // Phase 2 Forensic Controls (Weight Scale, Security Seal, Item/IMEI Scans, Active Operator)
+  // Phase 2 Capture Detail Controls (Weight Scale, Security Seal, Item/IMEI Scans, Active Operator)
   const operators = useLiveQuery(() => db.operators.toArray(), []) ?? [];
   const [weightGrams, setWeightGrams] = useState<string>('');
   const [scaleHandle, setScaleHandle] = useState<ScaleConnectionHandle | null>(null);
@@ -1572,16 +1572,16 @@ export function VideoRecorderStation({ className }: { className?: string }) {
       return;
     }
     if (!isWebSerialSupported()) {
-      toast.warn(t('forensics.scaleUnsupported'));
+      toast.warn(t('captureDetails.scaleUnsupported'));
       return;
     }
     void connectSerialScale(
       (reading) => setWeightGrams(String(reading.grams)),
-      (msg) => toast.error(t('forensics.scaleError'), msg)
+      (msg) => toast.error(t('captureDetails.scaleError'), msg)
     ).then((h) => {
       if (h) {
         setScaleHandle(h);
-        toast.success(t('forensics.scaleConnected'));
+        toast.success(t('captureDetails.scaleConnected'));
       }
     });
   }, [scaleHandle, toast, t]);
@@ -1592,7 +1592,7 @@ export function VideoRecorderStation({ className }: { className?: string }) {
       setItemScans(res.entries);
       setItemScanInput('');
     } else if (res.reason === 'duplicate_serial') {
-      toast.warn(t('forensics.duplicateSerial'));
+      toast.warn(t('captureDetails.duplicateSerial'));
     }
   }, [itemScans, itemScanInput, toast, t]);
 

@@ -1,5 +1,5 @@
 /* SABOOT Suite — Side-by-Side Dispatch vs Return Comparison Exporter.
- * Builds a single 1280×720 forensic comparison image (PNG) pairing outbound
+ * Builds a single 1280×720 side-by-side comparison image (PNG) pairing outbound
  * dispatch and inbound return evidence with IST timestamps, weights delta, and
  * security bag seal match status — ideal for portals that accept limited files.
  * Strictly client-side, zero cloud uploads, Obsidian & Champagne palette.

@@ -478,7 +478,7 @@ export async function generateClaimSummaryPdf(input: ClaimSummaryPdfInput): Prom
     y -= 10;
   }
 
-  // 5a. Weight & Security Bag Seal Forensic Check (when recorded)
+  // 5a. Weight & Security Bag Seal Check (when recorded)
   const weightCmp = compareParcelWeights(dispatchRec?.weightGrams, returnRec?.weightGrams);
   const sealMatch = compareSealIds(dispatchRec?.sealId, returnRec?.sealId);
   if (

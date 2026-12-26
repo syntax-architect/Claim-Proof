@@ -48,7 +48,7 @@ export const ROUTE_SEO: Record<string, RouteSeoMetadata> = {
   verify: {
     title: 'Verify Proof — Offline SHA-256 Video Verifier',
     description:
-      'Verify any packing or return unboxing video against its SHA-256 hash certificate 100% locally in your browser with zero uploads.',
+      'Verify any packing or return unboxing video against its SHA-256 hash certificate locally in your browser with zero uploads.',
     canonical: `https://${BRAND.domain}/#/verify`
   },
   pricing: {

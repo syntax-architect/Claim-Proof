@@ -2725,7 +2725,7 @@
     },
     {
       "key": "verify.subtitle",
-      "en": "Check any packing or return unboxing video against its SHA-256 fingerprint — 100% offline with zero uploads.",
+      "en": "Check any packing or return unboxing video against its SHA-256 fingerprint — offline with zero uploads.",
       "hi": "किसी भी पैकिंग या रिटर्न अनबॉक्सिंग वीडियो को उसके SHA-256 फ़िंगरप्रिंट से जाँचें — 100% ऑफ़लाइन, बिना अपलोड किए।",
       "status": "needs-review",
       "reviewedBy": null,
@@ -3828,100 +3828,100 @@
       "domain": "footer"
     },
     {
-      "key": "forensics.title",
-      "en": "Forensic Capture Details",
-      "hi": "फ़ॉरेंसिक कैप्चर विवरण",
+      "key": "captureDetails.title",
+      "en": "Evidence Capture Details",
+      "hi": "साक्ष्य कैप्चर विवरण",
       "status": "needs-review",
       "reviewedBy": null,
-      "domain": "forensics"
+      "domain": "captureDetails"
     },
     {
-      "key": "forensics.weightLabel",
+      "key": "captureDetails.weightLabel",
       "en": "Parcel Weight (grams)",
       "hi": "पार्सल वजन (ग्राम)",
       "status": "needs-review",
       "reviewedBy": null,
-      "domain": "forensics"
+      "domain": "captureDetails"
     },
     {
-      "key": "forensics.scaleConnect",
+      "key": "captureDetails.scaleConnect",
       "en": "Connect USB Scale",
       "hi": "USB काँटा जोड़ें",
       "status": "needs-review",
       "reviewedBy": null,
-      "domain": "forensics"
+      "domain": "captureDetails"
     },
     {
-      "key": "forensics.scaleDisconnect",
+      "key": "captureDetails.scaleDisconnect",
       "en": "Disconnect Scale",
       "hi": "काँटा हटाएँ",
       "status": "needs-review",
       "reviewedBy": null,
-      "domain": "forensics"
+      "domain": "captureDetails"
     },
     {
-      "key": "forensics.scaleConnected",
+      "key": "captureDetails.scaleConnected",
       "en": "USB weighing scale connected",
       "hi": "USB वेइंग स्केल जुड़ गया",
       "status": "needs-review",
       "reviewedBy": null,
-      "domain": "forensics"
+      "domain": "captureDetails"
     },
     {
-      "key": "forensics.scaleUnsupported",
+      "key": "captureDetails.scaleUnsupported",
       "en": "Web Serial is not supported in this browser. Use Chrome/Edge or enter grams manually.",
       "hi": "इस ब्राउज़र में Web Serial उपलब्ध नहीं है। Chrome/Edge उपयोग करें या वजन मैन्युअली लिखें।",
       "status": "needs-review",
       "reviewedBy": null,
-      "domain": "forensics"
+      "domain": "captureDetails"
     },
     {
-      "key": "forensics.scaleError",
+      "key": "captureDetails.scaleError",
       "en": "Weighing scale error",
       "hi": "वेइंग स्केल त्रुटि",
       "status": "needs-review",
       "reviewedBy": null,
-      "domain": "forensics"
+      "domain": "captureDetails"
     },
     {
-      "key": "forensics.sealLabel",
+      "key": "captureDetails.sealLabel",
       "en": "Security Bag / Tagloop Seal ID",
       "hi": "सिक्योरिटी बैग / टैगलूप सील ID",
       "status": "needs-review",
       "reviewedBy": null,
-      "domain": "forensics"
+      "domain": "captureDetails"
     },
     {
-      "key": "forensics.itemScanLabel",
+      "key": "captureDetails.itemScanLabel",
       "en": "Item / SKU / IMEI Scan",
       "hi": "आइटम / SKU / IMEI स्कैन",
       "status": "needs-review",
       "reviewedBy": null,
-      "domain": "forensics"
+      "domain": "captureDetails"
     },
     {
-      "key": "forensics.duplicateSerial",
+      "key": "captureDetails.duplicateSerial",
       "en": "This IMEI or serial number was already scanned for this parcel.",
       "hi": "यह IMEI या सीरियल नंबर इस पार्सल में पहले ही स्कैन हो चुका है।",
       "status": "needs-review",
       "reviewedBy": null,
-      "domain": "forensics"
+      "domain": "captureDetails"
     },
     {
-      "key": "forensics.operatorLabel",
+      "key": "captureDetails.operatorLabel",
       "en": "Active Operator",
       "hi": "सक्रिय ऑपरेटर",
       "status": "needs-review",
       "reviewedBy": null,
-      "domain": "forensics"
+      "domain": "captureDetails"
     },
     {
-      "key": "forensics.operatorNone",
+      "key": "captureDetails.operatorNone",
       "en": "Unassigned",
       "hi": "अचयनित",
       "status": "needs-review",
       "reviewedBy": null,
-      "domain": "forensics"
+      "domain": "captureDetails"
     },
     {
       "key": "custody.openButton",
@@ -6122,70 +6122,6 @@
       "status": "needs-review",
       "reviewedBy": null,
       "domain": "settings"
-    },
-    {
-      "key": "volumetric.divisorLabel",
-      "en": "Divisor",
-      "hi": "डिवाइज़र",
-      "status": "needs-review",
-      "reviewedBy": null,
-      "domain": "volumetric"
-    },
-    {
-      "key": "volumetric.slabGramsLabel",
-      "en": "Billing slab (g)",
-      "hi": "बिलिंग स्लैब (g)",
-      "status": "needs-review",
-      "reviewedBy": null,
-      "domain": "volumetric"
-    },
-    {
-      "key": "volumetric.ratePerSlabLabel",
-      "en": "Rate / slab (₹, optional)",
-      "hi": "दर / स्लैब (₹, वैकल्पिक)",
-      "status": "needs-review",
-      "reviewedBy": null,
-      "domain": "volumetric"
-    },
-    {
-      "key": "volumetric.ratePlaceholder",
-      "en": "From carrier rate card",
-      "hi": "कैरियर रेट कार्ड से",
-      "status": "needs-review",
-      "reviewedBy": null,
-      "domain": "volumetric"
-    },
-    {
-      "key": "volumetric.breakdown",
-      "en": "Vol: {volumetric}g · Raw: {raw}g · Expected slab: {expectedSlab}g · Billed slab: {actualSlab}g · Overcharged slabs: {slabs}",
-      "hi": "वॉल्यूम: {volumetric}g · कच्चा वजन: {raw}g · अपेक्षित स्लैब: {expectedSlab}g · बिल किया स्लैब: {actualSlab}g · अतिरिक्त स्लैब: {slabs}",
-      "status": "needs-review",
-      "reviewedBy": null,
-      "domain": "volumetric"
-    },
-    {
-      "key": "volumetric.sameSlabZero",
-      "en": "Same {slab}g billing slab — ₹0 slab overcharge (no dispute needed)",
-      "hi": "एक ही {slab}g बिलिंग स्लैब — ₹0 स्लैब ओवरचार्ज (विवाद की आवश्यकता नहीं)",
-      "status": "needs-review",
-      "reviewedBy": null,
-      "domain": "volumetric"
-    },
-    {
-      "key": "volumetric.estimatedOvercharge",
-      "en": "Est. overcharge: {amount}",
-      "hi": "अनुमानित ओवरचार्ज: {amount}",
-      "status": "needs-review",
-      "reviewedBy": null,
-      "domain": "volumetric"
-    },
-    {
-      "key": "volumetric.enterRateHint",
-      "en": "Enter your carrier rate per slab above to estimate ₹ overcharge.",
-      "hi": "₹ ओवरचार्ज जानने के लिए ऊपर अपने कैरियर रेट कार्ड से स्लैब दर दर्ज करें।",
-      "status": "needs-review",
-      "reviewedBy": null,
-      "domain": "volumetric"
     }
   ]
 }

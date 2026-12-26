@@ -213,7 +213,7 @@ export function runClaimPreflightAudit(input: ClaimPreflightInput): ClaimPreflig
     });
   }
 
-  // 8. Weight delta forensic check (when weight recorded)
+  // 8. Weight delta check (when weight recorded)
   const weightCmp = compareParcelWeights(dispatchRec?.weightGrams, returnRec?.weightGrams);
   if (weightCmp.status === 'mismatch') {
     checks.push({

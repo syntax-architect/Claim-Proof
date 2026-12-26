@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import {
   b64url,
@@ -17,8 +19,20 @@ import {
   SUBSCRIPTION_GRACE_PERIOD_DAYS,
   RAZORPAY_DOC_CITATIONS
 } from './pure.ts';
-import devKeys from '../../../scripts/.license-dev-keys.json';
 import { LICENSE_JWT_PUBLIC_JWK, LICENSE_JWT_KID } from '../../../src/lib/licenseKeys';
+
+interface DevKeysFile {
+  pub: JsonWebKey;
+  priv: JsonWebKey;
+}
+
+const cwdKeysPath = resolve(process.cwd(), 'scripts/.license-dev-keys.json');
+const devKeysPath = existsSync(cwdKeysPath)
+  ? cwdKeysPath
+  : resolve(__dirname, '../../../scripts/.license-dev-keys.json');
+const devKeys: DevKeysFile | null = existsSync(devKeysPath)
+  ? (JSON.parse(readFileSync(devKeysPath, 'utf8')) as DevKeysFile)
+  : null;
 
 function base64UrlToBytes(s: string): Uint8Array {
   const b64 = s.replace(/-/g, '+').replace(/_/g, '/');
@@ -201,8 +215,8 @@ describe('Pure License & Webhook Utilities', () => {
       });
     });
 
-    it('signs and generates offline-verifiable ES256 token matching public key', async () => {
-      const privateJwk = devKeys.priv as JsonWebKey;
+    it.skipIf(!devKeys)('signs and generates offline-verifiable ES256 token matching public key', async () => {
+      const privateJwk = devKeys!.priv;
       const token = await buildAndSignLicenseJwt(payloadParams, privateJwk, { kid: LICENSE_JWT_KID });
 
       const parts = token.split('.');
@@ -228,8 +242,8 @@ describe('Pure License & Webhook Utilities', () => {
       expect(isValid).toBe(true);
     });
 
-    it('rejects verification if token payload has been tampered with', async () => {
-      const privateJwk = devKeys.priv as JsonWebKey;
+    it.skipIf(!devKeys)('rejects verification if token payload has been tampered with', async () => {
+      const privateJwk = devKeys!.priv;
       const token = await buildAndSignLicenseJwt(payloadParams, privateJwk, { kid: LICENSE_JWT_KID });
 
       const [h, p, s] = token.split('.');
@@ -299,9 +313,9 @@ describe('Pure License & Webhook Utilities', () => {
     });
   });
 
-  describe('processRazorpayWebhook with Recorded Sample Payloads', () => {
+  describe.skipIf(!devKeys)('processRazorpayWebhook with Recorded Sample Payloads', () => {
     const secret = 'webhook_secret_sub_test';
-    const privateJwk = devKeys.priv as JsonWebKey;
+    const privateJwk = devKeys?.priv as JsonWebKey;
 
     async function computeSig(body: string): Promise<string> {
       const key = await crypto.subtle.importKey(

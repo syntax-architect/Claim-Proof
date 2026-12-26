@@ -2,7 +2,7 @@
  * Computes SHA-256 tamper-evidence hashes for every local recording, links each
  * clip to the previous clip via a local hash chain, exports portable
  * verification.json certificates, and verifies any video against its certificate
- * or expected hash 100% locally in the browser (zero cloud uploads).
+ * or expected hash locally in the browser (zero cloud uploads).
  */
 
 import { BRAND } from '../config/brand';

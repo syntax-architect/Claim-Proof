@@ -16,7 +16,7 @@ export interface RecordingTimerHudProps {
 /**
  * Isolated REC timer and estimated file-size HUD ticker.
  * Manages its own 1s interval so timer ticks never re-render the rest of
- * VideoRecorderStation (forensics form, photo slots, recent recordings, toolbar).
+ * VideoRecorderStation (capture details form, photo slots, recent recordings, toolbar).
  */
 export const RecordingTimerHud = memo(function RecordingTimerHud({
   startedAt,

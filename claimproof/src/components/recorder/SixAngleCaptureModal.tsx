@@ -27,7 +27,7 @@ export function SixAngleCaptureModal({
   const previewsRef = useRef<Partial<Record<AngleSlotId, string>>>({});
   previewsRef.current = previews;
 
-  // Guarantee all created object URLs are revoked when modal closes or unmounts
+  // Ensure all created object URLs are revoked when modal closes or unmounts
   useEffect(() => {
     if (open) return;
     const current = previewsRef.current;

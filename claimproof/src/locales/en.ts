@@ -280,7 +280,7 @@ export const en = {
   'pricing.planFreeTitle': 'Free Tier',
   'pricing.planFreePrice': '₹0 / month',
   'pricing.planFreeDesc':
-    'Basic label cropping and 10 video recordings per day. Ideal for new sellers starting out.',
+    'Basic label cropping (15/day) and 5 video recordings per day. Ideal for new sellers starting out.',
   'pricing.planStarterTitle': 'Starter',
   'pricing.planStarterPrice': '₹349 / month',
   'pricing.planStarterDesc':

@@ -219,7 +219,7 @@ The browser-based shipping label parser, vector cropper, and warehouse manifest 
    - Verify no barcode clipping, crisp 203 DPI contrast, and scan printed label with a barcode gun.
 6. **Free Tier Quota Check**:
    - Under Free Tier, attempt to crop 41 labels in a single day.
-   - Verify Paywall Modal appears: "Free plan allows 40 cropped labels per day".
+   - Verify Paywall Modal appears: "Free plan allows 15 cropped labels per day".
 
 ### 4.4 Automated Test Status & Gap Analysis
 - **Existing Automated Tests**:
@@ -270,7 +270,7 @@ The browser-based shipping label parser, vector cropper, and warehouse manifest 
 | `LBL-09` | Courier Handover Manifest generation and mathematical audit | Auto/Man | `pdfLabelProcessor.ts` | No | **Yes** | |
 | `LBL-10` | 4×6 thermal print output margin and barcode scan check | Manual | `SmartLabelWorkbench.tsx` | **Yes** | **Yes** | |
 | `LBL-11` | Unicode / Hindi address text handling without font crash | Manual | `pdfLabelProcessor.ts` | No | **Yes** | |
-| `LBL-12` | 40-label daily free quota enforcement and paywall trigger | Auto/Man | `quota.ts` | No | No | |
+| `LBL-12` | 15-label daily free quota enforcement and paywall trigger | Auto/Man | `quota.ts` | No | No | |
 
 ---
 
@@ -307,7 +307,7 @@ The offline-first, zero-server verification licensing engine (`claimproof/src/li
    - Verify token activates successfully, binding current machine fingerprint.
 5. **Deactivation & Plan Reversion**:
    - Click "Deactivate License" in Settings. Confirm modal.
-   - Verify app immediately reverts to Free Tier quotas (40 labels/day, 10 recordings/day).
+   - Verify app immediately reverts to Free Tier quotas (15 labels/day, 5 recordings/day).
 
 ### 5.4 Automated Test Status & Gap Analysis
 - **Existing Automated Tests**:
@@ -356,7 +356,7 @@ The offline-first, zero-server verification licensing engine (`claimproof/src/li
 ## 6. Feature 5: Offline Architecture & Quota Engine (Risk Rank #5 - MEDIUM)
 
 ### 6.1 Description & Implementation
-The offline-first operational foundation (`claimproof/src/db/schema.ts`, `claimproof/src/lib/quota.ts`, `claimproof/src/lib/dateUtils.ts`, `claimproof/src/services/telemetry.ts`). Powered by Dexie IndexedDB across 9 local stores. Tracks daily consumables and enforces Free Tier limits (40 labels/day, 10 recordings/day) reset daily at midnight IST (`Asia/Kolkata`). Guarantees zero sensitive data leakage and zero network calls during core operations.
+The offline-first operational foundation (`claimproof/src/db/schema.ts`, `claimproof/src/lib/quota.ts`, `claimproof/src/lib/dateUtils.ts`, `claimproof/src/services/telemetry.ts`). Powered by Dexie IndexedDB across 9 local stores. Tracks daily consumables and enforces Free Tier limits (15 labels/day, 5 recordings/day) reset daily at midnight IST (`Asia/Kolkata`). Guarantees zero sensitive data leakage and zero network calls during core operations.
 
 ### 6.2 Concrete Failure Modes
 1. **Network Leakage During Processing**: PDF parsing, cropping, or recording making unexpected external network calls (violating privacy guarantee).
@@ -371,9 +371,9 @@ The offline-first operational foundation (`claimproof/src/db/schema.ts`, `claimp
    - Perform complete daily loop: drag-and-drop label PDF, crop 4×6, record AWB packing clip, save to vault, open ClaimRadar.
    - Verify 0 network requests occurred across all actions.
 2. **Quota Reset at Midnight IST**:
-   - Seed today's usage to 40 labels and 10 recordings. Verify paywall blocks further actions.
+   - Seed today's usage to 15 labels and 5 recordings. Verify paywall blocks further actions.
    - Advance OS clock past midnight IST (e.g. 00:05 AM IST). Refresh page.
-   - Verify usage counters cleanly roll over to 0/40 and 0/10.
+   - Verify usage counters cleanly roll over to 0/15 and 0/5.
 3. **Multi-Tab Concurrency**:
    - Open SABOOT in Tab A and Tab B.
    - Crop 10 labels in Tab A. Switch to Tab B; verify quota counter reflects 10 used.
@@ -431,7 +431,7 @@ The offline-first operational foundation (`claimproof/src/db/schema.ts`, `claimp
 ## 7. Feature 6: ClaimRadar Pro (Risk Rank #6 - MEDIUM)
 
 ### 7.1 Description & Implementation
-Dispute proof management studio (`claimproof/src/services/claimEngine.ts`, `claimproof/src/lib/claimRules.ts`, `claimproof/src/components/claims/ClaimRadarDashboard.tsx`, `claimproof/src/components/claims/ClaimEvidenceModal.tsx`). Tracks marketplace claim filing deadlines with live countdown timers (Meesho SAFE: 72h, Flipkart SPF: 14 days, Amazon SAFE-T: 30 days, AJIO/Snapdeal/Myntra: 72h). Cross-references Return Unboxing recordings against original outbound Dispatch packing clips within a 10-day lookback window, generating 1-click tailored dispute text for seller support tickets.
+Dispute proof management studio (`claimproof/src/services/claimEngine.ts`, `claimproof/src/lib/claimRules.ts`, `claimproof/src/components/claims/ClaimRadarDashboard.tsx`, `claimproof/src/components/claims/ClaimEvidenceModal.tsx`). Tracks marketplace claim filing deadlines with live countdown timers (Meesho SAFE: 72h `UNVERIFIED`, Flipkart SPF: 14 days `UNVERIFIED`, Amazon SAFE-T: 15 days verified `2026-12-26`, AJIO/Snapdeal/Myntra: 72h `UNVERIFIED`). Cross-references Return Unboxing recordings against original outbound Dispatch packing clips within a 10-day lookback window, generating 1-click tailored dispute text for seller support tickets.
 
 ### 7.2 Concrete Failure Modes
 1. **Marketplace Window Drift**: Marketplace updates policy (e.g. Meesho shortens window to 48 hours), but app displays outdated 72h window. *(Note: All windows are marked `[needs verification]` in SPEC.md).*
@@ -464,7 +464,7 @@ Dispute proof management studio (`claimproof/src/services/claimEngine.ts`, `clai
 ### 7.4 Automated Test Status & Gap Analysis
 - **Existing Automated Tests**:
   - `claimproof/src/lib/claimRules.test.ts` (13 tests):
-    - `returns correct claim window hours for Meesho (72), Flipkart (336), Amazon (720)`
+    - `returns correct claim window hours for Meesho (72), Flipkart (336), Amazon (360)`
     - `calculates claim deadlines accurately from timestamp`
     - `builds valid ClaimItem from return flag detail`
   - `claimproof/src/services/claimEngine.test.ts` (7 tests):
@@ -492,7 +492,7 @@ Dispute proof management studio (`claimproof/src/services/claimEngine.ts`, `clai
 | Test Case ID | Test Case Title | Type | Target Component | Real H/W? | Real PDF? | Status |
 | :--- | :--- | :---: | :--- | :---: | :---: | :---: |
 | `CLM-01` | Return flag ingestion into Dexie `claims` table | Auto/Man | `claimRules.ts` | No | No | |
-| `CLM-02` | Deadline countdown precision for Meesho (72h), Flipkart (14d), Amazon (30d) | Auto/Man | `claimRules.ts` | No | No | |
+| `CLM-02` | Deadline countdown precision for Meesho (72h), Flipkart (14d), Amazon (15d) | Auto/Man | `claimRules.ts` | No | No | |
 | `CLM-03` | Dispatch-to-return side-by-side evidence matching by AWB | Auto/Man | `claimEngine.ts` | No | No | |
 | `CLM-04` | Order ID fallback matching when AWB differs | Auto | `claimEngine.ts` | No | No | |
 | `CLM-05` | Tailored dispute dossier text generation across marketplaces | Auto/Man | `claimEngine.ts` | No | No | |
@@ -622,7 +622,7 @@ To ensure warehouse-grade reliability, testing cannot rely solely on synthetic b
 | | `LBL-09` | Courier Handover Manifest generation & math audit | Unit | **Yes** (Real PDFs) | |
 | | `LBL-10` | 4×6 thermal print margin & barcode scannability | **Missing** | **Yes** (Printer/Gun) | |
 | | `LBL-11` | Unicode / Hindi address text handling without crash | **Missing** | **Yes** (Real PDFs) | |
-| | `LBL-12` | 40-label daily free quota enforcement | Unit + E2E | No | |
+| | `LBL-12` | 15-label daily free quota enforcement | Unit + E2E | No | |
 | **License** | `LIC-01` | Valid ES256 offline JWT verification & activation | Unit + E2E | No | |
 | | `LIC-02` | 100% offline activation with zero network | E2E | No | |
 | | `LIC-03` | Tampered token / invalid signature rejection | Unit + E2E | No | |

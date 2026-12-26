@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   computeMrrArrPaise,
+  computeRevenueTrend30dIst,
   handleAdminApiRequest,
   PLAN_PRICING_PAISE,
   resolveCorsHeaders,
@@ -12,7 +13,9 @@ import {
   type CustomerRow,
   type DeviceRow,
   type LicenseRow,
+  type PaymentRow,
   type RevocationRow,
+  type SystemFlagRow,
   type WebhookEventRow
 } from './pure';
 
@@ -31,6 +34,8 @@ function createInMemoryDb(): {
   revocations: Map<string, RevocationRow>;
   licenses: Map<string, LicenseRow>;
   devices: Map<string, DeviceRow>;
+  payments: PaymentRow[];
+  systemFlags: Map<string, SystemFlagRow>;
 } {
   const customers: CustomerRow[] = [
     {
@@ -67,6 +72,8 @@ function createInMemoryDb(): {
     ]
   ]);
   const auditLogs: AuditLogRow[] = [];
+  const payments: PaymentRow[] = [];
+  const systemFlags = new Map<string, SystemFlagRow>();
 
   licenses.set('jti-existing', {
     id: 'lic-1',
@@ -172,10 +179,23 @@ function createInMemoryDb(): {
     },
     async listAuditLogs({ limit = 25, offset = 0 } = {}) {
       return { logs: auditLogs.slice(offset, offset + limit), total: auditLogs.length };
+    },
+    async listPayments({ sinceIso, limit = 2000 } = {}) {
+      const sinceMs = sinceIso ? Date.parse(sinceIso) : 0;
+      return payments
+        .filter((p) => !sinceMs || Date.parse(p.created_at) >= sinceMs)
+        .slice(0, limit);
+    },
+    async listSystemFlags() {
+      return Array.from(systemFlags.values());
+    },
+    async upsertSystemFlag(row) {
+      systemFlags.set(row.key, row);
+      return row;
     }
   };
 
-  return { adapter, auditLogs, revocations, licenses, devices };
+  return { adapter, auditLogs, revocations, licenses, devices, payments, systemFlags };
 }
 
 describe('admin-api security guards & control plane mutations', () => {
@@ -655,5 +675,249 @@ describe('admin-api security guards & control plane mutations', () => {
       commonOpts
     );
     expect(badRevoke.status).toBe(400);
+  });
+
+  it('handles GET/PATCH /system-flags with validation and before/after audit log', async () => {
+    const { adapter, auditLogs } = createInMemoryDb();
+    const commonOpts = {
+      allowedOrigin: ALLOWED_ORIGIN,
+      allowedEmails: [ALLOWED_EMAIL],
+      verifyAuthUser: async () => superAdminUser,
+      db: adapter,
+      nowMs: () => Date.parse('2026-12-26T00:00:00.000Z')
+    };
+
+    const initialRes = await handleAdminApiRequest(
+      new Request('https://api.saboot.in/admin-api/system-flags', {
+        method: 'GET',
+        headers: { origin: ALLOWED_ORIGIN, authorization: `Bearer ${aal2Token}` }
+      }),
+      commonOpts
+    );
+    expect(initialRes.status).toBe(200);
+    const initialBody = (await initialRes.json()) as {
+      flags: Record<string, boolean>;
+    };
+    expect(initialBody.flags).toEqual({
+      maintenanceBanner: false,
+      pauseSelfServeCheckout: false,
+      enforceStrictSeatBinding: true
+    });
+
+    // Reject unknown flag key
+    const badKey = await handleAdminApiRequest(
+      new Request('https://api.saboot.in/admin-api/system-flags', {
+        method: 'PATCH',
+        headers: {
+          origin: ALLOWED_ORIGIN,
+          authorization: `Bearer ${aal2Token}`,
+          'content-type': 'application/json'
+        },
+        body: JSON.stringify({ key: 'unknownFlag', value: true })
+      }),
+      commonOpts
+    );
+    expect(badKey.status).toBe(400);
+
+    // Reject non-boolean value
+    const badVal = await handleAdminApiRequest(
+      new Request('https://api.saboot.in/admin-api/system-flags', {
+        method: 'PATCH',
+        headers: {
+          origin: ALLOWED_ORIGIN,
+          authorization: `Bearer ${aal2Token}`,
+          'content-type': 'application/json'
+        },
+        body: JSON.stringify({ key: 'maintenanceBanner', value: 'yes' })
+      }),
+      commonOpts
+    );
+    expect(badVal.status).toBe(400);
+
+    // Valid toggle persists and writes immutable audit log
+    const patchRes = await handleAdminApiRequest(
+      new Request('https://api.saboot.in/admin-api/system-flags', {
+        method: 'PATCH',
+        headers: {
+          origin: ALLOWED_ORIGIN,
+          authorization: `Bearer ${aal2Token}`,
+          'content-type': 'application/json'
+        },
+        body: JSON.stringify({
+          key: 'maintenanceBanner',
+          value: true,
+          reason: 'Scheduled DB maintenance'
+        })
+      }),
+      commonOpts
+    );
+    expect(patchRes.status).toBe(200);
+    const patchBody = (await patchRes.json()) as { flags: Record<string, boolean> };
+    expect(patchBody.flags.maintenanceBanner).toBe(true);
+
+    expect(auditLogs).toHaveLength(1);
+    expect(auditLogs[0].action).toBe('system.flag_update');
+    expect(auditLogs[0].before_state).toEqual({ maintenanceBanner: false });
+    expect(auditLogs[0].after_state).toEqual({
+      maintenanceBanner: true,
+      reason: 'Scheduled DB maintenance'
+    });
+  });
+
+  it('clears abuse_flagged via PATCH /licenses/:jti with mandatory reason and audit log', async () => {
+    const { adapter, auditLogs, licenses } = createInMemoryDb();
+    const existing = licenses.get('jti-existing')!;
+    licenses.set('jti-existing', {
+      ...existing,
+      abuse_flagged: true,
+      abuse_reason: '4 devices in 7 days',
+      abuse_flagged_at: '2026-12-25T10:00:00.000Z'
+    });
+
+    const commonOpts = {
+      allowedOrigin: ALLOWED_ORIGIN,
+      allowedEmails: [ALLOWED_EMAIL],
+      verifyAuthUser: async () => superAdminUser,
+      db: adapter,
+      signingKeyJwk: privateJwk,
+      kid: 'cp-dev-1',
+      nowMs: () => Date.parse('2026-12-26T00:00:00.000Z')
+    };
+
+    // Missing/short reason rejected
+    const missingReason = await handleAdminApiRequest(
+      new Request('https://api.saboot.in/admin-api/licenses/jti-existing', {
+        method: 'PATCH',
+        headers: {
+          origin: ALLOWED_ORIGIN,
+          authorization: `Bearer ${aal2Token}`,
+          'content-type': 'application/json'
+        },
+        body: JSON.stringify({ clearAbuseFlag: true, reason: 'ok' })
+      }),
+      commonOpts
+    );
+    expect(missingReason.status).toBe(400);
+
+    const clearRes = await handleAdminApiRequest(
+      new Request('https://api.saboot.in/admin-api/licenses/jti-existing', {
+        method: 'PATCH',
+        headers: {
+          origin: ALLOWED_ORIGIN,
+          authorization: `Bearer ${aal2Token}`,
+          'content-type': 'application/json'
+        },
+        body: JSON.stringify({
+          clearAbuseFlag: true,
+          reason: 'Confirmed warehouse moved to new PC'
+        })
+      }),
+      commonOpts
+    );
+    expect(clearRes.status).toBe(200);
+    const updated = licenses.get('jti-existing')!;
+    expect(updated.abuse_flagged).toBe(false);
+    expect(updated.abuse_reason).toBeNull();
+    expect(updated.abuse_flagged_at).toBeNull();
+
+    expect(auditLogs[0].action).toBe('license.clear_abuse_flag');
+    expect(auditLogs[0].before_state?.abuse_flagged).toBe(true);
+    expect(auditLogs[0].after_state?.abuse_flagged).toBe(false);
+  });
+
+  it('aggregates real revenueTrend30d in integer paise across IST day boundaries without double counting', async () => {
+    const nowMs = Date.parse('2026-12-26T12:00:00.000Z');
+    const trend = computeRevenueTrend30dIst({
+      payments: [
+        {
+          razorpay_payment_id: 'pay_ist_1',
+          amount: 249_900,
+          currency: 'INR',
+          status: 'captured',
+          created_at: '2026-12-25T18:25:00.000Z' // 25 Dec 23:55 IST
+        },
+        {
+          razorpay_payment_id: 'pay_ist_2',
+          amount: 449_900,
+          currency: 'INR',
+          status: 'captured',
+          created_at: '2026-12-25T18:35:00.000Z' // 26 Dec 00:05 IST
+        },
+        {
+          razorpay_payment_id: 'pay_failed_1',
+          amount: 899_900,
+          currency: 'INR',
+          status: 'failed',
+          created_at: '2026-12-26T05:00:00.000Z'
+        }
+      ],
+      webhooks: [
+        // Duplicate of pay_ist_2 — MUST NOT double count
+        {
+          event_id: 'evt_dup_2',
+          event_type: 'payment.captured',
+          payload: {
+            payload: { payment: { entity: { id: 'pay_ist_2', amount: 449_900, currency: 'INR' } } }
+          },
+          processed_at: '2026-12-25T18:35:10.000Z'
+        },
+        // Webhook-only captured payment not yet in cp_payments
+        {
+          event_id: 'evt_only_3',
+          event_type: 'payment.captured',
+          payload: {
+            payload: { payment: { entity: { id: 'pay_wh_3', amount: 899_900, currency: 'INR' } } }
+          },
+          processed_at: '2026-12-26T06:00:00.000Z'
+        }
+      ],
+      nowMs
+    });
+
+    expect(trend).toHaveLength(30);
+    const dec25 = trend.find((d) => d.date === '2026-12-25');
+    const dec26 = trend.find((d) => d.date === '2026-12-26');
+    expect(dec25).toEqual({ date: '2026-12-25', amountPaise: 249_900, count: 1 });
+    expect(dec26).toEqual({ date: '2026-12-26', amountPaise: 449_900 + 899_900, count: 2 });
+    expect(Number.isInteger(dec26!.amountPaise)).toBe(true);
+
+    const { adapter, payments } = createInMemoryDb();
+    payments.push({
+      razorpay_payment_id: 'pay_ov_1',
+      amount: 59900,
+      currency: 'INR',
+      status: 'captured',
+      created_at: '2026-12-26T08:00:00.000Z'
+    });
+    const ovRes = await handleAdminApiRequest(
+      new Request('https://api.saboot.in/admin-api/overview', {
+        method: 'GET',
+        headers: { origin: ALLOWED_ORIGIN, authorization: `Bearer ${aal2Token}` }
+      }),
+      {
+        allowedOrigin: ALLOWED_ORIGIN,
+        allowedEmails: [ALLOWED_EMAIL],
+        verifyAuthUser: async () => superAdminUser,
+        db: adapter,
+        kid: 'cp-dev-1',
+        nowMs: () => nowMs
+      }
+    );
+    expect(ovRes.status).toBe(200);
+    const ov = (await ovRes.json()) as {
+      activeJwtKid: string;
+      manualSalesCount: number;
+      manualSalesMilestone: number;
+      razorpaySubscriptionsUnlocked: boolean;
+      webhookSuccessRatePct: number;
+      revenueTrend30d: Array<{ date: string; amountPaise: number; count: number }>;
+    };
+    expect(ov.activeJwtKid).toBe('cp-dev-1');
+    expect(ov.manualSalesCount).toBe(1);
+    expect(ov.manualSalesMilestone).toBe(20);
+    expect(ov.razorpaySubscriptionsUnlocked).toBe(false);
+    expect(ov.webhookSuccessRatePct).toBe(0);
+    expect(ov.revenueTrend30d).toHaveLength(30);
+    expect(ov.revenueTrend30d.find((d) => d.date === '2026-12-26')?.amountPaise).toBe(59900);
   });
 });

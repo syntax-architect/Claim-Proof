@@ -200,14 +200,45 @@ export interface LicenseRow {
   grace_until?: string | null;
   razorpay_payment_id?: string | null;
   razorpay_subscription_id?: string | null;
+  subscription_id?: string | null;
   payment_ref?: string | null;
   abuse_flagged?: boolean;
   abuse_reason?: string | null;
+  abuse_flagged_at?: string | null;
   signed_token_hash?: string | null;
   token?: string | null;
   updated_by?: string | null;
   updated_at?: string | null;
 }
+
+export const SYSTEM_FLAG_KEYS = [
+  'maintenanceBanner',
+  'pauseSelfServeCheckout',
+  'enforceStrictSeatBinding'
+] as const;
+
+export type SystemFlagKey = (typeof SYSTEM_FLAG_KEYS)[number];
+
+export const DEFAULT_SYSTEM_FLAGS: Record<SystemFlagKey, boolean> = {
+  maintenanceBanner: false,
+  pauseSelfServeCheckout: false,
+  enforceStrictSeatBinding: true
+};
+
+export interface SystemFlagRow {
+  key: string;
+  value: unknown;
+  updated_by?: string | null;
+  updated_at?: string;
+}
+
+export interface RevenueTrendPoint {
+  date: string;
+  amountPaise: number;
+  count: number;
+}
+
+export const MANUAL_SALES_MILESTONE = 20;
 
 export interface DeviceRow {
   id: string;
@@ -298,6 +329,114 @@ export interface AdminDbAdapter {
     limit?: number;
     offset?: number;
   }): Promise<{ logs: AuditLogRow[]; total: number }>;
+  listPayments?(filters?: { sinceIso?: string; limit?: number }): Promise<PaymentRow[]>;
+  listSystemFlags?(): Promise<SystemFlagRow[]>;
+  upsertSystemFlag?(row: SystemFlagRow): Promise<SystemFlagRow>;
+}
+
+const IST_OFFSET_MS = 5.5 * 3600 * 1000;
+const DAY_MS = 86_400_000;
+
+export function formatIstDateKey(epochMs: number): string {
+  return new Date(epochMs + IST_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+/**
+ * Extracts a boolean flag value from a cp_system_flags row JSONB value.
+ */
+function readBooleanFlagValue(value: unknown, fallback: boolean): boolean {
+  if (typeof value === 'boolean') return value;
+  if (value && typeof value === 'object' && 'enabled' in value) {
+    const enabled = (value as Record<string, unknown>).enabled;
+    if (typeof enabled === 'boolean') return enabled;
+  }
+  return fallback;
+}
+
+export function resolveSystemFlags(rows: SystemFlagRow[]): Record<SystemFlagKey, boolean> {
+  const resolved: Record<SystemFlagKey, boolean> = { ...DEFAULT_SYSTEM_FLAGS };
+  for (const row of rows) {
+    if ((SYSTEM_FLAG_KEYS as readonly string[]).includes(row.key)) {
+      const k = row.key as SystemFlagKey;
+      resolved[k] = readBooleanFlagValue(row.value, DEFAULT_SYSTEM_FLAGS[k]);
+    }
+  }
+  return resolved;
+}
+
+/**
+ * Aggregates real daily captured integer-paise totals over the last 30 IST days.
+ * Deduplicates by Razorpay payment ID across cp_payments and cp_webhook_events.
+ */
+export function computeRevenueTrend30dIst(params: {
+  payments?: PaymentRow[];
+  webhooks?: WebhookEventRow[];
+  nowMs?: number;
+}): RevenueTrendPoint[] {
+  const nowMs = params.nowMs ?? Date.now();
+  const todayIstDate = formatIstDateKey(nowMs);
+  const todayUtcMidnightMs = Date.parse(`${todayIstDate}T00:00:00.000Z`);
+
+  const buckets = new Map<string, { amountPaise: number; count: number }>();
+  const orderedDates: string[] = [];
+  for (let i = 29; i >= 0; i--) {
+    const dateKey = new Date(todayUtcMidnightMs - i * DAY_MS).toISOString().slice(0, 10);
+    orderedDates.push(dateKey);
+    buckets.set(dateKey, { amountPaise: 0, count: 0 });
+  }
+
+  const seenPaymentIds = new Set<string>();
+
+  for (const p of params.payments ?? []) {
+    const status = String(p.status ?? '').toLowerCase();
+    const currency = String(p.currency ?? 'INR').toUpperCase();
+    const amount = Number(p.amount);
+    if (status !== 'captured' || currency !== 'INR' || !Number.isFinite(amount) || amount <= 0) {
+      continue;
+    }
+    const createdMs = Date.parse(p.created_at);
+    if (!Number.isFinite(createdMs)) continue;
+    const dateKey = formatIstDateKey(createdMs);
+    if (p.razorpay_payment_id) seenPaymentIds.add(p.razorpay_payment_id);
+    const bucket = buckets.get(dateKey);
+    if (bucket) {
+      bucket.amountPaise += Math.round(amount);
+      bucket.count += 1;
+    }
+  }
+
+  for (const w of params.webhooks ?? []) {
+    if (w.event_type !== 'payment.captured' && w.event_type !== 'order.paid') continue;
+    const payload = w.payload ?? {};
+    const payloadObj = payload as Record<string, unknown>;
+    const entity =
+      ((payloadObj.payload as Record<string, unknown> | undefined)?.payment as
+        | Record<string, unknown>
+        | undefined)?.entity as Record<string, unknown> | undefined;
+    const paymentId = String(entity?.id ?? payloadObj.razorpay_payment_id ?? '').trim();
+    if (paymentId && seenPaymentIds.has(paymentId)) continue;
+    const currency = String(entity?.currency ?? payloadObj.currency ?? 'INR').toUpperCase();
+    const amount = Number(entity?.amount ?? payloadObj.amount);
+    if (currency !== 'INR' || !Number.isFinite(amount) || amount <= 0) continue;
+    const tsMs = Date.parse(w.processed_at);
+    if (!Number.isFinite(tsMs)) continue;
+    const dateKey = formatIstDateKey(tsMs);
+    if (paymentId) seenPaymentIds.add(paymentId);
+    const bucket = buckets.get(dateKey);
+    if (bucket) {
+      bucket.amountPaise += Math.round(amount);
+      bucket.count += 1;
+    }
+  }
+
+  return orderedDates.map((date) => {
+    const bucket = buckets.get(date)!;
+    return {
+      date,
+      amountPaise: bucket.amountPaise,
+      count: bucket.count
+    };
+  });
 }
 
 /**
@@ -524,6 +663,8 @@ export function computeOverviewKpis(params: {
   licenses: LicenseRow[];
   revocationsCount: number;
   webhooks: WebhookEventRow[];
+  payments?: PaymentRow[];
+  activeJwtKid?: string;
   nowMs?: number;
 }) {
   const nowMs = params.nowMs ?? Date.now();
@@ -534,6 +675,7 @@ export function computeOverviewKpis(params: {
   let failedOrHalted = 0;
   let revokedCount = 0;
   let abuseFlaggedCount = 0;
+  let manualSalesCount = 0;
 
   for (const lic of params.licenses) {
     if (lic.status === 'active' && lic.expires_at) {
@@ -551,13 +693,40 @@ export function computeOverviewKpis(params: {
     if (lic.abuse_flagged) {
       abuseFlaggedCount += 1;
     }
+    const isManualSale =
+      lic.status !== 'revoked' &&
+      lic.status !== 'refunded' &&
+      !lic.razorpay_subscription_id &&
+      !lic.subscription_id;
+    if (isManualSale) {
+      manualSalesCount += 1;
+    }
   }
 
-  const recentWebhooks = params.webhooks.slice(0, 10);
+  const allWebhooks = params.webhooks;
+  const failedAllCount = allWebhooks.filter(
+    (w) =>
+      w.event_type === 'payment.failed' ||
+      (w.payload && w.payload.status === 'failed')
+  ).length;
+  const webhookSuccessRatePct =
+    allWebhooks.length === 0
+      ? 100
+      : Math.round(((allWebhooks.length - failedAllCount) / allWebhooks.length) * 1000) / 10;
+
+  const recentWebhooks = allWebhooks.slice(0, 10);
   let failedWebhooks = 0;
   for (const w of recentWebhooks) {
-    if (w.payload && w.payload.status === 'failed') failedWebhooks += 1;
+    if (w.event_type === 'payment.failed' || (w.payload && w.payload.status === 'failed')) {
+      failedWebhooks += 1;
+    }
   }
+
+  const revenueTrend30d = computeRevenueTrend30dIst({
+    payments: params.payments,
+    webhooks: allWebhooks,
+    nowMs
+  });
 
   return {
     totalCustomers: params.totalCustomers,
@@ -570,6 +739,12 @@ export function computeOverviewKpis(params: {
     failedOrHaltedPayments: failedOrHalted,
     abuseFlaggedCount,
     revocationCount: Math.max(params.revocationsCount, revokedCount),
+    activeJwtKid: params.activeJwtKid ?? 'cp-dev-1',
+    manualSalesCount,
+    manualSalesMilestone: MANUAL_SALES_MILESTONE,
+    razorpaySubscriptionsUnlocked: manualSalesCount >= MANUAL_SALES_MILESTONE,
+    webhookSuccessRatePct,
+    revenueTrend30d,
     webhookHealth: {
       recentCount: recentWebhooks.length,
       failedCount: failedWebhooks,
@@ -761,24 +936,110 @@ export async function handleAdminApiRequest(
     .replace(/\/+$/, '');
   const path = rawPath || '/';
   const method = req.method.toUpperCase();
-  const kid = options.kid ?? 'saboot-admin-1';
+  const kid = options.kid ?? 'cp-dev-1';
 
   // ── GET /overview ──────────────────────────────────────────────────────
   if (method === 'GET' && path === '/overview') {
-    const [{ total: totalCustomers }, licenses, revocations, { webhooks }] = await Promise.all([
-      options.db.listCustomers({ limit: 1, offset: 0 }),
-      options.db.listLicenses({ limit: 5000 }),
-      options.db.listRevocations(),
-      options.db.listWebhooks({ limit: 25, offset: 0 })
-    ]);
+    const sinceIso = new Date(nowMs - 31 * DAY_MS).toISOString();
+    const [{ total: totalCustomers }, licenses, revocations, { webhooks }, payments] =
+      await Promise.all([
+        options.db.listCustomers({ limit: 1, offset: 0 }),
+        options.db.listLicenses({ limit: 5000 }),
+        options.db.listRevocations(),
+        options.db.listWebhooks({ limit: 200, offset: 0 }),
+        options.db.listPayments
+          ? options.db.listPayments({ sinceIso, limit: 2000 })
+          : Promise.resolve([] as PaymentRow[])
+      ]);
     const kpis = computeOverviewKpis({
       totalCustomers,
       licenses,
       revocationsCount: revocations.length,
       webhooks,
+      payments,
+      activeJwtKid: kid,
       nowMs
     });
-    return makeJsonResponse({ ok: true, data: kpis }, 200, cors.headers);
+    return makeJsonResponse({ ok: true, data: kpis, ...kpis }, 200, cors.headers);
+  }
+
+  // ── GET /system-flags ──────────────────────────────────────────────────
+  if (method === 'GET' && path === '/system-flags') {
+    const rows = options.db.listSystemFlags ? await options.db.listSystemFlags() : [];
+    const flags = resolveSystemFlags(rows);
+    return makeJsonResponse({ ok: true, flags, rows }, 200, cors.headers);
+  }
+
+  // ── PATCH /system-flags ────────────────────────────────────────────────
+  if (method === 'PATCH' && path === '/system-flags') {
+    const parsedReq = await readBoundedAdminBody(req);
+    if (!parsedReq.ok) {
+      return makeJsonResponse({ ok: false, error: parsedReq.error }, parsedReq.status, cors.headers);
+    }
+    const body = parsedReq.body;
+    const strictCheck = validateStrictObject(body, ['key', 'value', 'reason']);
+    if (!strictCheck.ok) {
+      return makeJsonResponse({ ok: false, error: strictCheck.error }, 400, cors.headers);
+    }
+
+    const key = String(body.key ?? '').trim();
+    if (!(SYSTEM_FLAG_KEYS as readonly string[]).includes(key)) {
+      return makeJsonResponse(
+        {
+          ok: false,
+          error: `Invalid system flag key. Allowed keys: ${SYSTEM_FLAG_KEYS.join(', ')}.`
+        },
+        400,
+        cors.headers
+      );
+    }
+    if (typeof body.value !== 'boolean') {
+      return makeJsonResponse(
+        { ok: false, error: 'System flag value must be a boolean.' },
+        400,
+        cors.headers
+      );
+    }
+    const reason = body.reason !== undefined ? sanitizeAdminText(body.reason, 500) : '';
+
+    if (!options.db.upsertSystemFlag) {
+      return makeJsonResponse(
+        { ok: false, error: 'System flags storage is not configured.' },
+        500,
+        cors.headers
+      );
+    }
+
+    const existingRows = options.db.listSystemFlags ? await options.db.listSystemFlags() : [];
+    const beforeFlags = resolveSystemFlags(existingRows);
+    const flagKey = key as SystemFlagKey;
+    const beforeVal = beforeFlags[flagKey];
+
+    const saved = await options.db.upsertSystemFlag({
+      key: flagKey,
+      value: { enabled: body.value },
+      updated_by: admin.email,
+      updated_at: new Date(nowMs).toISOString()
+    });
+
+    const nextFlags = { ...beforeFlags, [flagKey]: body.value };
+
+    const auditLog = await options.db.insertAuditLog({
+      admin_user_id: admin.userId,
+      admin_email: admin.email,
+      action: 'system.flag_update',
+      target_type: 'system_flag',
+      target_id: flagKey,
+      before_state: { [flagKey]: beforeVal },
+      after_state: { [flagKey]: body.value, ...(reason ? { reason } : {}) },
+      ip_hash: admin.ipHash
+    });
+
+    return makeJsonResponse(
+      { ok: true, key: flagKey, value: body.value, flags: nextFlags, flag: saved, auditLog },
+      200,
+      cors.headers
+    );
   }
 
   // ── GET /customers ─────────────────────────────────────────────────────
@@ -988,6 +1249,23 @@ export async function handleAdminApiRequest(
     }
     const body = parsedReq.body;
 
+    if (body.clearAbuseFlag !== undefined && typeof body.clearAbuseFlag !== 'boolean') {
+      return makeJsonResponse(
+        { ok: false, error: 'clearAbuseFlag must be a boolean.' },
+        400,
+        cors.headers
+      );
+    }
+    const clearAbuseFlag = body.clearAbuseFlag === true || body.clear_abuse_flag === true;
+    const reason = body.reason !== undefined ? sanitizeAdminText(body.reason, 500) : '';
+    if (clearAbuseFlag && reason.length < 5) {
+      return makeJsonResponse(
+        { ok: false, error: 'A reason of at least 5 characters is required to clear an abuse flag.' },
+        400,
+        cors.headers
+      );
+    }
+
     const nextPlan = body.plan ? String(body.plan).trim() : existing.plan;
     if (!VALID_PLANS.has(nextPlan)) {
       return makeJsonResponse({ ok: false, error: 'Invalid plan specified.' }, 400, cors.headers);
@@ -1032,7 +1310,7 @@ export async function handleAdminApiRequest(
       signedTokenHash = await sha256Hex(refreshedToken);
     }
 
-    const updated = await options.db.updateLicenseByJti(jti, {
+    const updatePayload: Partial<LicenseRow> = {
       plan: nextPlan,
       seats: nextSeats,
       max_seats: nextSeats,
@@ -1042,33 +1320,52 @@ export async function handleAdminApiRequest(
       signed_token_hash: signedTokenHash,
       updated_by: admin.email,
       updated_at: new Date(nowMs).toISOString()
-    });
+    };
+    if (clearAbuseFlag) {
+      updatePayload.abuse_flagged = false;
+      updatePayload.abuse_reason = null;
+      updatePayload.abuse_flagged_at = null;
+    }
 
-    await options.db.insertAuditLog({
+    const updated = await options.db.updateLicenseByJti(jti, updatePayload);
+
+    const beforeState: Record<string, unknown> = {
+      plan: existing.plan,
+      status: existing.status,
+      max_seats: existing.max_seats ?? existing.seats,
+      expires_at: existing.expires_at,
+      billing_cycle: existing.billing_cycle
+    };
+    const afterState: Record<string, unknown> = {
+      plan: updated?.plan ?? nextPlan,
+      status: updated?.status ?? nextStatus,
+      max_seats: updated?.max_seats ?? nextSeats,
+      expires_at: updated?.expires_at ?? nextExpiresAt,
+      billing_cycle: updated?.billing_cycle ?? nextBillingCycle
+    };
+    if (clearAbuseFlag) {
+      beforeState.abuse_flagged = Boolean(existing.abuse_flagged);
+      beforeState.abuse_reason = existing.abuse_reason ?? null;
+      afterState.abuse_flagged = false;
+      afterState.abuse_reason = null;
+    }
+    if (reason) {
+      afterState.reason = reason;
+    }
+
+    const auditLog = await options.db.insertAuditLog({
       admin_user_id: admin.userId,
       admin_email: admin.email,
-      action: 'license.update',
+      action: clearAbuseFlag ? 'license.clear_abuse_flag' : 'license.update',
       target_type: 'license',
       target_id: jti,
-      before_state: {
-        plan: existing.plan,
-        status: existing.status,
-        max_seats: existing.max_seats ?? existing.seats,
-        expires_at: existing.expires_at,
-        billing_cycle: existing.billing_cycle
-      },
-      after_state: {
-        plan: updated?.plan ?? nextPlan,
-        status: updated?.status ?? nextStatus,
-        max_seats: updated?.max_seats ?? nextSeats,
-        expires_at: updated?.expires_at ?? nextExpiresAt,
-        billing_cycle: updated?.billing_cycle ?? nextBillingCycle
-      },
+      before_state: beforeState,
+      after_state: afterState,
       ip_hash: admin.ipHash
     });
 
     return makeJsonResponse(
-      { ok: true, license: updated, license_key: refreshedToken },
+      { ok: true, license: updated, license_key: refreshedToken, auditLog },
       200,
       cors.headers
     );
@@ -1131,6 +1428,12 @@ export async function handleAdminApiRequest(
       return makeJsonResponse({ ok: false, error: 'License not found.' }, 404, cors.headers);
     }
 
+    const parsedReq = await readBoundedAdminBody(req);
+    if (!parsedReq.ok) {
+      return makeJsonResponse({ ok: false, error: parsedReq.error }, parsedReq.status, cors.headers);
+    }
+    const reason = sanitizeAdminText(parsedReq.body?.reason ?? '', 500);
+
     await options.db.deleteRevocation(jti);
     const updated = await options.db.updateLicenseByJti(jti, {
       status: 'active',
@@ -1138,18 +1441,18 @@ export async function handleAdminApiRequest(
       updated_at: new Date(nowMs).toISOString()
     });
 
-    await options.db.insertAuditLog({
+    const auditLog = await options.db.insertAuditLog({
       admin_user_id: admin.userId,
       admin_email: admin.email,
       action: 'license.reinstate',
       target_type: 'license',
       target_id: jti,
       before_state: { status: existing.status },
-      after_state: { status: 'active' },
+      after_state: { status: 'active', ...(reason ? { reason } : {}) },
       ip_hash: admin.ipHash
     });
 
-    return makeJsonResponse({ ok: true, license: updated }, 200, cors.headers);
+    return makeJsonResponse({ ok: true, license: updated, auditLog }, 200, cors.headers);
   }
 
   // ── DELETE /devices/:id ────────────────────────────────────────────────

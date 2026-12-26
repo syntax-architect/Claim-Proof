@@ -45,7 +45,7 @@ KEY CAPABILITIES:
 • Built-in demo camera allowing full evaluation without physical webcam hardware.
 
 3. ClaimRadar (Dispute Evidence Studio)
-• Organize damaged, missing, or swapped returns by marketplace dispute filing windows (e.g. 72-hour / 14-day / 30-day windows).
+• Organize damaged, missing, or swapped returns by marketplace dispute filing windows (e.g. 72-hour / 14-day / 15-day windows).
 • Automatically matches outbound Dispatch videos with Return unboxing videos for the same AWB.
 • Generates structured dispute claim text and exports photo collages and video files for seller support tickets.
 
@@ -55,7 +55,7 @@ KEY CAPABILITIES:
 • Works completely offline after initial load.
 
 TRANSPARENT PRICING & PRIVACY:
-• Free Forever tier includes 40 label crops/day and 10 video recordings/day.
+• Free Forever tier includes 15 label crops/day and 5 video recordings/day.
 • Optional paid workstation licenses available for high-volume warehouses.
 • Strictly local-first: your customer orders, labels, and warehouse videos are NEVER uploaded to any remote server.
 ```

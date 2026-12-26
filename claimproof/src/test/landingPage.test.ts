@@ -93,8 +93,8 @@ describe('Static Landing Page & SEO Assets Verification', () => {
     it('renders the Free vs Paid comparison with exact values from src/config/plans.ts', () => {
       // Free plan
       expect(html).toContain('Free Forever');
-      expect(html).toContain('40 label crops');
-      expect(html).toContain('10 AWB videos');
+      expect(html).toContain('15 label crops');
+      expect(html).toContain('5 AWB videos');
 
       // Paid plans from PLANS config
       for (const plan of PLANS) {
@@ -145,8 +145,8 @@ describe('Static Landing Page & SEO Assets Verification', () => {
       // No unprovable promise or outcome claims
       expect(html).not.toMatch(/payout\s*assurance/i);
 
-      // Marketplace deadlines are explicitly marked with needs verification
-      expect(html).toContain('<em>[needs verification]</em>');
+      // Unverified marketplace deadlines are explicitly marked UNVERIFIED
+      expect(html).toContain('<em>UNVERIFIED</em>');
     });
   });
 });

@@ -176,13 +176,38 @@ export async function startCameraScanner(
     }
   }
 
-  /* ZXing fallback. */
-  type ZxingReader = { decodeFromCanvas(canvas: HTMLCanvasElement): { getText(): string } };
-  let zxingReader: ZxingReader | null = null;
+  /* ZXing fallback (uses MultiFormatReader + HTMLCanvasElementLuminanceSource;
+   * BrowserMultiFormatReader does NOT expose decodeFromCanvas in @zxing/library). */
+  let zxingDecode: ((canvas: HTMLCanvasElement) => string | null) | null = null;
   if (!detector) {
     try {
       const zxing = await import('@zxing/library');
-      zxingReader = new zxing.BrowserMultiFormatReader() as unknown as ZxingReader;
+      const hints = new Map<number, unknown>();
+      hints.set(zxing.DecodeHintType.POSSIBLE_FORMATS, [
+        zxing.BarcodeFormat.CODE_128,
+        zxing.BarcodeFormat.CODE_39,
+        zxing.BarcodeFormat.CODE_93,
+        zxing.BarcodeFormat.CODABAR,
+        zxing.BarcodeFormat.EAN_13,
+        zxing.BarcodeFormat.EAN_8,
+        zxing.BarcodeFormat.ITF,
+        zxing.BarcodeFormat.QR_CODE
+      ]);
+      hints.set(zxing.DecodeHintType.TRY_HARDER, true);
+      const reader = new zxing.MultiFormatReader();
+      reader.setHints(hints);
+      zxingDecode = (canvas: HTMLCanvasElement): string | null => {
+        try {
+          const source = new zxing.HTMLCanvasElementLuminanceSource(canvas);
+          const bitmap = new zxing.BinaryBitmap(new zxing.HybridBinarizer(source));
+          const result = reader.decode(bitmap);
+          return result ? result.getText() : null;
+        } catch {
+          return null;
+        } finally {
+          reader.reset();
+        }
+      };
     } catch (e) {
       opts?.onStatus?.('error', e instanceof Error ? e.message : 'No barcode engine available');
       return {
@@ -232,13 +257,9 @@ export async function startCameraScanner(
               if (found.length > 0) rawCode = found[0].rawValue;
             }
           }
-        } else if (zxingReader && offCtx) {
+        } else if (zxingDecode && offCtx) {
           drawOffscreen();
-          try {
-            rawCode = zxingReader.decodeFromCanvas(offscreen).getText();
-          } catch {
-            /* nothing decoded this frame */
-          }
+          rawCode = zxingDecode(offscreen);
         }
 
         if (rawCode && rawCode.trim()) {

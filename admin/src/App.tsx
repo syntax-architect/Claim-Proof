@@ -14,6 +14,7 @@ import { ADMIN_ENV, IDLE_TIMEOUT_MS, IDLE_WARNING_MS } from './config/env';
 import {
   adminApi,
   buildSimulatedIssuedLicense,
+  EMPTY_SYSTEM_STATE,
   INITIAL_PREVIEW_ACCOUNTS,
   INITIAL_PREVIEW_AUDIT,
   INITIAL_PREVIEW_SYSTEM,
@@ -29,6 +30,7 @@ import type {
   IssueLicenseRequest,
   PlanTier,
   SystemControlsState,
+  SystemFlagKey,
   WebhookEventRow
 } from './types';
 import { Badge } from './components/AdminUi';
@@ -64,12 +66,14 @@ export default function App() {
   const [auditLog, setAuditLog] = useState<AuditLogEntry[]>(
     import.meta.env.DEV ? INITIAL_PREVIEW_AUDIT : []
   );
-  const [system, setSystem] = useState<SystemControlsState>(INITIAL_PREVIEW_SYSTEM);
+  const [system, setSystem] = useState<SystemControlsState>(
+    import.meta.env.DEV ? INITIAL_PREVIEW_SYSTEM : EMPTY_SYSTEM_STATE
+  );
   const [apiError, setApiError] = useState<string | null>(null);
   const [commandOpen, setCommandOpen] = useState(false);
   const [idleRemainingMs, setIdleRemainingMs] = useState(IDLE_TIMEOUT_MS);
   const [apiLatencyMs, setApiLatencyMs] = useState<number | null>(null);
-  const lastActivityRef = useRef(Date.now());
+  const lastActivityRef = useRef(0);
 
   const selectedAccount = accounts.find((a) => a.id === selectedAccountId) ?? null;
 
@@ -87,6 +91,7 @@ export default function App() {
     setAccounts(import.meta.env.DEV ? INITIAL_PREVIEW_ACCOUNTS : []);
     setWebhooks(import.meta.env.DEV ? INITIAL_PREVIEW_WEBHOOKS : []);
     setAuditLog(import.meta.env.DEV ? INITIAL_PREVIEW_AUDIT : []);
+    setSystem(import.meta.env.DEV ? INITIAL_PREVIEW_SYSTEM : EMPTY_SYSTEM_STATE);
     setLockReason(reason);
   }, []);
 
@@ -133,6 +138,16 @@ export default function App() {
     return () => window.clearInterval(id);
   }, []);
 
+  const refreshAuditLogs = useCallback(async () => {
+    if (!session || session.previewMode || !ADMIN_ENV.isConfigured) return;
+    try {
+      const audRes = await adminApi.listAuditLogs({ accessToken: session.accessToken });
+      if (Array.isArray(audRes?.logs)) setAuditLog(audRes.logs);
+    } catch {
+      // Keep existing audit log view if background refresh fails
+    }
+  }, [session]);
+
   // Load live data from admin-api whenever authenticated in live mode
   useEffect(() => {
     if (!session || session.previewMode || !ADMIN_ENV.isConfigured) return;
@@ -142,23 +157,45 @@ export default function App() {
 
     void Promise.all([
       adminApi.getOverview(opts),
+      adminApi.getSystemFlags(opts),
       adminApi.listCustomers(opts),
       adminApi.listWebhooks(opts),
       adminApi.listAuditLogs(opts)
     ])
-      .then(([overview, custRes, whRes, audRes]) => {
+      .then(([overview, flagsRes, custRes, whRes, audRes]) => {
         if (cancelled) return;
         setApiError(null);
         setApiLatencyMs(Math.round(performance.now() - t0));
         if (Array.isArray(custRes?.customers)) setAccounts(custRes.customers);
         if (Array.isArray(whRes?.events)) setWebhooks(whRes.events);
         if (Array.isArray(audRes?.logs)) setAuditLog(audRes.logs);
-        if (overview && typeof overview.webhookSuccessRatePct === 'number') {
-          setSystem((prev) => ({
-            ...prev,
-            webhookSuccessRatePct: overview.webhookSuccessRatePct as number
-          }));
-        }
+
+        const ov = overview?.data ?? overview;
+        setSystem((prev) => ({
+          ...prev,
+          activeJwtKid:
+            typeof ov?.activeJwtKid === 'string' ? ov.activeJwtKid : prev.activeJwtKid,
+          manualSalesCount:
+            typeof ov?.manualSalesCount === 'number'
+              ? ov.manualSalesCount
+              : prev.manualSalesCount,
+          manualSalesMilestone:
+            typeof ov?.manualSalesMilestone === 'number'
+              ? ov.manualSalesMilestone
+              : prev.manualSalesMilestone,
+          razorpaySubscriptionsUnlocked:
+            typeof ov?.razorpaySubscriptionsUnlocked === 'boolean'
+              ? ov.razorpaySubscriptionsUnlocked
+              : prev.razorpaySubscriptionsUnlocked,
+          webhookSuccessRatePct:
+            typeof ov?.webhookSuccessRatePct === 'number'
+              ? ov.webhookSuccessRatePct
+              : prev.webhookSuccessRatePct,
+          revenueTrend30d: Array.isArray(ov?.revenueTrend30d)
+            ? ov.revenueTrend30d
+            : prev.revenueTrend30d,
+          notices: flagsRes?.flags ? { ...prev.notices, ...flagsRes.flags } : prev.notices
+        }));
       })
       .catch((err: unknown) => {
         if (cancelled) return;
@@ -378,16 +415,24 @@ export default function App() {
               accounts={accounts}
               selectedAccount={selectedAccount}
               onSelectAccount={(acc) => setSelectedAccountId(acc?.id ?? null)}
-              onUnbindDevice={(accountId, deviceId) => {
+              onUnbindDevice={async (accountId, deviceId) => {
                 const target = accounts.find((a) => a.id === accountId);
                 const dev = target?.devices.find((d) => d.id === deviceId);
-                if (!session.previewMode && ADMIN_ENV.isConfigured) {
-                  void adminApi
-                    .unbindDevice({ accessToken: session.accessToken }, deviceId)
-                    .catch((err: unknown) =>
-                      setApiError(err instanceof Error ? err.message : 'Failed to unbind device.')
-                    );
+                if (!session.previewMode) {
+                  if (!ADMIN_ENV.isConfigured) {
+                    const err = new Error('Admin API is not configured.');
+                    setApiError(err.message);
+                    throw err;
+                  }
+                  try {
+                    await adminApi.unbindDevice({ accessToken: session.accessToken }, deviceId);
+                  } catch (err: unknown) {
+                    const msg = err instanceof Error ? err.message : 'Failed to unbind device.';
+                    setApiError(msg);
+                    throw err;
+                  }
                 }
+                setApiError(null);
                 setAccounts((prev) =>
                   prev.map((a) =>
                     a.id === accountId
@@ -399,22 +444,34 @@ export default function App() {
                       : a
                   )
                 );
-                appendAudit(
-                  'device.unbound',
-                  `${target?.email ?? accountId} (${deviceId})`,
-                  { deviceLabel: dev?.label ?? deviceId, bound: true },
-                  { bound: false }
-                );
-              }}
-              onIssueLicense={(account, req: IssueLicenseRequest) => {
-                if (!session.previewMode && ADMIN_ENV.isConfigured) {
-                  void adminApi
-                    .issueLicense({ accessToken: session.accessToken }, req)
-                    .catch((err: unknown) =>
-                      setApiError(err instanceof Error ? err.message : 'Failed to issue license.')
-                    );
+                if (session.previewMode) {
+                  appendAudit(
+                    'device.unbound',
+                    `${target?.email ?? accountId} (${deviceId})`,
+                    { deviceLabel: dev?.label ?? deviceId, bound: true },
+                    { bound: false }
+                  );
+                } else {
+                  await refreshAuditLogs();
                 }
-                const res = buildSimulatedIssuedLicense(account, req);
+              }}
+              onIssueLicense={async (account, req: IssueLicenseRequest) => {
+                let res;
+                if (!session.previewMode) {
+                  if (!ADMIN_ENV.isConfigured) {
+                    const err = new Error('Admin API is not configured.');
+                    setApiError(err.message);
+                    throw err;
+                  }
+                  res = await adminApi.issueLicense(
+                    { accessToken: session.accessToken },
+                    req,
+                    account
+                  );
+                } else {
+                  res = buildSimulatedIssuedLicense(account, req);
+                }
+                setApiError(null);
                 setAccounts((prev) =>
                   prev.map((a) =>
                     a.id === account.id
@@ -443,26 +500,39 @@ export default function App() {
                       : a
                   )
                 );
-                appendAudit(
-                  'license.issued',
-                  `${account.email} (${res.jti})`,
-                  { plan: account.plan, seats: account.seatsTotal },
-                  { plan: req.plan, seats: req.seats, status: 'active' }
-                );
+                if (session.previewMode) {
+                  appendAudit(
+                    'license.issued',
+                    `${account.email} (${res.jti})`,
+                    { plan: account.plan, seats: account.seatsTotal },
+                    { plan: req.plan, seats: req.seats, status: 'active' }
+                  );
+                } else {
+                  await refreshAuditLogs();
+                }
                 return res;
               }}
-              onUpdatePlanOrExtend={(accountId, plan: PlanTier, addDays: number) => {
+              onUpdatePlanOrExtend={async (accountId, plan: PlanTier, addDays: number) => {
                 const target = accounts.find((a) => a.id === accountId);
-                if (!session.previewMode && ADMIN_ENV.isConfigured && target?.activeJti) {
-                  void adminApi
-                    .updateLicense({ accessToken: session.accessToken }, target.activeJti, {
-                      plan,
-                      addDays
-                    })
-                    .catch((err: unknown) =>
-                      setApiError(err instanceof Error ? err.message : 'Failed to update license.')
+                if (!session.previewMode) {
+                  if (!ADMIN_ENV.isConfigured || !target?.activeJti) {
+                    const err = new Error('Cannot update license: active JTI or API missing.');
+                    setApiError(err.message);
+                    throw err;
+                  }
+                  try {
+                    await adminApi.updateLicense(
+                      { accessToken: session.accessToken },
+                      target.activeJti,
+                      { plan, addDays }
                     );
+                  } catch (err: unknown) {
+                    const msg = err instanceof Error ? err.message : 'Failed to update license.';
+                    setApiError(msg);
+                    throw err;
+                  }
                 }
+                setApiError(null);
                 setAccounts((prev) =>
                   prev.map((a) =>
                     a.id === accountId
@@ -475,22 +545,38 @@ export default function App() {
                       : a
                   )
                 );
-                appendAudit(
-                  'license.updated_synced',
-                  `${target?.email ?? accountId}`,
-                  { plan: target?.plan, expiresAt: target?.expiresAt },
-                  { plan, bonusDaysAdded: addDays, syncTriggered: true }
-                );
-              }}
-              onRevokeLicense={(accountId, reason) => {
-                const target = accounts.find((a) => a.id === accountId);
-                if (!session.previewMode && ADMIN_ENV.isConfigured && target?.activeJti) {
-                  void adminApi
-                    .revokeLicense({ accessToken: session.accessToken }, target.activeJti, reason)
-                    .catch((err: unknown) =>
-                      setApiError(err instanceof Error ? err.message : 'Failed to revoke license.')
-                    );
+                if (session.previewMode) {
+                  appendAudit(
+                    'license.updated_synced',
+                    `${target?.email ?? accountId}`,
+                    { plan: target?.plan, expiresAt: target?.expiresAt },
+                    { plan, bonusDaysAdded: addDays, syncTriggered: true }
+                  );
+                } else {
+                  await refreshAuditLogs();
                 }
+              }}
+              onRevokeLicense={async (accountId, reason) => {
+                const target = accounts.find((a) => a.id === accountId);
+                if (!session.previewMode) {
+                  if (!ADMIN_ENV.isConfigured || !target?.activeJti) {
+                    const err = new Error('Cannot revoke license: active JTI or API missing.');
+                    setApiError(err.message);
+                    throw err;
+                  }
+                  try {
+                    await adminApi.revokeLicense(
+                      { accessToken: session.accessToken },
+                      target.activeJti,
+                      reason
+                    );
+                  } catch (err: unknown) {
+                    const msg = err instanceof Error ? err.message : 'Failed to revoke license.';
+                    setApiError(msg);
+                    throw err;
+                  }
+                }
+                setApiError(null);
                 setAccounts((prev) =>
                   prev.map((a) =>
                     a.id === accountId
@@ -507,13 +593,112 @@ export default function App() {
                       : a
                   )
                 );
-                appendAudit(
-                  'license.revoked',
-                  `${target?.email ?? accountId} (${target?.activeJti ?? ''})`,
-                  { status: target?.status },
-                  { status: 'revoked' },
-                  reason
+                if (session.previewMode) {
+                  appendAudit(
+                    'license.revoked',
+                    `${target?.email ?? accountId} (${target?.activeJti ?? ''})`,
+                    { status: target?.status },
+                    { status: 'revoked' },
+                    reason
+                  );
+                } else {
+                  await refreshAuditLogs();
+                }
+              }}
+              onReinstateLicense={async (accountId, reason) => {
+                const target = accounts.find((a) => a.id === accountId);
+                if (!session.previewMode) {
+                  if (!ADMIN_ENV.isConfigured || !target?.activeJti) {
+                    const err = new Error('Cannot reinstate license: active JTI or API missing.');
+                    setApiError(err.message);
+                    throw err;
+                  }
+                  try {
+                    await adminApi.reinstateLicense(
+                      { accessToken: session.accessToken },
+                      target.activeJti,
+                      reason
+                    );
+                  } catch (err: unknown) {
+                    const msg =
+                      err instanceof Error ? err.message : 'Failed to reinstate license.';
+                    setApiError(msg);
+                    throw err;
+                  }
+                }
+                setApiError(null);
+                setAccounts((prev) =>
+                  prev.map((a) =>
+                    a.id === accountId
+                      ? {
+                          ...a,
+                          status: 'active',
+                          mrrPaise: TIER_MONTHLY_PAISE[a.plan],
+                          licenseHistory: a.licenseHistory.map((l) =>
+                            l.jti === a.activeJti
+                              ? { ...l, status: 'active', revokedReason: undefined }
+                              : l
+                          )
+                        }
+                      : a
+                  )
                 );
+                if (session.previewMode) {
+                  appendAudit(
+                    'license.reinstate',
+                    `${target?.email ?? accountId} (${target?.activeJti ?? ''})`,
+                    { status: target?.status },
+                    { status: 'active' },
+                    reason
+                  );
+                } else {
+                  await refreshAuditLogs();
+                }
+              }}
+              onClearAbuseFlag={async (accountId, reason) => {
+                const target = accounts.find((a) => a.id === accountId);
+                if (!session.previewMode) {
+                  if (!ADMIN_ENV.isConfigured || !target?.activeJti) {
+                    const err = new Error('Cannot clear abuse flag: active JTI or API missing.');
+                    setApiError(err.message);
+                    throw err;
+                  }
+                  try {
+                    await adminApi.updateLicense(
+                      { accessToken: session.accessToken },
+                      target.activeJti,
+                      { clearAbuseFlag: true, reason }
+                    );
+                  } catch (err: unknown) {
+                    const msg =
+                      err instanceof Error ? err.message : 'Failed to clear abuse flag.';
+                    setApiError(msg);
+                    throw err;
+                  }
+                }
+                setApiError(null);
+                setAccounts((prev) =>
+                  prev.map((a) =>
+                    a.id === accountId
+                      ? {
+                          ...a,
+                          abuseFlagged: false,
+                          abuseReason: undefined
+                        }
+                      : a
+                  )
+                );
+                if (session.previewMode) {
+                  appendAudit(
+                    'license.clear_abuse_flag',
+                    `${target?.email ?? accountId} (${target?.activeJti ?? ''})`,
+                    { abuseFlagged: true, abuseReason: target?.abuseReason ?? null },
+                    { abuseFlagged: false },
+                    reason
+                  );
+                } else {
+                  await refreshAuditLogs();
+                }
               }}
             />
           )}
@@ -521,26 +706,40 @@ export default function App() {
           {tab === 'payments' && (
             <PaymentsView
               webhooks={webhooks}
-              onReconcile={(eventId) => {
+              onReconcile={async (eventId) => {
                 const target = webhooks.find((w) => w.eventId === eventId);
-                if (!session.previewMode && ADMIN_ENV.isConfigured) {
-                  void adminApi
-                    .reconcileWebhook({ accessToken: session.accessToken }, eventId)
-                    .catch((err: unknown) =>
-                      setApiError(
-                        err instanceof Error ? err.message : 'Failed to reconcile webhook.'
-                      )
+                if (!session.previewMode) {
+                  if (!ADMIN_ENV.isConfigured) {
+                    const err = new Error('Admin API is not configured.');
+                    setApiError(err.message);
+                    throw err;
+                  }
+                  try {
+                    await adminApi.reconcileWebhook(
+                      { accessToken: session.accessToken },
+                      eventId
                     );
+                  } catch (err: unknown) {
+                    const msg =
+                      err instanceof Error ? err.message : 'Failed to reconcile webhook.';
+                    setApiError(msg);
+                    throw err;
+                  }
                 }
+                setApiError(null);
                 setWebhooks((prev) =>
                   prev.map((w) => (w.eventId === eventId ? { ...w, status: 'processed' } : w))
                 );
-                appendAudit(
-                  'webhook.reconciled',
-                  `${eventId} (${target?.razorpayPaymentId ?? ''})`,
-                  { status: target?.status },
-                  { status: 'processed' }
-                );
+                if (session.previewMode) {
+                  appendAudit(
+                    'webhook.reconciled',
+                    `${eventId} (${target?.razorpayPaymentId ?? ''})`,
+                    { status: target?.status },
+                    { status: 'processed' }
+                  );
+                } else {
+                  await refreshAuditLogs();
+                }
               }}
             />
           )}
@@ -550,17 +749,46 @@ export default function App() {
           {tab === 'system' && (
             <SystemControlsView
               state={system}
-              onToggleNotice={(key) => {
+              onToggleNotice={async (key: SystemFlagKey) => {
                 const beforeVal = system.notices[key];
+                const nextVal = !beforeVal;
+                if (!session.previewMode) {
+                  if (!ADMIN_ENV.isConfigured) {
+                    const err = new Error('Admin API is not configured.');
+                    setApiError(err.message);
+                    throw err;
+                  }
+                  try {
+                    const res = await adminApi.updateSystemFlag(
+                      { accessToken: session.accessToken },
+                      key,
+                      nextVal
+                    );
+                    setApiError(null);
+                    setSystem((prev) => ({
+                      ...prev,
+                      notices: res?.flags
+                        ? { ...prev.notices, ...res.flags }
+                        : { ...prev.notices, [key]: nextVal }
+                    }));
+                    await refreshAuditLogs();
+                  } catch (err: unknown) {
+                    const msg =
+                      err instanceof Error ? err.message : 'Failed to update system flag.';
+                    setApiError(msg);
+                    throw err;
+                  }
+                  return;
+                }
                 setSystem((prev) => ({
                   ...prev,
-                  notices: { ...prev.notices, [key]: !beforeVal }
+                  notices: { ...prev.notices, [key]: nextVal }
                 }));
                 appendAudit(
                   'system.notice_toggled',
                   key,
                   { [key]: beforeVal },
-                  { [key]: !beforeVal }
+                  { [key]: nextVal }
                 );
               }}
             />

@@ -20,7 +20,7 @@ import {
   planMeetsFeatureTier
 } from '../config/plans';
 import { db } from '../db/schema';
-import { LICENSE_ISSUER, LICENSE_JWT_KID, LICENSE_JWT_PUBLIC_JWK } from '../lib/licenseKeys';
+import { getLicensePublicKey, LICENSE_ISSUER } from '../lib/licenseKeys';
 import type {
   ActivationResult,
   LicensePlan,
@@ -251,7 +251,6 @@ const VALID_SUBSCRIPTION_STATUSES = new Set<SubscriptionStatus>([
 /* ── Token verification + activation ─────────────────────────────────── */
 
 const VALID_PLANS: PlanId[] = ['starter', 'claimradar', 'warehouse'];
-const KNOWN_LICENSE_KIDS = new Set<string>([LICENSE_JWT_KID]);
 export const MAX_IAT_FUTURE_SKEW_SEC = 5 * 60; // Reject tokens issued >5 min in the future
 
 export interface ActivationOptions {
@@ -288,8 +287,9 @@ export async function verifyAndActivateToken(
       return { ok: false, error: 'Invalid license token', code: 'INVALID_TOKEN' };
     }
 
-    // Header must come from our issuer key material (strict alg + known kid allowlist)
-    if (header.alg !== 'ES256' || typeof header.kid !== 'string' || !KNOWN_LICENSE_KIDS.has(header.kid)) {
+    // Header must come from our issuer keyring (strict alg + known kid lookup)
+    const publicJwk = header.alg === 'ES256' ? getLicensePublicKey(header.kid) : null;
+    if (!publicJwk) {
       return { ok: false, error: 'Invalid license token', code: 'INVALID_TOKEN' };
     }
     if (payload.iat !== undefined) {
@@ -339,7 +339,7 @@ export async function verifyAndActivateToken(
     // Cryptographic proof — raw r||s WebCrypto signature over `header.payload`
     const key = await crypto.subtle.importKey(
       'jwk',
-      LICENSE_JWT_PUBLIC_JWK,
+      publicJwk,
       { name: 'ECDSA', namedCurve: 'P-256' },
       false,
       ['verify']
@@ -583,7 +583,8 @@ async function verifyStoredTokenSignature(
     const [h, p, s] = parts;
     const header = parseJsonSegment(h, 'header') as LicenseJwtHeader;
     const payload = parseJsonSegment(p, 'payload') as LicenseJwtPayload;
-    if (header.alg !== 'ES256' || typeof header.kid !== 'string' || !KNOWN_LICENSE_KIDS.has(header.kid)) {
+    const publicJwk = header.alg === 'ES256' ? getLicensePublicKey(header.kid) : null;
+    if (!publicJwk) {
       return false;
     }
     if (payload.iss !== LICENSE_ISSUER && payload.iss !== BRAND.legacyLicenseIssuer) return false;
@@ -596,7 +597,7 @@ async function verifyStoredTokenSignature(
     if (payload.exp <= effectiveNowMs / 1000) return false;
     const key = await crypto.subtle.importKey(
       'jwk',
-      LICENSE_JWT_PUBLIC_JWK,
+      publicJwk,
       { name: 'ECDSA', namedCurve: 'P-256' },
       false,
       ['verify']

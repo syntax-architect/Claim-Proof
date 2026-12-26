@@ -64,9 +64,19 @@ describe('ClaimRadar Windows, Urgency Boundaries, IST Math & Edge Cases', () => 
         expect(typeof config.defaultHours).toBe('number');
         expect(typeof config.sourceUrl).toBe('string');
         expect(config.sourceUrl.length).toBeGreaterThan(0);
-        expect(config.lastVerified).toBe(UNVERIFIED_STATUS);
-        expect(config.verified).toBe(false);
-        expect(isClaimWindowUnverified(m)).toBe(true);
+        if (m === 'Amazon') {
+          expect(config.hours).toBe(360);
+          expect(config.sourceUrl).toBe(
+            'https://sellercentral.amazon.in/help/hub/reference/external/GQG3WU8KETHHJN25'
+          );
+          expect(config.lastVerified).toBe('2026-12-26');
+          expect(config.verified).toBe(true);
+          expect(isClaimWindowUnverified(m)).toBe(false);
+        } else {
+          expect(config.lastVerified).toBe(UNVERIFIED_STATUS);
+          expect(config.verified).toBe(false);
+          expect(isClaimWindowUnverified(m)).toBe(true);
+        }
       }
     });
 
@@ -77,7 +87,7 @@ describe('ClaimRadar Windows, Urgency Boundaries, IST Math & Edge Cases', () => 
 
   describe('Acceptance Criterion 2: Editable claim windows', () => {
     it('allows seller to edit any window and persists the custom override', () => {
-      expect(getClaimWindowHours('Meesho')).toBe(72);
+      expect(getClaimWindowHours('Meesho')).toBe(168);
 
       // Edit Meesho to 48 hours
       saveCustomClaimWindowHours('Meesho', 48);
@@ -167,10 +177,10 @@ describe('ClaimRadar Windows, Urgency Boundaries, IST Math & Edge Cases', () => 
   describe('Edge Cases', () => {
     it('handles return delivery dates entered in the past', () => {
       const now = Date.now();
-      // Return delivered 5 days ago (120 hours ago)
-      const pastDeliveryDate = now - 120 * 3_600_000;
+      // Return delivered 9 days ago (216 hours ago)
+      const pastDeliveryDate = now - 216 * 3_600_000;
 
-      // Meesho window is 72 hours
+      // Meesho window is 168 hours (7 days)
       const deadline = claimDeadlineFor('Meesho', pastDeliveryDate);
       const msLeft = deadline - now;
 

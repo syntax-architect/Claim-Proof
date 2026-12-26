@@ -1,4 +1,5 @@
-import { KeyRound, ShieldCheck } from 'lucide-react';
+import { useState } from 'react';
+import { KeyRound, Loader2, ShieldCheck } from 'lucide-react';
 import type { SystemControlsState } from '../types';
 import { Badge } from '../components/AdminUi';
 
@@ -7,8 +8,10 @@ export function SystemControlsView({
   onToggleNotice
 }: {
   state: SystemControlsState;
-  onToggleNotice: (key: keyof SystemControlsState['notices']) => void;
+  onToggleNotice: (key: keyof SystemControlsState['notices']) => Promise<void> | void;
 }) {
+  const [pendingKey, setPendingKey] = useState<string | null>(null);
+  const [toggleError, setToggleError] = useState<string | null>(null);
   const pct = Math.min(
     100,
     Math.round((state.manualSalesCount / Math.max(1, state.manualSalesMilestone)) * 100)
@@ -59,7 +62,18 @@ export function SystemControlsView({
       </div>
 
       <div className="admin-card space-y-4 p-5">
-        <div className="text-sm font-semibold text-[#F2EFE8]">System Notice Flags</div>
+        <div className="flex items-center justify-between">
+          <div className="text-sm font-semibold text-[#F2EFE8]">System Notice Flags</div>
+          {pendingKey && <Loader2 className="h-3.5 w-3.5 animate-spin text-[#D4B483]" />}
+        </div>
+        {toggleError && (
+          <div
+            role="alert"
+            className="rounded-lg border border-[#D9534A]/45 bg-[#D9534A]/12 px-3 py-2 text-xs text-[#E88A82]"
+          >
+            {toggleError}
+          </div>
+        )}
         {(
           [
             ['maintenanceBanner', 'Maintenance Banner', 'Shows calm read-only status notice to admins.'],
@@ -90,8 +104,21 @@ export function SystemControlsView({
                 id={inputId}
                 type="checkbox"
                 checked={checked}
-                onChange={() => onToggleNotice(key)}
-                className="h-4 w-4 cursor-pointer accent-[#C9A45C]"
+                disabled={pendingKey === key}
+                onChange={async () => {
+                  setToggleError(null);
+                  setPendingKey(key);
+                  try {
+                    await onToggleNotice(key);
+                  } catch (err: unknown) {
+                    setToggleError(
+                      err instanceof Error ? err.message : 'Failed to update system flag.'
+                    );
+                  } finally {
+                    setPendingKey(null);
+                  }
+                }}
+                className="h-4 w-4 cursor-pointer accent-[#C9A45C] disabled:opacity-40"
               />
             </div>
           );

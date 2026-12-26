@@ -59,7 +59,7 @@ export function claimWindowLabel(
     config?.displayName ?? (marketplace === 'Unknown' || !config ? 'Standard' : marketplace);
 
   let durationText: string;
-  if (hours % 24 === 0 && hours >= 48 && (hours === 336 || hours === 720 || hours > 72)) {
+  if (hours % 24 === 0 && hours >= 48 && (hours === 336 || hours === 360 || hours > 72)) {
     durationText = `${hours / 24} days`;
   } else {
     durationText = `${hours} hours`;

@@ -1,6 +1,6 @@
 # SABOOT Suite — SmartLabel SKU+ & SABOOT AWB
 
-**A local-first, zero-server-cost PWA for Indian e-commerce sellers** (Meesho, Flipkart, Amazon India, Myntra, AJIO). Crop shipping labels, record barcode-verified uncut packing videos, and win return disputes before the 72-hour / 14-day / 30-day windows close.
+**A local-first, zero-server-cost PWA for Indian e-commerce sellers** (Meesho, Flipkart, Amazon India, Myntra, AJIO). Crop shipping labels, record barcode-verified uncut packing videos, and win return disputes before the 72-hour / 14-day / 15-day windows close.
 
 > Every parcel, proven. Every claim, won.
 
@@ -10,9 +10,9 @@
 
 | Module | What it does | Price |
 |---|---|---|
-| **SmartLabel SKU+** (Module A) | Drag-and-drop up to 15 label PDFs → extracts AWB / Order ID / SKU / Size / Qty / courier → vector-crops to 4×6, 4×4 or 4-per-A4 → stamps `SKU \| Size \| Qty \| date` → multi-qty guard (red border + badge) → sorts by Courier → SKU → Qty → prepends a Warehouse Picklist & Courier Handover manifest. | Free (40 labels/day) |
-| **SABOOT AWB** (Module B) | Scan a barcode (USB gun, webcam `BarcodeDetector`/ZXing, or phone companion) → uncut video starts instantly with a burnt-in forensic bar (`VERIFIED UNCUT PROOF | AWB | ORDER | SKU (Qty) | live IST timestamp`) → 4 timed JPEG stills (T+0.5/3/6/9 s) stitched into a 2×2 evidence collage → scan the next parcel and the clip chains in <100 ms. Files land in `<vault>/<date>/<Dispatch|Return>/<AWB>/`. | Free 10/day (watermarked) · Starter ₹349/mo |
-| **ClaimRadar Pro** (Module C) | Flag bad returns with `F2` during Return Unboxing Mode → live deadline radar per marketplace rubric (Meesho SAFE / AJIO / Snapdeal 72 h · Flipkart SPF 14 d · Amazon SAFE-T 30 d — all marked `UNVERIFIED` until confirmed in seller panels) → side-by-side dispatch-vs-return matcher → auto-generated dispute text → 1-click Claim Kit with SHA-256 cert. | ₹599/mo (₹4,499/yr) · Warehouse 3-PC ₹1,199/mo |
+| **SmartLabel SKU+** (Module A) | Drag-and-drop up to 15 label PDFs → extracts AWB / Order ID / SKU / Size / Qty / courier → vector-crops to 4×6, 4×4 or 4-per-A4 → stamps `SKU \| Size \| Qty \| date` → multi-qty guard (red border + badge) → sorts by Courier → SKU → Qty → prepends a Warehouse Picklist & Courier Handover manifest. | Free (15 labels/day) |
+| **SABOOT AWB** (Module B) | Scan a barcode (USB gun, webcam `BarcodeDetector`/ZXing, or phone companion) → uncut video starts instantly with a burnt-in forensic bar (`VERIFIED UNCUT PROOF | AWB | ORDER | SKU (Qty) | live IST timestamp`) → 4 timed JPEG stills (T+0.5/3/6/9 s) stitched into a 2×2 evidence collage → scan the next parcel and the clip chains in <100 ms. Files land in `<vault>/<date>/<Dispatch|Return>/<AWB>/`. | Free 5/day (watermarked) · Starter ₹349/mo |
+| **ClaimRadar Pro** (Module C) | Flag bad returns with `F2` during Return Unboxing Mode → live deadline radar per marketplace rubric (Meesho SAFE / AJIO / Snapdeal 72 h · Flipkart SPF 14 d `UNVERIFIED` · Amazon SAFE-T 15 d verified `2026-12-26`) → side-by-side dispatch-vs-return matcher → auto-generated dispute text → 1-click Claim Kit with SHA-256 cert. | ₹599/mo (₹4,499/yr) · Warehouse 3-PC ₹1,199/mo |
 | **Monetization** (Module D) | Freemium quota engine, UPI QR checkout modal, ES256 offline-verifiable license JWTs bound to a device fingerprint, Supabase SQL schema + Razorpay webhook Edge Function. | — |
 
 ## Quick start
@@ -56,7 +56,7 @@ src/
 │  ├─ hidScanner.ts             # USB/Bluetooth HID gun listener (<80 ms bursts + Enter)
 │  ├─ audioBeeps.ts             # Web Audio start/saved/error/flag beeps (zero assets)
 │  ├─ claimRules.ts             # marketplace deadline rubrics + claim builder
-│  ├─ quota.ts                  # freemium counters (40 labels / 10 videos per day)
+│  ├─ quota.ts                  # freemium counters (15 labels / 5 videos per day)
 │  ├─ licenseService.ts         # ES256 JWT verify (WebCrypto) + device fingerprint
 │  ├─ upi.ts                    # UPI intent links + QR rendering
 │  └─ phonePairing.ts           # Supabase Realtime room-code companion (optional)

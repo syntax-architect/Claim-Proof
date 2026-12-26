@@ -146,7 +146,8 @@ export const RAZORPAY_DOC_CITATIONS = {
   subscriptions: 'https://razorpay.com/docs/api/payments/subscriptions/webhooks/',
   subscriptionPayloads: 'https://razorpay.com/docs/webhooks/payloads/subscriptions/',
   paymentsPayloads: 'https://razorpay.com/docs/webhooks/payloads/payments/',
-  refundsPayloads: 'https://razorpay.com/docs/webhooks/payloads/refunds/'
+  refundsPayloads: 'https://razorpay.com/docs/webhooks/payloads/refunds/',
+  disputesPayloads: 'https://razorpay.com/docs/webhooks/disputes'
 } as const;
 
 export interface JwtParts {
@@ -335,6 +336,8 @@ export interface StoredLicenseRow {
   fingerprint_sha?: string;
   jti?: string;
   last_event_at?: number | null;
+  abuse_flagged?: boolean | null;
+  abuse_reason?: string | null;
 }
 
 export interface WebhookDatabaseAdapter {
@@ -416,6 +419,8 @@ export interface ProcessWebhookResult {
   expiresAt?: string;
   renewsAt?: string;
   revoked?: boolean;
+  disputeStatus?: 'created' | 'won' | 'lost' | 'closed';
+  abuseFlagged?: boolean;
   milestoneBlocked?: boolean;
 }
 
@@ -890,20 +895,10 @@ export async function processRazorpayWebhook(
     };
   }
 
-  // 10. Refund & Chargeback / Dispute Revocation
-  // NOTE: Per task specification, payment.dispute.won and payment.dispute.lost
-  // both revoke the license; confirm merchant-won dispute policy before live launch.
-  if (
-    eventType === 'refund.processed' ||
-    eventType === 'refund.created' ||
-    eventType === 'payment.dispute.won' ||
-    eventType === 'payment.dispute.lost'
-  ) {
+  // 10. Refunds & Official Razorpay Dispute Lifecycle
+  // Citation: https://razorpay.com/docs/webhooks/disputes
+  if (eventType === 'refund.processed' || eventType === 'refund.created') {
     const refundEntity = ((payloadObj.refund as Record<string, unknown>)?.entity ?? {}) as Record<
-      string,
-      unknown
-    >;
-    const disputeEntity = ((payloadObj.dispute as Record<string, unknown>)?.entity ?? {}) as Record<
       string,
       unknown
     >;
@@ -911,12 +906,8 @@ export async function processRazorpayWebhook(
       string,
       unknown
     >;
-    const paymentId = String(
-      refundEntity.payment_id || disputeEntity.payment_id || paymentEntity.id || ''
-    );
-    const reason = eventType.startsWith('refund.')
-      ? 'Refund issued to customer'
-      : `Payment dispute (${eventType})`;
+    const paymentId = String(refundEntity.payment_id || paymentEntity.id || '');
+    const reason = 'Refund issued to customer';
 
     let lic: StoredLicenseRow | null = null;
     if (paymentId) {
@@ -959,6 +950,210 @@ export async function processRazorpayWebhook(
       licenseId: lic?.id,
       licenseStatus: 'revoked',
       revoked: true
+    };
+  }
+
+  if (eventType === 'payment.dispute.created') {
+    const disputeEntity = ((payloadObj.dispute as Record<string, unknown>)?.entity ?? {}) as Record<
+      string,
+      unknown
+    >;
+    const paymentEntity = ((payloadObj.payment as Record<string, unknown>)?.entity ?? {}) as Record<
+      string,
+      unknown
+    >;
+    const paymentId = String(disputeEntity.payment_id || paymentEntity.id || '');
+    const reason = 'Payment dispute opened';
+    const lic = paymentId ? await dbAdapter.getLicenseByPaymentId(paymentId) : null;
+
+    await logAlert(dbAdapter, eventId, eventType, reason, {
+      paymentId,
+      disputeId: disputeEntity.id ? String(disputeEntity.id) : undefined,
+      licenseId: lic?.id,
+      jti: lic?.jti,
+      severity: 'high'
+    });
+
+    if (lic) {
+      await dbAdapter.updateLicense(lic.id, {
+        abuse_flagged: true,
+        abuse_reason: reason,
+        abuse_flagged_at: new Date().toISOString(),
+        last_event_at: isProtectedTerminalStatus(lic.status) ? lic.last_event_at : eventCreatedAt
+      });
+      await dbAdapter.recordAudit?.({
+        license_id: lic.id,
+        jti: lic.jti,
+        razorpay_payment_id: paymentId,
+        event_id: eventId,
+        event_type: eventType,
+        action: 'dispute_opened_flagged',
+        previous_status: lic.status,
+        new_status: lic.status,
+        details: { reason, severity: 'high' }
+      });
+    }
+
+    return {
+      ok: true,
+      status: 200,
+      event: eventType,
+      licenseId: lic?.id,
+      licenseStatus: lic?.status,
+      disputeStatus: 'created',
+      abuseFlagged: true,
+      revoked: false
+    };
+  }
+
+  if (eventType === 'payment.dispute.lost') {
+    const disputeEntity = ((payloadObj.dispute as Record<string, unknown>)?.entity ?? {}) as Record<
+      string,
+      unknown
+    >;
+    const paymentEntity = ((payloadObj.payment as Record<string, unknown>)?.entity ?? {}) as Record<
+      string,
+      unknown
+    >;
+    const paymentId = String(disputeEntity.payment_id || paymentEntity.id || '');
+    const reason = 'Payment dispute lost (chargeback)';
+
+    let lic: StoredLicenseRow | null = null;
+    if (paymentId) {
+      lic = await dbAdapter.getLicenseByPaymentId(paymentId);
+      await dbAdapter.revokeLicenseByPaymentId(paymentId, reason);
+      if (lic) {
+        await dbAdapter.updateLicense(lic.id, {
+          status: 'revoked',
+          revoked_at: new Date().toISOString(),
+          revocation_reason: reason,
+          abuse_flagged: true,
+          abuse_reason: reason,
+          last_event_at: eventCreatedAt
+        });
+      }
+      if (lic?.jti && dbAdapter.recordRevocation) {
+        await dbAdapter.recordRevocation({
+          jti: lic.jti,
+          license_id: lic.id,
+          razorpay_payment_id: paymentId,
+          reason,
+          source_event: eventType
+        });
+      }
+      await dbAdapter.recordAudit?.({
+        license_id: lic?.id,
+        jti: lic?.jti,
+        razorpay_payment_id: paymentId,
+        event_id: eventId,
+        event_type: eventType,
+        action: 'license_revoked',
+        previous_status: lic?.status,
+        new_status: 'revoked',
+        details: { reason }
+      });
+    }
+
+    return {
+      ok: true,
+      status: 200,
+      event: eventType,
+      licenseId: lic?.id,
+      licenseStatus: 'revoked',
+      disputeStatus: 'lost',
+      revoked: true
+    };
+  }
+
+  if (eventType === 'payment.dispute.won') {
+    const disputeEntity = ((payloadObj.dispute as Record<string, unknown>)?.entity ?? {}) as Record<
+      string,
+      unknown
+    >;
+    const paymentEntity = ((payloadObj.payment as Record<string, unknown>)?.entity ?? {}) as Record<
+      string,
+      unknown
+    >;
+    const paymentId = String(disputeEntity.payment_id || paymentEntity.id || '');
+    const lic = paymentId ? await dbAdapter.getLicenseByPaymentId(paymentId) : null;
+
+    if (lic) {
+      const terminal = isProtectedTerminalStatus(lic.status);
+      // Clear dispute hold/flag while NEVER reviving a refunded or manually revoked license
+      if (!terminal) {
+        await dbAdapter.updateLicense(lic.id, {
+          abuse_flagged: false,
+          abuse_reason: null,
+          abuse_flagged_at: null,
+          last_event_at: eventCreatedAt
+        });
+      }
+      await dbAdapter.recordAudit?.({
+        license_id: lic.id,
+        jti: lic.jti,
+        razorpay_payment_id: paymentId || undefined,
+        event_id: eventId,
+        event_type: eventType,
+        action: 'dispute_won_cleared',
+        previous_status: lic.status,
+        new_status: lic.status,
+        details: { preservedTerminalStatus: terminal }
+      });
+    } else {
+      await dbAdapter.recordAudit?.({
+        razorpay_payment_id: paymentId || undefined,
+        event_id: eventId,
+        event_type: eventType,
+        action: 'dispute_won_cleared',
+        details: { licenseFound: false }
+      });
+    }
+
+    return {
+      ok: true,
+      status: 200,
+      event: eventType,
+      licenseId: lic?.id,
+      licenseStatus: lic?.status,
+      disputeStatus: 'won',
+      abuseFlagged: false,
+      revoked: false
+    };
+  }
+
+  if (eventType === 'payment.dispute.closed') {
+    const disputeEntity = ((payloadObj.dispute as Record<string, unknown>)?.entity ?? {}) as Record<
+      string,
+      unknown
+    >;
+    const paymentEntity = ((payloadObj.payment as Record<string, unknown>)?.entity ?? {}) as Record<
+      string,
+      unknown
+    >;
+    const paymentId = String(disputeEntity.payment_id || paymentEntity.id || '');
+    const lic = paymentId ? await dbAdapter.getLicenseByPaymentId(paymentId) : null;
+
+    await dbAdapter.recordAudit?.({
+      license_id: lic?.id,
+      jti: lic?.jti,
+      razorpay_payment_id: paymentId || undefined,
+      event_id: eventId,
+      event_type: eventType,
+      action: 'dispute_closed',
+      previous_status: lic?.status,
+      new_status: lic?.status,
+      details: {
+        disputeId: disputeEntity.id ? String(disputeEntity.id) : undefined
+      }
+    });
+
+    return {
+      ok: true,
+      status: 200,
+      event: eventType,
+      licenseId: lic?.id,
+      licenseStatus: lic?.status,
+      disputeStatus: 'closed'
     };
   }
 

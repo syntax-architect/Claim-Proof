@@ -48,19 +48,25 @@ export function OverviewView({
     Math.round((system.manualSalesCount / Math.max(1, system.manualSalesMilestone)) * 100)
   );
 
-  // Lightweight zero-dependency SVG 30-day revenue trend sparkline
-  const sparkPoints = Array.from({ length: 12 }, (_, idx) => {
-    const ratio = 0.62 + (idx / 11) * 0.38;
-    return Math.round(mrrPaise * ratio);
-  });
-  const maxSpark = Math.max(1, ...sparkPoints);
-  const polyline = sparkPoints
-    .map((val, i) => {
-      const x = Math.round((i / (sparkPoints.length - 1)) * 220);
-      const y = Math.round(44 - (val / maxSpark) * 34);
-      return `${x},${y}`;
-    })
-    .join(' ');
+  // Real 30-day IST captured revenue sparkline (strictly zero synthetic data)
+  const revenueTrend = system.revenueTrend30d ?? [];
+  const totalCaptured30dPaise = revenueTrend.reduce((sum, pt) => sum + (pt.amountPaise || 0), 0);
+  const hasRealRevenue = revenueTrend.length > 0 && totalCaptured30dPaise > 0;
+  const maxSpark = hasRealRevenue
+    ? Math.max(1, ...revenueTrend.map((pt) => pt.amountPaise))
+    : 1;
+  const polyline = hasRealRevenue
+    ? revenueTrend
+        .map((pt, i) => {
+          const x =
+            revenueTrend.length === 1
+              ? 110
+              : Math.round((i / (revenueTrend.length - 1)) * 220);
+          const y = Math.round(44 - (pt.amountPaise / maxSpark) * 34);
+          return `${x},${y}`;
+        })
+        .join(' ')
+    : '';
 
   return (
     <div className="space-y-6">
@@ -104,20 +110,32 @@ export function OverviewView({
             </Badge>
           </div>
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
-            <svg
-              viewBox="0 0 220 50"
-              className="h-14 w-full max-w-[260px] shrink-0 overflow-visible"
-              aria-label="30-day revenue sparkline"
-            >
-              <polyline
-                fill="none"
-                stroke="#D4B483"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                points={polyline}
-              />
-            </svg>
+            {hasRealRevenue ? (
+              <div className="w-full max-w-[260px] shrink-0 space-y-1">
+                <svg
+                  viewBox="0 0 220 50"
+                  className="h-14 w-full overflow-visible"
+                  aria-label="30-day revenue sparkline"
+                >
+                  <title>{`Captured last 30 IST days: ${formatPaiseINR(totalCaptured30dPaise)}`}</title>
+                  <polyline
+                    fill="none"
+                    stroke="#D4B483"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    points={polyline}
+                  />
+                </svg>
+                <div className="mono-tabular font-mono text-[10px] text-[#A9A59B]">
+                  {formatPaiseINR(totalCaptured30dPaise)} captured (last 30 IST days)
+                </div>
+              </div>
+            ) : (
+              <div className="flex h-14 w-full max-w-[260px] shrink-0 items-center justify-center rounded-xl border border-dashed border-[#E8E2D4]/15 bg-[#0B0C0E]/50 px-3 text-center text-[11px] text-[#8F8B82]">
+                No captured payments yet
+              </div>
+            )}
             <div className="min-w-0 flex-1 space-y-2">
               <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-[#1F2228]">
                 <div

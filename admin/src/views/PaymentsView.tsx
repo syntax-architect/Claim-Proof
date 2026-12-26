@@ -1,4 +1,5 @@
-import { CheckCircle2, RefreshCw, ShieldAlert } from 'lucide-react';
+import { useState } from 'react';
+import { CheckCircle2, Loader2, RefreshCw, ShieldAlert } from 'lucide-react';
 import { formatIST, formatPaiseINR } from '../lib/format';
 import { TIER_LABELS } from '../lib/adminApi';
 import type { WebhookEventRow } from '../types';
@@ -9,8 +10,9 @@ export function PaymentsView({
   onReconcile
 }: {
   webhooks: WebhookEventRow[];
-  onReconcile: (eventId: string) => void;
+  onReconcile: (eventId: string) => Promise<void> | void;
 }) {
+  const [pendingEventId, setPendingEventId] = useState<string | null>(null);
   return (
     <div className="admin-card overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E8E2D4]/12 p-5">
@@ -75,10 +77,25 @@ export function PaymentsView({
                   {w.status === 'needs_reconcile' || w.status === 'failed' ? (
                     <button
                       type="button"
-                      onClick={() => onReconcile(w.eventId)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#D4B483]/40 bg-[#D4B483]/12 px-2.5 py-1.5 text-[11px] font-semibold text-[#E3C896] hover:bg-[#D4B483]/20"
+                      disabled={pendingEventId === w.eventId}
+                      onClick={async () => {
+                        setPendingEventId(w.eventId);
+                        try {
+                          await onReconcile(w.eventId);
+                        } catch {
+                          // Error banner surfaced by parent App
+                        } finally {
+                          setPendingEventId(null);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#D4B483]/40 bg-[#D4B483]/12 px-2.5 py-1.5 text-[11px] font-semibold text-[#E3C896] hover:bg-[#D4B483]/20 disabled:opacity-50"
                     >
-                      <RefreshCw className="h-3 w-3" /> Reconcile
+                      {pendingEventId === w.eventId ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : (
+                        <RefreshCw className="h-3 w-3" />
+                      )}{' '}
+                      Reconcile
                     </button>
                   ) : (
                     <Badge tone="neutral">{w.status}</Badge>

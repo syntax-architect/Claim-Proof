@@ -1,6 +1,6 @@
 # SABOOT Site SEO & Quality Audit Report
 
-Generated on: 2026-12-26T08:04:08.252Z
+Generated on: 2026-12-26T12:33:32.685Z
 
 ## 1. Lighthouse Quality Scores (Threshold: ≥ 90)
 
@@ -35,9 +35,9 @@ Generated on: 2026-12-26T08:04:08.252Z
 | SABOOT App | `/#/labels` | ✓ (41) | ✓ (132) | ✓ | ✓ | ⚠️ **168** (Flagged < 300) | ✅ Pass |
 | SABOOT App | `/#/recorder` | ✓ (42) | ✓ (124) | ✓ | ✓ | ⚠️ **224** (Flagged < 300) | ✅ Pass |
 | SABOOT App | `/#/claims` | ✓ (41) | ✓ (133) | ✓ | ✓ | ⚠️ **247** (Flagged < 300) | ✅ Pass |
-| SABOOT App | `/#/vault` | ✓ (38) | ✓ (136) | ✓ | ✓ | 308 | ✅ Pass |
+| SABOOT App | `/#/vault` | ✓ (38) | ✓ (136) | ✓ | ✓ | 312 | ✅ Pass |
 | SABOOT App | `/#/pricing` | ✓ (44) | ✓ (135) | ✓ | ✓ | 482 | ✅ Pass |
-| SABOOT App | `/#/settings` | ✓ (37) | ✓ (128) | ✓ | ✓ | 783 | ✅ Pass |
+| SABOOT App | `/#/settings` | ✓ (37) | ✓ (128) | ✓ | ✓ | 787 | ✅ Pass |
 | SABOOT App | `/#/privacy` | ✓ (44) | ✓ (133) | ✓ | ✓ | 653 | ✅ Pass |
 | SABOOT App | `/#/terms` | ✓ (31) | ✓ (125) | ✓ | ✓ | 717 | ✅ Pass |
 | SABOOT App | `/#/refund` | ✓ (37) | ✓ (129) | ✓ | ✓ | 503 | ✅ Pass |

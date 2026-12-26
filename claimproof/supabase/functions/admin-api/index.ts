@@ -28,6 +28,7 @@ import {
   type LicenseRow,
   type PaymentRow,
   type RevocationRow,
+  type SystemFlagRow,
   type WebhookEventRow
 } from './pure.ts';
 
@@ -53,7 +54,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
     .split(',')
     .map((e) => e.trim())
     .filter(Boolean);
-  const kid = Deno.env.get('LICENSE_SIGNING_KEY_KID') ?? 'saboot-admin-1';
+  const kid =
+    Deno.env.get('LICENSE_JWT_KID') ?? Deno.env.get('LICENSE_SIGNING_KEY_KID') ?? 'cp-dev-1';
   const requireCfAccess =
     (Deno.env.get('REQUIRE_CF_ACCESS') ?? '').trim().toLowerCase() === 'true';
   const cfAccessAud = (Deno.env.get('CF_ACCESS_AUD') ?? '').trim();
@@ -282,6 +284,37 @@ Deno.serve(async (req: Request): Promise<Response> => {
       const { data, count, error } = await query.range(offset, offset + limit - 1);
       if (error) throw error;
       return { logs: (data ?? []) as AuditLogRow[], total: count ?? 0 };
+    },
+
+    async listPayments({ sinceIso, limit = 2000 } = {}) {
+      let query = supabase
+        .from('cp_payments')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(limit);
+      if (sinceIso) query = query.gte('created_at', sinceIso);
+      const { data, error } = await query;
+      if (error) throw error;
+      return (data ?? []) as PaymentRow[];
+    },
+
+    async listSystemFlags() {
+      const { data, error } = await supabase
+        .from('cp_system_flags')
+        .select('*')
+        .order('key', { ascending: true });
+      if (error) throw error;
+      return (data ?? []) as SystemFlagRow[];
+    },
+
+    async upsertSystemFlag(row: SystemFlagRow) {
+      const { data, error } = await supabase
+        .from('cp_system_flags')
+        .upsert(row, { onConflict: 'key' })
+        .select('*')
+        .single();
+      if (error) throw error;
+      return data as SystemFlagRow;
     }
   };
 

@@ -12,6 +12,7 @@
     "typecheck": "npm --prefix claimproof run typecheck && npm --prefix site run typecheck",
     "typecheck:admin": "npm --prefix admin run typecheck",
     "lint": "npm --prefix claimproof run lint",
+    "lint:admin": "npm --prefix admin run lint",
     "format": "npm --prefix claimproof run format",
     "test": "node scripts/run_tests.mjs",
     "test:e2e": "npm --prefix claimproof run test:e2e",
@@ -30,6 +31,7 @@
     "audit:seo": "npm --prefix claimproof run audit:seo",
     "check:palette": "npm --prefix claimproof run check:palette",
     "check": "npm --prefix claimproof run check && npm --prefix site run check",
+    "check:all": "npm run check && npm run test:build && npm run test:supabase && npm run typecheck:admin && npm --prefix admin run lint && npm run test:admin && npm run build:admin",
     "prepare": "husky"
   },
   "devDependencies": {

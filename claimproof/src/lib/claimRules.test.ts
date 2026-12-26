@@ -46,8 +46,8 @@ describe('claimRules engine: marketplace windows, deadline math & boundaries', (
     }[] = [
       {
         marketplace: 'Meesho',
-        expectedHours: 72,
-        expectedLabel: 'Meesho SAFE · 72 hours',
+        expectedHours: 168,
+        expectedLabel: 'Meesho SAFE · 7 days',
         expectedSourceUrlPrefix: 'https://supplier.meesho.com'
       },
       {
@@ -64,8 +64,8 @@ describe('claimRules engine: marketplace windows, deadline math & boundaries', (
       },
       {
         marketplace: 'Myntra',
-        expectedHours: 72,
-        expectedLabel: 'Myntra · 72 hours',
+        expectedHours: 336,
+        expectedLabel: 'Myntra · 14 days',
         expectedSourceUrlPrefix: 'https://partner.myntra.com'
       },
       {
@@ -76,14 +76,14 @@ describe('claimRules engine: marketplace windows, deadline math & boundaries', (
       },
       {
         marketplace: 'Amazon',
-        expectedHours: 720,
-        expectedLabel: 'Amazon SAFE-T · 30 days',
+        expectedHours: 360,
+        expectedLabel: 'Amazon SAFE-T · 15 days',
         expectedSourceUrlPrefix: 'https://sellercentral.amazon.in'
       },
       {
         marketplace: 'GlowRoad',
-        expectedHours: 72,
-        expectedLabel: 'GlowRoad · 72 hours',
+        expectedHours: 48,
+        expectedLabel: 'GlowRoad · 48 hours',
         expectedSourceUrlPrefix: 'https://glowroad.com'
       },
       {
@@ -100,16 +100,25 @@ describe('claimRules engine: marketplace windows, deadline math & boundaries', (
       expectedLabel,
       expectedSourceUrlPrefix
     } of testCases) {
-      it(`evaluates ${marketplace} with ${expectedHours}h window, source URL and UNVERIFIED status`, () => {
+      it(`evaluates ${marketplace} with ${expectedHours}h window, source URL and verification status`, () => {
         expect(claimWindowHours(marketplace)).toBe(expectedHours);
         expect(claimWindowLabel(marketplace)).toBe(expectedLabel);
 
         const config = MARKETPLACE_CLAIM_WINDOWS[marketplace];
         expect(config).toBeDefined();
         expect(config.hours).toBe(expectedHours);
-        expect(config.lastVerified).toBe(UNVERIFIED_STATUS);
-        expect(config.verified).toBe(false);
-        expect(isClaimWindowUnverified(marketplace)).toBe(true);
+        if (marketplace === 'Amazon') {
+          expect(config.sourceUrl).toBe(
+            'https://sellercentral.amazon.in/help/hub/reference/external/GQG3WU8KETHHJN25'
+          );
+          expect(config.lastVerified).toBe('2026-12-26');
+          expect(config.verified).toBe(true);
+          expect(isClaimWindowUnverified(marketplace)).toBe(false);
+        } else {
+          expect(config.lastVerified).toBe(UNVERIFIED_STATUS);
+          expect(config.verified).toBe(false);
+          expect(isClaimWindowUnverified(marketplace)).toBe(true);
+        }
 
         if (expectedSourceUrlPrefix) {
           expect(config.sourceUrl).toContain(expectedSourceUrlPrefix);
@@ -145,7 +154,7 @@ describe('claimRules engine: marketplace windows, deadline math & boundaries', (
   describe('Seller-edited claim window overrides', () => {
     it('overrides default hours for Meesho and updates deadline calculation and labels', () => {
       const now = Date.now();
-      expect(claimWindowHours('Meesho')).toBe(72);
+      expect(claimWindowHours('Meesho')).toBe(168);
 
       // Seller edits Meesho window to 48 hours
       saveCustomClaimWindowHours('Meesho', 48);
@@ -170,9 +179,9 @@ describe('claimRules engine: marketplace windows, deadline math & boundaries', (
 
       // Reset single marketplace restores default
       resetSingleClaimWindow('Meesho');
-      expect(claimWindowHours('Meesho')).toBe(72);
-      expect(claimDeadlineFor('Meesho', now)).toBe(now + 72 * 3600 * 1000);
-      expect(claimWindowLabel('Meesho')).toBe('Meesho SAFE · 72 hours');
+      expect(claimWindowHours('Meesho')).toBe(168);
+      expect(claimDeadlineFor('Meesho', now)).toBe(now + 168 * 3600 * 1000);
+      expect(claimWindowLabel('Meesho')).toBe('Meesho SAFE · 7 days');
     });
 
     it('overrides Flipkart default (14 days = 336h) to custom 10 days (240h)', () => {
@@ -208,7 +217,7 @@ describe('claimRules engine: marketplace windows, deadline math & boundaries', (
     it('accurately evaluates status and countdown at the exact deadline boundary', () => {
       const now = Date.now();
       const returnScanAt = now;
-      const deadline = claimDeadlineFor('Meesho', returnScanAt); // +72h
+      const deadline = claimDeadlineFor('Meesho', returnScanAt); // +168h
 
       // Before deadline: 1000 ms left
       vi.setSystemTime(deadline - 1000);
@@ -281,7 +290,7 @@ describe('claimRules engine: marketplace windows, deadline math & boundaries', (
       // Day boundary
       expect(formatCountdown(24 * 3600 * 1000)).toBe('24h 00m 00s');
       expect(formatCountdown(14 * 24 * 3600 * 1000)).toBe('336h 00m 00s'); // Flipkart SPF boundary
-      expect(formatCountdown(30 * 24 * 3600 * 1000)).toBe('720h 00m 00s'); // Amazon SAFE-T boundary
+      expect(formatCountdown(15 * 24 * 3600 * 1000)).toBe('360h 00m 00s'); // Amazon SAFE-T boundary
     });
 
     it('handles extreme boundary windows (1 hour min, epoch 0, and large windows)', () => {
@@ -342,7 +351,7 @@ describe('claimRules engine: marketplace windows, deadline math & boundaries', (
       });
 
       expect(claim.returnScanAt).toBe(now);
-      expect(claim.deadlineAt).toBe(now + 720 * 3600 * 1000);
+      expect(claim.deadlineAt).toBe(now + 360 * 3600 * 1000);
       expect(claim.notes).toBe('');
       expect(claim.returnRecordingId).toBeUndefined();
     });

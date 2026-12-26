@@ -74,17 +74,48 @@ export interface AuditLogEntry {
   createdAt: number;
 }
 
+export interface RevenueTrendPoint {
+  date: string;
+  amountPaise: number;
+  count: number;
+}
+
+export type SystemFlagKey = 'maintenanceBanner' | 'pauseSelfServeCheckout' | 'enforceStrictSeatBinding';
+
 export interface SystemControlsState {
   activeJwtKid: string;
   manualSalesCount: number;
   manualSalesMilestone: number;
   razorpaySubscriptionsUnlocked: boolean;
   webhookSuccessRatePct: number;
-  notices: {
-    maintenanceBanner: boolean;
-    pauseSelfServeCheckout: boolean;
-    enforceStrictSeatBinding: boolean;
+  revenueTrend30d?: RevenueTrendPoint[];
+  notices: Record<SystemFlagKey, boolean>;
+}
+
+export interface AdminOverviewResponse {
+  ok?: boolean;
+  activeJwtKid?: string;
+  manualSalesCount?: number;
+  manualSalesMilestone?: number;
+  razorpaySubscriptionsUnlocked?: boolean;
+  webhookSuccessRatePct?: number;
+  revenueTrend30d?: RevenueTrendPoint[];
+  data?: {
+    activeJwtKid?: string;
+    manualSalesCount?: number;
+    manualSalesMilestone?: number;
+    razorpaySubscriptionsUnlocked?: boolean;
+    webhookSuccessRatePct?: number;
+    revenueTrend30d?: RevenueTrendPoint[];
   };
+}
+
+export interface SystemFlagsResponse {
+  ok?: boolean;
+  flags: Record<SystemFlagKey, boolean>;
+  key?: SystemFlagKey;
+  value?: boolean;
+  auditLog?: AuditLogEntry;
 }
 
 export interface IssueLicenseRequest {

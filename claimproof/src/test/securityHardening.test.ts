@@ -4,7 +4,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { getPaymentUrl } from '../config/plans';
 import { sanitizeTelemetryEndpoint } from '../config/telemetryConfig';
 import { getMerchantVpa } from '../lib/upi';
-import { checkMonotonicClock, getLicenseState } from '../services/licenseService';
+import {
+  checkMonotonicClock,
+  getLicenseState,
+  verifyAndActivateToken
+} from '../services/licenseService';
+import * as licenseKeys from '../lib/licenseKeys';
 import { addLabelsCropped, getTodayUsage } from '../lib/quota';
 import { db } from '../db/schema';
 import { getRawPath, navigateTo, parseHash, type Route } from '../lib/router';
@@ -341,5 +346,94 @@ describe('Security Hardening Regression Suite', () => {
       }
     }
     expect(hits).toEqual([]);
+  });
+
+  it('verifies multi-KID ES256 keyring rotation and rejects unknown or mismatched KIDs', async () => {
+    const b64url = (input: string | Uint8Array): string => {
+      const bytes = typeof input === 'string' ? new TextEncoder().encode(input) : input;
+      let bin = '';
+      for (const b of bytes) bin += String.fromCharCode(b);
+      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    };
+
+    const signJwt = async (kid: string, privateKey: CryptoKey) => {
+      const nowSec = Math.floor(Date.now() / 1000);
+      const header = b64url(JSON.stringify({ alg: 'ES256', typ: 'JWT', kid }));
+      const payload = b64url(
+        JSON.stringify({
+          iss: licenseKeys.LICENSE_ISSUER,
+          sub: 'cust_keyring_test',
+          cid: 'cust_keyring_test',
+          plan: 'claimradar',
+          seats: 1,
+          iat: nowSec,
+          exp: nowSec + 3600,
+          jti: `jti_${kid}`
+        })
+      );
+      const input = `${header}.${payload}`;
+      const sig = await crypto.subtle.sign(
+        { name: 'ECDSA', hash: 'SHA-256' },
+        privateKey,
+        new TextEncoder().encode(input)
+      );
+      return `${input}.${b64url(new Uint8Array(sig))}`;
+    };
+
+    const oldPair = await crypto.subtle.generateKey(
+      { name: 'ECDSA', namedCurve: 'P-256' },
+      true,
+      ['sign', 'verify']
+    );
+    const newPair = await crypto.subtle.generateKey(
+      { name: 'ECDSA', namedCurve: 'P-256' },
+      true,
+      ['sign', 'verify']
+    );
+    const oldPub = await crypto.subtle.exportKey('jwk', oldPair.publicKey);
+    const newPub = await crypto.subtle.exportKey('jwk', newPair.publicKey);
+    const testKeyring: Record<string, JsonWebKey> = {
+      'saboot-old-1': oldPub,
+      'saboot-prod-1': newPub
+    };
+
+    // Guard against prototype-chain lookup bypasses on the real helper
+    expect(licenseKeys.getLicensePublicKey('__proto__', testKeyring)).toBeNull();
+    expect(licenseKeys.getLicensePublicKey('toString', testKeyring)).toBeNull();
+    expect(licenseKeys.getLicensePublicKey('unknown-kid', testKeyring)).toBeNull();
+
+    const spy = vi
+      .spyOn(licenseKeys, 'getLicensePublicKey')
+      .mockImplementation((kid) =>
+        typeof kid === 'string' && Object.prototype.hasOwnProperty.call(testKeyring, kid)
+          ? testKeyring[kid]
+          : null
+      );
+
+    try {
+      await db.license_state.delete('active');
+
+      // 1. Both old and new KIDs verify cleanly during zero-downtime transition
+      const oldToken = await signJwt('saboot-old-1', oldPair.privateKey);
+      expect((await verifyAndActivateToken(oldToken)).ok).toBe(true);
+
+      const newToken = await signJwt('saboot-prod-1', newPair.privateKey);
+      expect((await verifyAndActivateToken(newToken)).ok).toBe(true);
+
+      // 2. Unknown / retired KID is rejected immediately
+      const unknownToken = await signJwt('saboot-retired-0', oldPair.privateKey);
+      const unknownRes = await verifyAndActivateToken(unknownToken);
+      expect(unknownRes.ok).toBe(false);
+      expect(unknownRes.code).toBe('INVALID_TOKEN');
+
+      // 3. Mismatched KID header vs signing private key is rejected immediately
+      const mismatchedToken = await signJwt('saboot-prod-1', oldPair.privateKey);
+      const mismatchedRes = await verifyAndActivateToken(mismatchedToken);
+      expect(mismatchedRes.ok).toBe(false);
+      expect(mismatchedRes.code).toBe('INVALID_SIGNATURE');
+    } finally {
+      spy.mockRestore();
+      await db.license_state.delete('active');
+    }
   });
 });

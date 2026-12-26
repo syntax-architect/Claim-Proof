@@ -2,11 +2,14 @@ import { ADMIN_ENV } from '../config/env';
 import { formatIST } from './format';
 import type {
   AdminAccount,
+  AdminOverviewResponse,
   AuditLogEntry,
   IssueLicenseRequest,
   IssueLicenseResponse,
   PlanTier,
   SystemControlsState,
+  SystemFlagKey,
+  SystemFlagsResponse,
   WebhookEventRow
 } from '../types';
 
@@ -244,12 +247,13 @@ export const INITIAL_PREVIEW_AUDIT: AuditLogEntry[] = [
   }
 ];
 
-export const INITIAL_PREVIEW_SYSTEM: SystemControlsState = {
-  activeJwtKid: 'cp-dev-1',
-  manualSalesCount: 12,
+export const EMPTY_SYSTEM_STATE: SystemControlsState = {
+  activeJwtKid: '—',
+  manualSalesCount: 0,
   manualSalesMilestone: 20,
   razorpaySubscriptionsUnlocked: false,
-  webhookSuccessRatePct: 98.4,
+  webhookSuccessRatePct: 100,
+  revenueTrend30d: [],
   notices: {
     maintenanceBanner: false,
     pauseSelfServeCheckout: false,
@@ -257,13 +261,39 @@ export const INITIAL_PREVIEW_SYSTEM: SystemControlsState = {
   }
 };
 
+export const INITIAL_PREVIEW_SYSTEM: SystemControlsState = {
+  activeJwtKid: 'cp-dev-1',
+  manualSalesCount: 12,
+  manualSalesMilestone: 20,
+  razorpaySubscriptionsUnlocked: false,
+  webhookSuccessRatePct: 98.4,
+  revenueTrend30d: [],
+  notices: {
+    maintenanceBanner: false,
+    pauseSelfServeCheckout: false,
+    enforceStrictSeatBinding: true
+  }
+};
+
+export class AdminApiError extends Error {
+  readonly status: number;
+  readonly code?: string;
+
+  constructor(message: string, status: number, code?: string) {
+    super(message);
+    this.name = 'AdminApiError';
+    this.status = status;
+    this.code = code;
+  }
+}
+
 export async function adminFetch<T>(
   path: string,
   options: RequestInit & { accessToken?: string; baseUrl?: string; fetchImpl?: typeof fetch } = {}
 ): Promise<T> {
   const baseUrl = (options.baseUrl ?? ADMIN_ENV.adminApiUrl).replace(/\/+$/, '');
   if (!baseUrl) {
-    throw new Error('VITE_ADMIN_API_URL is not configured.');
+    throw new AdminApiError('VITE_ADMIN_API_URL is not configured.', 500, 'NOT_CONFIGURED');
   }
   const fetchFn = options.fetchImpl ?? globalThis.fetch;
   const headers = new Headers(options.headers);
@@ -277,7 +307,23 @@ export async function adminFetch<T>(
     headers
   });
   if (!res.ok) {
-    throw new Error(`Admin API request failed (${res.status}).`);
+    let serverMessage = '';
+    let serverCode: string | undefined;
+    try {
+      const errBody = (await res.json()) as { error?: unknown; code?: unknown };
+      if (typeof errBody?.error === 'string' && errBody.error.trim()) {
+        serverMessage = errBody.error.trim();
+      }
+      if (typeof errBody?.code === 'string' && errBody.code.trim()) {
+        serverCode = errBody.code.trim();
+      }
+    } catch {
+      // Non-JSON error body; fall back to HTTP status message
+    }
+    const label = serverMessage
+      ? `HTTP ${res.status}: ${serverMessage}`
+      : `Admin API request failed (${res.status}).`;
+    throw new AdminApiError(label, res.status, serverCode);
   }
   return (await res.json()) as T;
 }
@@ -288,9 +334,44 @@ export interface AdminApiCallOpts {
   fetchImpl?: typeof fetch;
 }
 
+interface RawServerIssueResponse {
+  token?: string;
+  jti?: string;
+  expiresAt?: number;
+  whatsappTemplate?: string;
+  license_key?: string;
+  license?: {
+    jti?: string;
+    plan?: PlanTier;
+    seats?: number;
+    max_seats?: number;
+    expires_at?: string | null;
+  };
+}
+
+export interface UpdateLicensePayload {
+  plan?: PlanTier;
+  addDays?: number;
+  clearAbuseFlag?: boolean;
+  reason?: string;
+}
+
 export const adminApi = {
   getOverview: (opts: AdminApiCallOpts) =>
-    adminFetch<Record<string, unknown>>('/overview', opts),
+    adminFetch<AdminOverviewResponse>('/overview', opts),
+  getSystemFlags: (opts: AdminApiCallOpts) =>
+    adminFetch<SystemFlagsResponse>('/system-flags', opts),
+  updateSystemFlag: (
+    opts: AdminApiCallOpts,
+    key: SystemFlagKey,
+    value: boolean,
+    reason?: string
+  ) =>
+    adminFetch<SystemFlagsResponse>('/system-flags', {
+      ...opts,
+      method: 'PATCH',
+      body: JSON.stringify(reason ? { key, value, reason } : { key, value })
+    }),
   listCustomers: (opts: AdminApiCallOpts, search = '') =>
     adminFetch<{ customers: AdminAccount[] }>(
       `/customers${search ? `?search=${encodeURIComponent(search)}` : ''}`,
@@ -298,22 +379,72 @@ export const adminApi = {
     ),
   getCustomer: (opts: AdminApiCallOpts, id: string) =>
     adminFetch<Record<string, unknown>>(`/customers/${encodeURIComponent(id)}`, opts),
-  issueLicense: (opts: AdminApiCallOpts, req: IssueLicenseRequest) =>
-    adminFetch<IssueLicenseResponse>('/licenses/issue', {
+  issueLicense: async (
+    opts: AdminApiCallOpts,
+    req: IssueLicenseRequest,
+    account?: AdminAccount
+  ): Promise<IssueLicenseResponse> => {
+    const days =
+      req.billingCycle === 'monthly'
+        ? 30
+        : req.billingCycle === 'annual'
+          ? 365
+          : Math.max(1, Math.min(730, Math.round(req.customDays ?? 30)));
+    const raw = await adminFetch<RawServerIssueResponse>('/licenses/issue', {
       ...opts,
       method: 'POST',
-      body: JSON.stringify(req)
-    }),
-  updateLicense: (
-    opts: AdminApiCallOpts,
-    jti: string,
-    body: { plan: PlanTier; addDays: number }
-  ) =>
-    adminFetch<Record<string, unknown>>(`/licenses/${encodeURIComponent(jti)}`, {
+      body: JSON.stringify({
+        customer_id: req.accountId,
+        plan: req.plan,
+        billing_cycle: req.billingCycle,
+        days,
+        seats: req.seats,
+        ...(req.paymentRef ? { payment_ref: req.paymentRef } : {})
+      })
+    });
+
+    const token = raw.token ?? raw.license_key ?? '';
+    const jti = raw.jti ?? raw.license?.jti ?? '';
+    const expiresAt =
+      typeof raw.expiresAt === 'number'
+        ? raw.expiresAt
+        : raw.license?.expires_at
+          ? Date.parse(raw.license.expires_at)
+          : Date.now() + days * 86_400_000;
+
+    if (!token || !jti) {
+      throw new AdminApiError(
+        'Server did not return a signed license token.',
+        502,
+        'INVALID_LICENSE_RESPONSE'
+      );
+    }
+
+    const whatsappTemplate =
+      raw.whatsappTemplate ??
+      (account
+        ? buildWhatsAppTemplate(account, req.plan, req.seats, expiresAt, token)
+        : token);
+
+    return {
+      token,
+      jti,
+      expiresAt,
+      whatsappTemplate
+    };
+  },
+  updateLicense: (opts: AdminApiCallOpts, jti: string, body: UpdateLicensePayload) => {
+    const payload: Record<string, unknown> = {};
+    if (body.plan !== undefined) payload.plan = body.plan;
+    if (body.addDays !== undefined) payload.extend_days = body.addDays;
+    if (body.clearAbuseFlag !== undefined) payload.clearAbuseFlag = body.clearAbuseFlag;
+    if (body.reason !== undefined) payload.reason = body.reason;
+    return adminFetch<Record<string, unknown>>(`/licenses/${encodeURIComponent(jti)}`, {
       ...opts,
       method: 'PATCH',
-      body: JSON.stringify(body)
-    }),
+      body: JSON.stringify(payload)
+    });
+  },
   revokeLicense: (opts: AdminApiCallOpts, jti: string, reason: string) =>
     adminFetch<Record<string, unknown>>(`/licenses/${encodeURIComponent(jti)}/revoke`, {
       ...opts,

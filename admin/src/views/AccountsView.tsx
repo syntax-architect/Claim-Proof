@@ -5,14 +5,14 @@ import {
   Check,
   Copy,
   KeyRound,
+  Loader2,
   MonitorOff,
+  RotateCcw,
   Search,
+  ShieldCheck,
   X
 } from 'lucide-react';
-import {
-  buildSimulatedIssuedLicense,
-  TIER_LABELS
-} from '../lib/adminApi';
+import { TIER_LABELS } from '../lib/adminApi';
 import { formatIST, formatISTShort, formatPaiseINR, formatRelativeDays } from '../lib/format';
 import type {
   AdminAccount,
@@ -29,18 +29,32 @@ export function AccountsView({
   onUnbindDevice,
   onIssueLicense,
   onUpdatePlanOrExtend,
-  onRevokeLicense
+  onRevokeLicense,
+  onReinstateLicense,
+  onClearAbuseFlag
 }: {
   accounts: AdminAccount[];
   selectedAccount: AdminAccount | null;
   onSelectAccount: (acc: AdminAccount | null) => void;
-  onUnbindDevice: (accountId: string, deviceId: string) => void;
-  onIssueLicense: (account: AdminAccount, req: IssueLicenseRequest) => IssueLicenseResponse;
-  onUpdatePlanOrExtend: (accountId: string, plan: PlanTier, addDays: number) => void;
-  onRevokeLicense: (accountId: string, reason: string) => void;
+  onUnbindDevice: (accountId: string, deviceId: string) => Promise<void> | void;
+  onIssueLicense: (
+    account: AdminAccount,
+    req: IssueLicenseRequest
+  ) => Promise<IssueLicenseResponse> | IssueLicenseResponse;
+  onUpdatePlanOrExtend: (
+    accountId: string,
+    plan: PlanTier,
+    addDays: number
+  ) => Promise<void> | void;
+  onRevokeLicense: (accountId: string, reason: string) => Promise<void> | void;
+  onReinstateLicense?: (accountId: string, reason: string) => Promise<void> | void;
+  onClearAbuseFlag?: (accountId: string, reason: string) => Promise<void> | void;
 }) {
   const [query, setQuery] = useState('');
-  const [modal, setModal] = useState<'none' | 'issue' | 'update' | 'revoke'>('none');
+  const [modal, setModal] = useState<'none' | 'issue' | 'update' | 'revoke' | 'reinstate' | 'clear_abuse'>('none');
+  const [submitting, setSubmitting] = useState(false);
+  const [modalError, setModalError] = useState<string | null>(null);
+  const [unbindingDeviceId, setUnbindingDeviceId] = useState<string | null>(null);
 
   // Issue License state
   const [issuePlan, setIssuePlan] = useState<PlanTier>('claimradar');
@@ -59,6 +73,10 @@ export function AccountsView({
   const [revokeReason, setRevokeReason] = useState('');
   const [revokeConfirmText, setRevokeConfirmText] = useState('');
 
+  // Reinstate & Clear Abuse Flag state
+  const [reinstateReason, setReinstateReason] = useState('');
+  const [clearAbuseReason, setClearAbuseReason] = useState('');
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return accounts;
@@ -75,19 +93,34 @@ export function AccountsView({
     setIssueUtr('');
     setIssuedResult(null);
     setCopiedField('none');
+    setModalError(null);
     setModal('issue');
   };
 
   const openUpdateModal = (acc: AdminAccount) => {
     setUpdatePlan(acc.plan);
     setBonusDays(30);
+    setModalError(null);
     setModal('update');
   };
 
   const openRevokeModal = () => {
     setRevokeReason('');
     setRevokeConfirmText('');
+    setModalError(null);
     setModal('revoke');
+  };
+
+  const openReinstateModal = () => {
+    setReinstateReason('');
+    setModalError(null);
+    setModal('reinstate');
+  };
+
+  const openClearAbuseModal = () => {
+    setClearAbuseReason('');
+    setModalError(null);
+    setModal('clear_abuse');
   };
 
   const copyText = async (text: string, field: 'key' | 'wa') => {
@@ -223,6 +256,29 @@ export function AccountsView({
             </div>
 
             <div className="flex-1 space-y-5 overflow-y-auto p-5">
+              {selectedAccount.abuseFlagged && (
+                <div
+                  role="alert"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#D9534A]/40 bg-[#D9534A]/10 px-3.5 py-2.5 text-xs text-[#E88A82]"
+                >
+                  <div>
+                    <div className="font-semibold">Abuse Flag Active</div>
+                    <div className="text-[11px] text-[#E88A82]/90">
+                      {selectedAccount.abuseReason ?? 'Potential key sharing detected.'}
+                    </div>
+                  </div>
+                  {onClearAbuseFlag && (
+                    <button
+                      type="button"
+                      onClick={openClearAbuseModal}
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#D4B483]/45 bg-[#D4B483]/15 px-2.5 py-1.5 text-[11px] font-semibold text-[#E3C896] hover:bg-[#D4B483]/25"
+                    >
+                      <ShieldCheck className="h-3.5 w-3.5" /> Clear Abuse Flag
+                    </button>
+                  )}
+                </div>
+              )}
+
               {/* Action Buttons */}
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                 <button
@@ -239,13 +295,23 @@ export function AccountsView({
                 >
                   <CalendarPlus className="h-3.5 w-3.5" /> Plan / Extend
                 </button>
-                <button
-                  type="button"
-                  onClick={openRevokeModal}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#D9534A]/40 bg-[#D9534A]/12 px-3 py-2 text-xs font-semibold text-[#E88A82] hover:bg-[#D9534A]/20"
-                >
-                  <Ban className="h-3.5 w-3.5" /> Revoke Key
-                </button>
+                {selectedAccount.status === 'revoked' && onReinstateLicense ? (
+                  <button
+                    type="button"
+                    onClick={openReinstateModal}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#6CC29A]/40 bg-[#6CC29A]/12 px-3 py-2 text-xs font-semibold text-[#6CC29A] hover:bg-[#6CC29A]/20"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" /> Reinstate License
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={openRevokeModal}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#D9534A]/40 bg-[#D9534A]/12 px-3 py-2 text-xs font-semibold text-[#E88A82] hover:bg-[#D9534A]/20"
+                  >
+                    <Ban className="h-3.5 w-3.5" /> Revoke Key
+                  </button>
+                )}
               </div>
 
               {/* Active Devices */}
@@ -276,10 +342,25 @@ export function AccountsView({
                       </div>
                       <button
                         type="button"
-                        onClick={() => onUnbindDevice(selectedAccount.id, dev.id)}
-                        className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#E8E2D4]/15 bg-[#1F2228] px-2.5 py-1.5 text-[11px] font-semibold text-[#E3C896] hover:border-[#D4B483]/50"
+                        disabled={unbindingDeviceId === dev.id}
+                        onClick={async () => {
+                          setUnbindingDeviceId(dev.id);
+                          try {
+                            await onUnbindDevice(selectedAccount.id, dev.id);
+                          } catch {
+                            // Error banner surfaced by parent App
+                          } finally {
+                            setUnbindingDeviceId(null);
+                          }
+                        }}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#E8E2D4]/15 bg-[#1F2228] px-2.5 py-1.5 text-[11px] font-semibold text-[#E3C896] hover:border-[#D4B483]/50 disabled:opacity-50"
                       >
-                        <MonitorOff className="h-3 w-3" /> Reset / Unbind
+                        {unbindingDeviceId === dev.id ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : (
+                          <MonitorOff className="h-3 w-3" />
+                        )}{' '}
+                        Reset / Unbind
                       </button>
                     </div>
                   ))
@@ -377,7 +458,7 @@ export function AccountsView({
                           <input
                             type="number"
                             min={1}
-                            max={1095}
+                            max={730}
                             value={issueCustomDays}
                             onChange={(e) => setIssueCustomDays(Number(e.target.value) || 30)}
                             className="w-full rounded-lg border border-[#E8E2D4]/15 bg-[#0B0C0E] px-2.5 py-2 text-[#F2EFE8]"
@@ -408,32 +489,55 @@ export function AccountsView({
                         />
                       </label>
                     </div>
+                    {modalError && (
+                      <div
+                        role="alert"
+                        className="rounded-lg border border-[#D9534A]/45 bg-[#D9534A]/12 px-3 py-2 text-xs text-[#E88A82]"
+                      >
+                        {modalError}
+                      </div>
+                    )}
                     <div className="flex justify-end gap-2 pt-2">
                       <button
                         type="button"
-                        onClick={() => setModal('none')}
-                        className="rounded-xl border border-[#E8E2D4]/15 px-4 py-2 text-xs text-[#A9A59B]"
+                        disabled={submitting}
+                        onClick={() => {
+                          setModalError(null);
+                          setModal('none');
+                        }}
+                        className="rounded-xl border border-[#E8E2D4]/15 px-4 py-2 text-xs text-[#A9A59B] disabled:opacity-40"
                       >
                         Cancel
                       </button>
                       <button
                         type="button"
-                        disabled={issueUtr.trim().length < 6}
-                        onClick={() => {
-                          const req: IssueLicenseRequest = {
-                            accountId: selectedAccount.id,
-                            plan: issuePlan,
-                            billingCycle: issueCycle,
-                            customDays: issueCustomDays,
-                            seats: issueSeats,
-                            paymentRef: issueUtr.trim()
-                          };
-                          const res = onIssueLicense(selectedAccount, req);
-                          setIssuedResult(res ?? buildSimulatedIssuedLicense(selectedAccount, req));
+                        disabled={issueUtr.trim().length < 6 || submitting}
+                        onClick={async () => {
+                          setModalError(null);
+                          setSubmitting(true);
+                          try {
+                            const req: IssueLicenseRequest = {
+                              accountId: selectedAccount.id,
+                              plan: issuePlan,
+                              billingCycle: issueCycle,
+                              customDays: issueCustomDays,
+                              seats: issueSeats,
+                              paymentRef: issueUtr.trim()
+                            };
+                            const res = await onIssueLicense(selectedAccount, req);
+                            setIssuedResult(res);
+                          } catch (err: unknown) {
+                            setModalError(
+                              err instanceof Error ? err.message : 'Failed to issue license.'
+                            );
+                          } finally {
+                            setSubmitting(false);
+                          }
                         }}
-                        className="rounded-xl bg-[#C9A45C] px-4 py-2 text-xs font-semibold text-[#14110A] disabled:opacity-40"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#C9A45C] px-4 py-2 text-xs font-semibold text-[#14110A] disabled:opacity-40"
                       >
-                        Generate License Key
+                        {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                        {submitting ? 'Issuing…' : 'Generate License Key'}
                       </button>
                     </div>
                   </>
@@ -510,23 +614,47 @@ export function AccountsView({
                     />
                   </label>
                 </div>
+                {modalError && (
+                  <div
+                    role="alert"
+                    className="rounded-lg border border-[#D9534A]/45 bg-[#D9534A]/12 px-3 py-2 text-xs text-[#E88A82]"
+                  >
+                    {modalError}
+                  </div>
+                )}
                 <div className="flex justify-end gap-2">
                   <button
                     type="button"
-                    onClick={() => setModal('none')}
-                    className="rounded-xl border border-[#E8E2D4]/15 px-4 py-2 text-xs text-[#A9A59B]"
+                    disabled={submitting}
+                    onClick={() => {
+                      setModalError(null);
+                      setModal('none');
+                    }}
+                    className="rounded-xl border border-[#E8E2D4]/15 px-4 py-2 text-xs text-[#A9A59B] disabled:opacity-40"
                   >
                     Cancel
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      onUpdatePlanOrExtend(selectedAccount.id, updatePlan, bonusDays);
-                      setModal('none');
+                    disabled={submitting}
+                    onClick={async () => {
+                      setModalError(null);
+                      setSubmitting(true);
+                      try {
+                        await onUpdatePlanOrExtend(selectedAccount.id, updatePlan, bonusDays);
+                        setModal('none');
+                      } catch (err: unknown) {
+                        setModalError(
+                          err instanceof Error ? err.message : 'Failed to update license.'
+                        );
+                      } finally {
+                        setSubmitting(false);
+                      }
                     }}
-                    className="rounded-xl bg-[#C9A45C] px-4 py-2 text-xs font-semibold text-[#14110A]"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#C9A45C] px-4 py-2 text-xs font-semibold text-[#14110A] disabled:opacity-40"
                   >
-                    Confirm &amp; Sync
+                    {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    {submitting ? 'Syncing…' : 'Confirm & Sync'}
                   </button>
                 </div>
               </div>
@@ -562,24 +690,180 @@ export function AccountsView({
                     className="w-full rounded-lg border border-[#D9534A]/35 bg-[#0B0C0E] px-2.5 py-2 font-mono text-[#F2EFE8] focus:border-[#E88A82] focus:outline-none"
                   />
                 </label>
+                {modalError && (
+                  <div
+                    role="alert"
+                    className="rounded-lg border border-[#D9534A]/45 bg-[#D9534A]/12 px-3 py-2 text-xs text-[#E88A82]"
+                  >
+                    {modalError}
+                  </div>
+                )}
                 <div className="flex justify-end gap-2">
                   <button
                     type="button"
-                    onClick={() => setModal('none')}
-                    className="rounded-xl border border-[#E8E2D4]/15 px-4 py-2 text-xs text-[#A9A59B]"
+                    disabled={submitting}
+                    onClick={() => {
+                      setModalError(null);
+                      setModal('none');
+                    }}
+                    className="rounded-xl border border-[#E8E2D4]/15 px-4 py-2 text-xs text-[#A9A59B] disabled:opacity-40"
                   >
                     Cancel
                   </button>
                   <button
                     type="button"
-                    disabled={revokeReason.trim().length < 5 || revokeConfirmText.trim() !== 'REVOKE'}
+                    disabled={
+                      submitting ||
+                      revokeReason.trim().length < 5 ||
+                      revokeConfirmText.trim() !== 'REVOKE'
+                    }
+                    onClick={async () => {
+                      setModalError(null);
+                      setSubmitting(true);
+                      try {
+                        await onRevokeLicense(selectedAccount.id, revokeReason.trim());
+                        setModal('none');
+                      } catch (err: unknown) {
+                        setModalError(
+                          err instanceof Error ? err.message : 'Failed to revoke license.'
+                        );
+                      } finally {
+                        setSubmitting(false);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#B3382F] px-4 py-2 text-xs font-semibold text-white disabled:opacity-40"
+                  >
+                    {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    {submitting ? 'Revoking…' : 'Confirm Global Revocation'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {modal === 'reinstate' && onReinstateLicense && (
+            <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4">
+              <div className="admin-card w-full max-w-md space-y-4 border-[#6CC29A]/40 p-6">
+                <h4 className="font-display text-lg font-bold text-[#6CC29A]">
+                  Reinstate License
+                </h4>
+                <p className="text-xs text-[#A9A59B]">
+                  Removes <code className="font-mono">{selectedAccount.activeJti}</code> from the
+                  revocation list and restores active status. Provide a reason for the audit log.
+                </p>
+                <textarea
+                  rows={3}
+                  value={reinstateReason}
+                  onChange={(e) => setReinstateReason(e.target.value)}
+                  placeholder="Enter reinstatement reason (min 5 characters)…"
+                  className="w-full rounded-lg border border-[#6CC29A]/35 bg-[#0B0C0E] p-2.5 text-xs text-[#F2EFE8] focus:border-[#6CC29A] focus:outline-none"
+                />
+                {modalError && (
+                  <div
+                    role="alert"
+                    className="rounded-lg border border-[#D9534A]/45 bg-[#D9534A]/12 px-3 py-2 text-xs text-[#E88A82]"
+                  >
+                    {modalError}
+                  </div>
+                )}
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    disabled={submitting}
                     onClick={() => {
-                      onRevokeLicense(selectedAccount.id, revokeReason.trim());
+                      setModalError(null);
                       setModal('none');
                     }}
-                    className="rounded-xl bg-[#B3382F] px-4 py-2 text-xs font-semibold text-white disabled:opacity-40"
+                    className="rounded-xl border border-[#E8E2D4]/15 px-4 py-2 text-xs text-[#A9A59B] disabled:opacity-40"
                   >
-                    Confirm Global Revocation
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={submitting || reinstateReason.trim().length < 5}
+                    onClick={async () => {
+                      setModalError(null);
+                      setSubmitting(true);
+                      try {
+                        await onReinstateLicense(selectedAccount.id, reinstateReason.trim());
+                        setModal('none');
+                      } catch (err: unknown) {
+                        setModalError(
+                          err instanceof Error ? err.message : 'Failed to reinstate license.'
+                        );
+                      } finally {
+                        setSubmitting(false);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#2F7A55] px-4 py-2 text-xs font-semibold text-white disabled:opacity-40"
+                  >
+                    {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    {submitting ? 'Reinstating…' : 'Confirm Reinstatement'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {modal === 'clear_abuse' && onClearAbuseFlag && (
+            <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4">
+              <div className="admin-card w-full max-w-md space-y-4 border-[#D4B483]/40 p-6">
+                <h4 className="font-display text-lg font-bold text-[#E3C896]">
+                  Clear Abuse Flag
+                </h4>
+                <p className="text-xs text-[#A9A59B]">
+                  Clears the abuse flag on{' '}
+                  <code className="font-mono">{selectedAccount.activeJti}</code>. Provide a written
+                  reason for the immutable audit log.
+                </p>
+                <textarea
+                  rows={3}
+                  value={clearAbuseReason}
+                  onChange={(e) => setClearAbuseReason(e.target.value)}
+                  placeholder="Enter review reason (min 5 characters)…"
+                  className="w-full rounded-lg border border-[#D4B483]/35 bg-[#0B0C0E] p-2.5 text-xs text-[#F2EFE8] focus:border-[#E3C896] focus:outline-none"
+                />
+                {modalError && (
+                  <div
+                    role="alert"
+                    className="rounded-lg border border-[#D9534A]/45 bg-[#D9534A]/12 px-3 py-2 text-xs text-[#E88A82]"
+                  >
+                    {modalError}
+                  </div>
+                )}
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={() => {
+                      setModalError(null);
+                      setModal('none');
+                    }}
+                    className="rounded-xl border border-[#E8E2D4]/15 px-4 py-2 text-xs text-[#A9A59B] disabled:opacity-40"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={submitting || clearAbuseReason.trim().length < 5}
+                    onClick={async () => {
+                      setModalError(null);
+                      setSubmitting(true);
+                      try {
+                        await onClearAbuseFlag(selectedAccount.id, clearAbuseReason.trim());
+                        setModal('none');
+                      } catch (err: unknown) {
+                        setModalError(
+                          err instanceof Error ? err.message : 'Failed to clear abuse flag.'
+                        );
+                      } finally {
+                        setSubmitting(false);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#C9A45C] px-4 py-2 text-xs font-semibold text-[#14110A] disabled:opacity-40"
+                  >
+                    {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    {submitting ? 'Clearing…' : 'Confirm Clear Flag'}
                   </button>
                 </div>
               </div>

@@ -1008,7 +1008,7 @@ describe('Pure License & Webhook Utilities', () => {
       expect(mock.audits.some((a) => a.action === 'out_of_order_ignored')).toBe(true);
     });
 
-    it('revokes license, records jti in cp_revocations, and appends immutable audit on refund/dispute', async () => {
+    it('handles all 4 official Razorpay dispute webhook transitions deterministically', async () => {
       const mock = createHardenedMockDb();
       await mock.adapter.upsertLicense({
         id: 'lic_disp_1',
@@ -1021,28 +1021,118 @@ describe('Pure License & Webhook Utilities', () => {
         last_event_at: 1775000000
       });
 
-      const disputeBody = JSON.stringify({
+      // 1. payment.dispute.created: flags abuse_flagged = true & logs high-priority alert WITHOUT revoking
+      const createdBody = JSON.stringify({
+        event: 'payment.dispute.created',
+        created_at: 1775000500,
+        payload: {
+          dispute: { entity: { id: 'disp_001', payment_id: 'pay_disp_1' } }
+        }
+      });
+      const createdRes = await processRazorpayWebhook(
+        createdBody,
+        await computeSig(createdBody),
+        secret,
+        mock.adapter,
+        { eventIdHeader: 'evt_dispute_created_1' }
+      );
+      expect(createdRes.ok).toBe(true);
+      expect(createdRes.revoked).toBe(false);
+      expect(createdRes.disputeStatus).toBe('created');
+      expect(createdRes.abuseFlagged).toBe(true);
+      const afterCreated = mock.licenses.get('lic_disp_1') as Record<string, unknown>;
+      expect(afterCreated.status).toBe('active');
+      expect(afterCreated.abuse_flagged).toBe(true);
+      expect(afterCreated.abuse_reason).toBe('Payment dispute opened');
+      expect(mock.revocations.size).toBe(0);
+      expect(mock.events.get('evt_dispute_created_1')?.alertReason).toBe('Payment dispute opened');
+      expect(mock.audits.some((a) => a.action === 'security_alert')).toBe(true);
+
+      // 2. payment.dispute.won: clears dispute flag & keeps license active (NEVER revokes)
+      const wonBody = JSON.stringify({
+        event: 'payment.dispute.won',
+        created_at: 1775000700,
+        payload: {
+          dispute: { entity: { id: 'disp_001', payment_id: 'pay_disp_1' } }
+        }
+      });
+      const wonRes = await processRazorpayWebhook(
+        wonBody,
+        await computeSig(wonBody),
+        secret,
+        mock.adapter,
+        { eventIdHeader: 'evt_dispute_won_1' }
+      );
+      expect(wonRes.ok).toBe(true);
+      expect(wonRes.revoked).toBe(false);
+      expect(wonRes.disputeStatus).toBe('won');
+      expect(wonRes.abuseFlagged).toBe(false);
+      const afterWon = mock.licenses.get('lic_disp_1') as Record<string, unknown>;
+      expect(afterWon.status).toBe('active');
+      expect(afterWon.abuse_flagged).toBe(false);
+      expect(afterWon.abuse_reason).toBeNull();
+      expect(mock.revocations.size).toBe(0);
+      expect(mock.audits.some((a) => a.action === 'dispute_won_cleared')).toBe(true);
+
+      // 3. payment.dispute.lost: immediately revokes license & records jti in cp_revocations
+      const lostBody = JSON.stringify({
         event: 'payment.dispute.lost',
         created_at: 1775001000,
         payload: {
-          dispute: {
-            entity: {
-              id: 'disp_001',
-              payment_id: 'pay_disp_1'
-            }
-          }
+          dispute: { entity: { id: 'disp_002', payment_id: 'pay_disp_1' } }
         }
       });
-      const sig = await computeSig(disputeBody);
-      const res = await processRazorpayWebhook(disputeBody, sig, secret, mock.adapter, {
-        eventIdHeader: 'evt_dispute_lost_1'
-      });
-
-      expect(res.ok).toBe(true);
-      expect(res.revoked).toBe(true);
+      const lostRes = await processRazorpayWebhook(
+        lostBody,
+        await computeSig(lostBody),
+        secret,
+        mock.adapter,
+        { eventIdHeader: 'evt_dispute_lost_1' }
+      );
+      expect(lostRes.ok).toBe(true);
+      expect(lostRes.revoked).toBe(true);
+      expect(lostRes.disputeStatus).toBe('lost');
       expect(mock.licenses.get('lic_disp_1')?.status).toBe('revoked');
       expect(mock.revocations.get('jti_disp_1')?.source_event).toBe('payment.dispute.lost');
       expect(mock.audits.some((a) => a.action === 'license_revoked' && a.jti === 'jti_disp_1')).toBe(true);
+
+      // 4. payment.dispute.closed: logs audit entry without altering revoked status
+      const closedBody = JSON.stringify({
+        event: 'payment.dispute.closed',
+        created_at: 1775001200,
+        payload: {
+          dispute: { entity: { id: 'disp_002', payment_id: 'pay_disp_1' } }
+        }
+      });
+      const closedRes = await processRazorpayWebhook(
+        closedBody,
+        await computeSig(closedBody),
+        secret,
+        mock.adapter,
+        { eventIdHeader: 'evt_dispute_closed_1' }
+      );
+      expect(closedRes.ok).toBe(true);
+      expect(closedRes.disputeStatus).toBe('closed');
+      expect(mock.licenses.get('lic_disp_1')?.status).toBe('revoked');
+      expect(mock.audits.some((a) => a.action === 'dispute_closed' && a.jti === 'jti_disp_1')).toBe(true);
+
+      // Guard: late payment.dispute.won must NEVER revive an already-revoked license
+      const lateWonBody = JSON.stringify({
+        event: 'payment.dispute.won',
+        created_at: 1775001500,
+        payload: {
+          dispute: { entity: { id: 'disp_002', payment_id: 'pay_disp_1' } }
+        }
+      });
+      const lateWonRes = await processRazorpayWebhook(
+        lateWonBody,
+        await computeSig(lateWonBody),
+        secret,
+        mock.adapter,
+        { eventIdHeader: 'evt_dispute_won_late' }
+      );
+      expect(lateWonRes.ok).toBe(true);
+      expect(mock.licenses.get('lic_disp_1')?.status).toBe('revoked');
     });
 
     it('rejects duplicate UTR reference and duplicate active razorpay_payment_id with HTTP 409', async () => {

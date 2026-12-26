@@ -283,7 +283,7 @@ export const hi: Record<I18nKey, string> = {
   'pricing.planFreeTitle': 'निःशुल्क टियर',
   'pricing.planFreePrice': '₹0 / माह',
   'pricing.planFreeDesc':
-    'बुनियादी लेबल क्रॉपिंग और प्रतिदिन 10 वीडियो रिकॉर्डिंग। नए विक्रेताओं के लिए आदर्श।',
+    'बुनियादी लेबल क्रॉपिंग (15/दिन) और प्रतिदिन 5 वीडियो रिकॉर्डिंग। नए विक्रेताओं के लिए आदर्श।',
   'pricing.planStarterTitle': 'स्टार्टर',
   'pricing.planStarterPrice': '₹349 / माह',
   'pricing.planStarterDesc': 'असीमित पैकिंग वीडियो, 4x6 थर्मल बैच निर्यातक और स्थानीय वॉल्ट संगठन।',

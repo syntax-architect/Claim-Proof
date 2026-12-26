@@ -12,8 +12,9 @@ export interface MarketplaceClaimWindowConfig {
   hours: number;
   defaultHours: number;
   sourceUrl: string;
-  lastVerified: string; // 'UNVERIFIED' or ISO date string (e.g. '2026-11-02')
+  lastVerified: string; // 'UNVERIFIED' or ISO date string (e.g. '2026-12-26')
   verified: boolean;
+  notes?: string;
 }
 
 export const DEFAULT_CLAIM_WINDOW_HOURS = 72;
@@ -28,11 +29,13 @@ export const MARKETPLACE_CLAIM_WINDOWS: Record<Marketplace, MarketplaceClaimWind
   Meesho: {
     marketplace: 'Meesho',
     displayName: 'Meesho SAFE',
-    hours: 72,
-    defaultHours: 72,
+    hours: 168, // 7 days
+    defaultHours: 168,
     sourceUrl: 'https://supplier.meesho.com/support',
     lastVerified: UNVERIFIED_STATUS,
-    verified: false
+    verified: false,
+    notes:
+      'Public seller guides report 7 days from physical return delivery (official policy sits behind Supplier Panel login). Never refuse a return at the door.'
   },
   Flipkart: {
     marketplace: 'Flipkart',
@@ -41,16 +44,19 @@ export const MARKETPLACE_CLAIM_WINDOWS: Record<Marketplace, MarketplaceClaimWind
     defaultHours: 336,
     sourceUrl: 'https://seller.flipkart.com/help/protection-fund',
     lastVerified: UNVERIFIED_STATUS,
-    verified: false
+    verified: false,
+    notes:
+      '14 days from return delivery for damaged/wrong/missing returns (60–120 days for lost/undelivered returns; 7-day appeal window). Confirm category exceptions in Seller Hub.'
   },
   Amazon: {
     marketplace: 'Amazon',
     displayName: 'Amazon SAFE-T',
-    hours: 720, // 30 days
-    defaultHours: 720,
-    sourceUrl: 'https://sellercentral.amazon.in/help/hub/reference/G202103440',
-    lastVerified: UNVERIFIED_STATUS,
-    verified: false
+    hours: 360, // 15 calendar days
+    defaultHours: 360,
+    sourceUrl: 'https://sellercentral.amazon.in/help/hub/reference/external/GQG3WU8KETHHJN25',
+    lastVerified: '2026-12-26',
+    verified: true,
+    notes: '15 calendar days for damaged/wrong/missing returns. Lost-in-transit non-returned orders have a separate 50–75 day Seller Central window.'
   },
   AJIO: {
     marketplace: 'AJIO',
@@ -59,7 +65,9 @@ export const MARKETPLACE_CLAIM_WINDOWS: Record<Marketplace, MarketplaceClaimWind
     defaultHours: 72,
     sourceUrl: 'https://supplier.ajio.com/',
     lastVerified: UNVERIFIED_STATUS,
-    verified: false
+    verified: false,
+    notes:
+      '72 hours (3 calendar days) from return delivery; weekends count. Separate 24–48h CCTV reply window, 7d delivery disputes, 60d lost returns (varies Dropship vs JIT).'
   },
   Snapdeal: {
     marketplace: 'Snapdeal',
@@ -68,25 +76,31 @@ export const MARKETPLACE_CLAIM_WINDOWS: Record<Marketplace, MarketplaceClaimWind
     defaultHours: 72,
     sourceUrl: 'https://sellers.snapdeal.com/',
     lastVerified: UNVERIFIED_STATUS,
-    verified: false
+    verified: false,
+    notes:
+      'Snapdeal uses a dynamic countdown shown inside the Seller Panel per return. 72h is kept as a conservative default reminder.'
   },
   Myntra: {
     marketplace: 'Myntra',
     displayName: 'Myntra',
-    hours: 72,
-    defaultHours: 72,
+    hours: 336, // 14 days
+    defaultHours: 336,
     sourceUrl: 'https://partner.myntra.com/',
     lastVerified: UNVERIFIED_STATUS,
-    verified: false
+    verified: false,
+    notes:
+      'Public seller guides report 14 days from RTS delivery (official policy sits behind Partner Portal login). VMS & security tag-loop compliance required.'
   },
   GlowRoad: {
     marketplace: 'GlowRoad',
     displayName: 'GlowRoad',
-    hours: 72,
-    defaultHours: 72,
+    hours: 48, // 2 days
+    defaultHours: 48,
     sourceUrl: 'https://glowroad.com/',
     lastVerified: UNVERIFIED_STATUS,
-    verified: false
+    verified: false,
+    notes:
+      'Public seller docs report 48 hours from receiving return (official policy sits behind Supplier Panel login). 360° uncut unboxing video required.'
   },
   Unknown: {
     marketplace: 'Unknown',

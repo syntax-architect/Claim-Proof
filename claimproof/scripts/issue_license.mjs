@@ -42,6 +42,17 @@ function parseArgs(args) {
   return parsed;
 }
 
+function loadDevKeysFile() {
+  const __dirname = dirname(fileURLToPath(import.meta.url));
+  const devKeyPath = join(__dirname, '.license-dev-keys.json');
+  if (!existsSync(devKeyPath)) return null;
+  try {
+    return JSON.parse(readFileSync(devKeyPath, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
 function loadPrivateKey() {
   // 1. Check LICENSE_SIGNING_KEY_JWK_B64
   const b64 = process.env.LICENSE_SIGNING_KEY_JWK_B64;
@@ -69,16 +80,8 @@ function loadPrivateKey() {
   }
 
   // 3. Fallback to local dev keys file
-  const __dirname = dirname(fileURLToPath(import.meta.url));
-  const devKeyPath = join(__dirname, '.license-dev-keys.json');
-  if (existsSync(devKeyPath)) {
-    try {
-      const fileContent = JSON.parse(readFileSync(devKeyPath, 'utf8'));
-      if (fileContent.priv) return fileContent.priv;
-    } catch {
-      // ignore
-    }
-  }
+  const fileContent = loadDevKeysFile();
+  if (fileContent?.priv) return fileContent.priv;
 
   return null;
 }
@@ -121,7 +124,8 @@ Options:
 
   const days = Number(args.days) || 365;
   const seats = Number(args.seats) || (plan === 'warehouse' ? 3 : 1);
-  const kid = args.kid || process.env.LICENSE_JWT_KID || 'cp-dev-1';
+  const devKeys = loadDevKeysFile();
+  const kid = args.kid || process.env.LICENSE_JWT_KID || devKeys?.kid || 'cp-dev-1';
 
   const privJwk = loadPrivateKey();
   if (!privJwk) {

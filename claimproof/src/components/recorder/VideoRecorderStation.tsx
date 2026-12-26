@@ -1789,36 +1789,59 @@ export function VideoRecorderStation({ className }: { className?: string }) {
             )}
 
             {/* Idle overlay */}
-            {stage === 'idle' && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/55 backdrop-blur-[2px]">
-                <div className="scanline absolute inset-x-6 h-px animate-scan-y rounded-full bg-proof-400/60 shadow-[0_0_12px_color-mix(in_srgb,var(--cp-accentsolid)_50%,transparent)]" />
-                <div className="absolute left-4 top-14 h-7 w-7 border-l-2 border-t-2 border-proof-400/60" />
-                <div className="absolute right-4 top-14 h-7 w-7 border-r-2 border-t-2 border-proof-400/60" />
-                <div className="absolute bottom-16 left-4 h-7 w-7 border-b-2 border-l-2 border-proof-400/60" />
-                <div className="absolute bottom-16 right-4 h-7 w-7 border-b-2 border-r-2 border-proof-400/60" />
-                <div className="relative z-10 flex flex-col items-center rounded-2xl border border-white/10 bg-black/70 px-6 py-5 text-center shadow-xl backdrop-blur-sm">
-                  <ScanLine className="h-9 w-9 animate-rec-pulse text-success-300" />
-                  <div className="mt-3 font-display text-lg font-bold tracking-[0.14em] text-pure-white sm:text-xl sm:tracking-[0.2em]">
-                    {returnMode ? 'RETURN UNBOXING SCAN' : 'WAITING FOR SCAN'}
+            {stage === 'idle' &&
+              (mode === 'camera' ? (
+                /* Live camera: keep center frame completely clear so barcodes are visible & sharp */
+                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-between py-4">
+                  <div className="scanline absolute inset-x-8 h-px animate-scan-y rounded-full bg-proof-400/80 shadow-[0_0_14px_color-mix(in_srgb,var(--cp-accentsolid)_75%,transparent)]" />
+                  <div className="absolute left-5 top-12 h-8 w-8 border-l-2 border-t-2 border-proof-400/85" />
+                  <div className="absolute right-5 top-12 h-8 w-8 border-r-2 border-t-2 border-proof-400/85" />
+                  <div className="absolute bottom-12 left-5 h-8 w-8 border-b-2 border-l-2 border-proof-400/85" />
+                  <div className="absolute bottom-12 right-5 h-8 w-8 border-b-2 border-r-2 border-proof-400/85" />
+
+                  <div className="relative z-10 inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/65 px-3.5 py-1.5 text-[11px] font-semibold tracking-wider text-pure-white shadow-lg backdrop-blur-sm">
+                    <ScanLine className="h-3.5 w-3.5 animate-rec-pulse text-success-300" />
+                    <span>
+                      {returnMode ? 'RETURN UNBOXING · SCANNING' : 'LIVE CAMERA · WAITING FOR SCAN'}
+                    </span>
                   </div>
-                  <div className="mt-2 max-w-[280px] font-mono text-xs leading-relaxed text-pure-white/80 sm:max-w-none">
+
+                  <div className="relative z-10 rounded-full border border-white/10 bg-black/65 px-3.5 py-1 font-mono text-[11px] text-pure-white/90 shadow-lg backdrop-blur-sm">
                     {returnMode
-                      ? 'Scan returned parcel AWB barcode to start guided unboxing'
-                      : 'Scan an AWB barcode — or type it below and press Enter'}
+                      ? 'Hold returned parcel barcode inside frame'
+                      : 'Hold AWB barcode inside frame — or type below & press Enter'}
                   </div>
-                  {returnMode && (
-                    <Badge tone="warn" className="mt-3">
-                      RETURN UNBOXING MODE — Continuous Uncut Video Required
-                    </Badge>
-                  )}
-                  {mode && (
-                    <Badge tone={mode === 'camera' ? 'proof' : 'warn'} className="mt-3">
-                      {mode === 'camera' ? 'LIVE CAMERA' : 'DEMO CAMERA'}
-                    </Badge>
-                  )}
                 </div>
-              </div>
-            )}
+              ) : (
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/55 backdrop-blur-[2px]">
+                  <div className="scanline absolute inset-x-6 h-px animate-scan-y rounded-full bg-proof-400/60 shadow-[0_0_12px_color-mix(in_srgb,var(--cp-accentsolid)_50%,transparent)]" />
+                  <div className="absolute left-4 top-14 h-7 w-7 border-l-2 border-t-2 border-proof-400/60" />
+                  <div className="absolute right-4 top-14 h-7 w-7 border-r-2 border-t-2 border-proof-400/60" />
+                  <div className="absolute bottom-16 left-4 h-7 w-7 border-b-2 border-l-2 border-proof-400/60" />
+                  <div className="absolute bottom-16 right-4 h-7 w-7 border-b-2 border-r-2 border-proof-400/60" />
+                  <div className="relative z-10 flex flex-col items-center rounded-2xl border border-white/10 bg-black/70 px-6 py-5 text-center shadow-xl backdrop-blur-sm">
+                    <ScanLine className="h-9 w-9 animate-rec-pulse text-success-300" />
+                    <div className="mt-3 font-display text-lg font-bold tracking-[0.14em] text-pure-white sm:text-xl sm:tracking-[0.2em]">
+                      {returnMode ? 'RETURN UNBOXING SCAN' : 'WAITING FOR SCAN'}
+                    </div>
+                    <div className="mt-2 max-w-[280px] font-mono text-xs leading-relaxed text-pure-white/80 sm:max-w-none">
+                      {returnMode
+                        ? 'Scan returned parcel AWB barcode to start guided unboxing'
+                        : 'Scan an AWB barcode — or type it below and press Enter'}
+                    </div>
+                    {returnMode && (
+                      <Badge tone="warn" className="mt-3">
+                        RETURN UNBOXING MODE — Continuous Uncut Video Required
+                      </Badge>
+                    )}
+                    {mode && (
+                      <Badge tone="warn" className="mt-3">
+                        DEMO CAMERA
+                      </Badge>
+                    )}
+                  </div>
+                </div>
+              ))}
 
             {/* Recording HUD */}
             {stage === 'recording' && !returnMode && (

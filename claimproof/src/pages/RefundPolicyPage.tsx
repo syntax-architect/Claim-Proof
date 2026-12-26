@@ -35,7 +35,7 @@ export default function RefundPolicyPage({ navigate }: { navigate: (r: Route) =>
           <ShieldCheck className="h-5 w-5 shrink-0 text-proof-400 mt-0.5" />
           <div className="text-xs leading-relaxed text-slate-300">
             <strong className="text-white">Try Before You Buy with Our Perpetual Free Tier:</strong>{' '}
-            {BRAND.name} includes a generous Free Tier (40 label crops/day and 10 AWB
+            {BRAND.name} includes a generous Free Tier (15 label crops/day and 5 AWB
             recordings/day) with no credit card required. We encourage all sellers to test their
             barcode scanner gun, thermal printer, and webcam compatibility thoroughly before
             upgrading to a paid plan.

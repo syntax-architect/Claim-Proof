@@ -13,7 +13,7 @@ SABOOT Suite is organized into **3 independent workspaces** plus shared root orc
 | [`admin/`](admin/) | React, Vite, Supabase Auth (MFA `aal2`) | Hardened **internal Admin Control Plane** for customer accounts, offline license issuance/revocation, payments, webhook audit logs & system controls. | Separate internal domain (`admin/vercel.json` + `ADMIN_ORIGIN` allowlist) |
 
 ### Backend & Edge Functions (`claimproof/supabase/`)
-- **`migrations/`** — Ordered PostgreSQL schema migrations (`001` licensing → `002` admin control plane → `003` financial hardening & revocations → `004` distributed SHA-256 rate limiting).
+- **`migrations/`** — Ordered PostgreSQL schema migrations (`001` licensing → `002` admin control plane → `003` financial hardening & revocations → `004` distributed SHA-256 rate limiting → `005` anti-abuse hardening).
 - **`functions/_shared/security.ts`** — Unified security headers, client IP extraction, SHA-256 bucket key hashing, bounded in-memory limiter, Postgres RPC distributed rate limiter, and strict CORS allowlist helpers.
 - **`functions/razorpay-webhook/`** — Server-to-server HMAC-SHA256 verified webhook handler (120 req/60s per hashed IP).
 - **`functions/license-sync/`** — Privacy-preserving status/revocation check accepting strictly `{ jti, deviceFingerprintHash, appVersion }` (30 req/60s per IP, 15 req/60s per `jti`).
@@ -68,7 +68,7 @@ npm run audit:seo        # SEO, metadata, broken-link & Lighthouse report → re
 ---
 
 ## Deployment Checklist
-1. **Supabase:** Run migrations `001`–`004` in order, set secrets via `supabase secrets set`, deploy `razorpay-webhook`, `license-sync`, and `admin-api`.
+1. **Supabase:** Run migrations `001`–`005` in order, set secrets via `supabase secrets set`, deploy `razorpay-webhook`, `license-sync`, and `admin-api`.
 2. **`claimproof/`:** Deploy with `VITE_*` env vars only (never backend secrets). HTTPS is required for Camera, Web Serial Scale, and File System Access APIs.
 3. **`site/`:** Deploy `site/dist/` as static output.
 4. **`admin/`:** Deploy separately on an internal origin matching `ADMIN_ORIGIN` and enforce `aal2` MFA.

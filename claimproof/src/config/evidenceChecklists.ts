@@ -129,7 +129,7 @@ export const EVIDENCE_CHECKLIST_PROFILES: Record<Marketplace, MarketplaceCheckli
     displayName: 'Flipkart / SPF Return Unboxing',
     status: 'UNVERIFIED - check your seller panel',
     notes:
-      'Seller Protection Fund (SPF) claims demand uncut video starting from sealed courier bag with readable tracking ID.',
+      'Seller Protection Fund (SPF) claims demand uncut video starting from sealed courier bag with readable tracking ID, plus clear photos showing the shipping label/AWB and the returned item in the same frame.',
     continuousRecordingMandatory: true,
     steps: [
       {
@@ -169,7 +169,8 @@ export const EVIDENCE_CHECKLIST_PROFILES: Record<Marketplace, MarketplaceCheckli
         id: 'show_damage_diff',
         order: 5,
         title: 'Highlight discrepancy / defect',
-        instruction: 'Highlight damage, wrong brand, empty container, or used appearance clearly.',
+        instruction:
+          'Highlight damage, wrong brand, empty container, or used appearance clearly. Hold the shipping label/AWB and the returned item clearly in the same photo frame so marketplace photo rubrics pass.',
         required: true,
         hotkey: '5'
       },
@@ -188,7 +189,7 @@ export const EVIDENCE_CHECKLIST_PROFILES: Record<Marketplace, MarketplaceCheckli
     displayName: 'Amazon SAFE-T Return Unboxing',
     status: 'UNVERIFIED - check your seller panel',
     notes:
-      'SAFE-T claims accept continuous unboxing footage proving returned item differs from dispatched SKU.',
+      'SAFE-T claims accept continuous unboxing footage proving returned item differs from dispatched SKU, and require clear photos showing the shipping label/AWB and the returned item in the same frame.',
     continuousRecordingMandatory: true,
     steps: [
       {
@@ -227,7 +228,8 @@ export const EVIDENCE_CHECKLIST_PROFILES: Record<Marketplace, MarketplaceCheckli
         id: 'show_damage_diff',
         order: 5,
         title: 'Show discrepancies',
-        instruction: 'Capture missing components, damage, or swapped merchandise.',
+        instruction:
+          'Capture missing components, damage, or swapped merchandise. Hold the shipping label/AWB and the returned item clearly in the same photo frame so Amazon SAFE-T photo checks pass.',
         required: true,
         hotkey: '5'
       },

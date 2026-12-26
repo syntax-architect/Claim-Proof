@@ -20,10 +20,16 @@ export type ScannerStatus = 'idle' | 'running' | 'error';
 export interface CameraScannerOptions {
   onStatus?: (status: ScannerStatus, detail?: string) => void;
   onInvalidScan?: (raw: string, error?: string) => void;
+  /** Optional predicate returning true while video recording is active (caps decode to <= 4 fps). */
+  isRecording?: () => boolean;
 }
 
 export interface CameraScannerHandle {
   stop: () => void;
+  /** Throttles barcode decoding to <= 4 fps (250 ms gap) while video recording is active. */
+  setThrottled: (throttled: boolean) => void;
+  /** Temporarily pauses barcode decoding (e.g. when a USB HID gun triggered the session). */
+  setPaused: (paused: boolean) => void;
   hasTorch: boolean;
   isTorchOn: () => boolean;
   setTorch: (enabled: boolean) => Promise<boolean>;
@@ -50,6 +56,8 @@ export async function startCameraScanner(
   opts?: CameraScannerOptions
 ): Promise<CameraScannerHandle> {
   let stopped = false;
+  let throttled = false;
+  let paused = false;
   let raf = 0;
   let busy = false;
   let lastRun = 0;
@@ -181,6 +189,12 @@ export async function startCameraScanner(
         stop: () => {
           stopped = true;
         },
+        setThrottled: (val: boolean) => {
+          throttled = val;
+        },
+        setPaused: (val: boolean) => {
+          paused = val;
+        },
         hasTorch,
         isTorchOn,
         setTorch,
@@ -197,7 +211,10 @@ export async function startCameraScanner(
   const loop = (t: number) => {
     if (stopped) return;
     raf = requestAnimationFrame(loop);
-    const minGap = detector ? 33 : 80; /* ~30 fps native, ~12 fps ZXing (CPU guard) */
+    if (paused) return;
+    const recordingActive = throttled || Boolean(opts?.isRecording?.());
+    /* While recording, cap decode to <= 4 fps (250 ms gap) so CPU goes to smooth 30 fps encoding */
+    const minGap = recordingActive ? 250 : detector ? 33 : 80;
     if (busy || t - lastRun < minGap || video.readyState < 2) return;
     busy = true;
     lastRun = t;
@@ -264,6 +281,12 @@ export async function startCameraScanner(
     stop: () => {
       stopped = true;
       cancelAnimationFrame(raf);
+    },
+    setThrottled: (val: boolean) => {
+      throttled = val;
+    },
+    setPaused: (val: boolean) => {
+      paused = val;
     },
     hasTorch,
     isTorchOn,

@@ -36,10 +36,13 @@ export const SESSION_LOG_HEADERS = [
 ] as const;
 
 export function buildSessionAuditCsv(recordings: RecordingMeta[]): string {
+  const safeRecordings = Array.isArray(recordings) ? recordings : [];
   const rows: string[] = [SESSION_LOG_HEADERS.map(escapeCsvCell).join(',')];
 
-  const sorted = [...recordings].sort((a, b) => a.startedAt - b.startedAt);
+  const sorted = [...safeRecordings].sort((a, b) => (a?.startedAt || 0) - (b?.startedAt || 0));
   for (const r of sorted) {
+    if (!r) continue;
+    const itemScans = Array.isArray(r.itemScans) ? r.itemScans : [];
     rows.push(
       [
         istDateKey(new Date(r.startedAt)),
@@ -55,7 +58,7 @@ export function buildSessionAuditCsv(recordings: RecordingMeta[]): string {
         r.marketplace,
         r.weightGrams ?? '',
         r.sealId ?? '',
-        r.itemScans?.map((s) => `${s.kind}:${s.code}`).join(' | ') ?? '',
+        itemScans.map((s) => `${s.kind}:${s.code}`).join(' | '),
         r.operatorName ?? '',
         r.supervisorStatus ?? 'pending',
         r.flagged ? 'YES' : 'NO',

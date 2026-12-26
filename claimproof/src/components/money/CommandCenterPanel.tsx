@@ -73,7 +73,7 @@ export function CommandCenterPanel() {
       setSummary(res);
       toast.success(
         t('phase3.reconcile.done'),
-        `${res.findings.length} discrepancy item(s) flagged`
+        t('phase3.reconcile.discrepancyCount', { count: res.findings.length })
       );
     } catch {
       toast.error(t('phase3.reconcile.error'));
@@ -124,7 +124,10 @@ export function CommandCenterPanel() {
         warnings: parsed.warnings
       });
       if (parsed.orders.length > 0) {
-        toast.success(t('phase3.import.done'), `${parsed.orders.length} order(s) loaded`);
+        toast.success(
+          t('phase3.import.done'),
+          t('phase3.import.ordersLoaded', { count: parsed.orders.length })
+        );
       } else {
         toast.warn(t('phase3.import.noRows'));
       }
@@ -192,23 +195,31 @@ export function CommandCenterPanel() {
             <div className="space-y-3" data-testid="settlement-summary">
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <div className="rounded-xl border border-line bg-ink-900/60 p-3">
-                  <div className="text-[10px] uppercase text-slate-500">Rows Parsed</div>
+                  <div className="text-[10px] uppercase text-slate-500">
+                    {t('phase3.reconcile.rowsParsed')}
+                  </div>
                   <div className="font-mono text-lg font-bold text-white">{summary.totalRows}</div>
                 </div>
                 <div className="rounded-xl border border-line bg-ink-900/60 p-3">
-                  <div className="text-[10px] uppercase text-slate-500">Matched Orders</div>
+                  <div className="text-[10px] uppercase text-slate-500">
+                    {t('phase3.reconcile.matchedOrders')}
+                  </div>
                   <div className="font-mono text-lg font-bold text-success-400">
                     {summary.matchedCount}
                   </div>
                 </div>
                 <div className="rounded-xl border border-line bg-ink-900/60 p-3">
-                  <div className="text-[10px] uppercase text-slate-500">Total Settled</div>
+                  <div className="text-[10px] uppercase text-slate-500">
+                    {t('phase3.reconcile.totalSettled')}
+                  </div>
                   <div className="font-mono text-lg font-bold text-white">
                     {formatPaise(summary.totalSettledPaise)}
                   </div>
                 </div>
                 <div className="rounded-xl border border-line bg-ink-900/60 p-3">
-                  <div className="text-[10px] uppercase text-slate-500">Flagged Gap</div>
+                  <div className="text-[10px] uppercase text-slate-500">
+                    {t('phase3.reconcile.flaggedGap')}
+                  </div>
                   <div className="font-mono text-lg font-bold text-danger-400">
                     {formatPaise(summary.totalGapPaise)}
                   </div>
@@ -220,11 +231,11 @@ export function CommandCenterPanel() {
                   <table className="w-full min-w-[640px] text-left text-xs">
                     <thead>
                       <tr className="border-b border-line text-slate-500">
-                        <th className="py-2">AWB</th>
-                        <th className="py-2">Type</th>
-                        <th className="py-2">Detail</th>
-                        <th className="py-2 text-right">Gap</th>
-                        <th className="py-2 text-right">Action</th>
+                        <th className="py-2">{t('phase3.reconcile.colAwb')}</th>
+                        <th className="py-2">{t('phase3.reconcile.colType')}</th>
+                        <th className="py-2">{t('phase3.reconcile.colDetail')}</th>
+                        <th className="py-2 text-right">{t('phase3.reconcile.colGap')}</th>
+                        <th className="py-2 text-right">{t('phase3.reconcile.colAction')}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-line/60 text-slate-200">
@@ -245,7 +256,7 @@ export function CommandCenterPanel() {
                               icon={Plus}
                               onClick={() => void pushFindingToClaimRadar(f)}
                             >
-                              Claim
+                              {t('phase3.reconcile.claimButton')}
                             </Button>
                           </td>
                         </tr>
@@ -273,10 +284,10 @@ export function CommandCenterPanel() {
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-line text-slate-500">
-                    <th className="py-1.5">SKU</th>
-                    <th className="py-1.5 text-right">Claims</th>
-                    <th className="py-1.5 text-right">Rate</th>
-                    <th className="py-1.5 text-right">Claimed</th>
+                    <th className="py-1.5">{t('phase3.risk.colSku')}</th>
+                    <th className="py-1.5 text-right">{t('phase3.risk.colClaims')}</th>
+                    <th className="py-1.5 text-right">{t('phase3.risk.colRate')}</th>
+                    <th className="py-1.5 text-right">{t('phase3.risk.colClaimed')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line/60 text-slate-200">
@@ -306,11 +317,11 @@ export function CommandCenterPanel() {
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-line text-slate-500">
-                    <th className="py-1.5">Courier</th>
-                    <th className="py-1.5 text-right">Dispatches</th>
-                    <th className="py-1.5 text-right">Claims</th>
-                    <th className="py-1.5 text-right">Wt Δ</th>
-                    <th className="py-1.5 text-right">Seal Δ</th>
+                    <th className="py-1.5">{t('phase3.risk.colCourier')}</th>
+                    <th className="py-1.5 text-right">{t('phase3.risk.colDispatches')}</th>
+                    <th className="py-1.5 text-right">{t('phase3.risk.colClaims')}</th>
+                    <th className="py-1.5 text-right">{t('phase3.risk.colWeightDiff')}</th>
+                    <th className="py-1.5 text-right">{t('phase3.risk.colSealDiff')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line/60 text-slate-200">
@@ -358,8 +369,12 @@ export function CommandCenterPanel() {
           </div>
           {importSummary && (
             <div className="rounded-xl border border-success-500/30 bg-success-500/10 p-3 text-xs text-slate-200">
-              Imported <strong>{importSummary.imported}</strong> order(s) into local memory
-              {importSummary.skipped > 0 ? ` (${importSummary.skipped} skipped)` : ''}.
+              {importSummary.skipped > 0
+                ? t('phase3.import.summarySkipped', {
+                    count: importSummary.imported,
+                    skipped: importSummary.skipped
+                  })
+                : t('phase3.import.summary', { count: importSummary.imported })}
             </div>
           )}
         </div>

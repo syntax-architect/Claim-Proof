@@ -1,13 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../db/schema';
 import {
+  FREE_ACTIVE_CLAIMS_LIMIT,
   FREE_AWBS_PER_DAY,
+  FREE_CLAIM_KIT_TRIAL_LIMIT,
   FREE_LABELS_PER_DAY,
   addAwbsRecorded,
   addLabelsCropped,
+  checkFreeClaimLimit,
   checkLabelQuota,
   consumablesAlertDue,
+  consumeClaimKitTrial,
   consumeRecordingQuota,
+  getClaimKitTrialUsed,
   getCumulativeLabels,
   getTodayUsage,
   markConsumablesShown
@@ -189,6 +194,41 @@ describe('quota engine', () => {
       // Next alert should trigger only after another 1500 (3000 total)
       expect(consumablesAlertDue(2999, 1500)).toBe(false);
       expect(consumablesAlertDue(3000, 1500)).toBe(true);
+    });
+  });
+
+  describe('ClaimRadar free preview & Claim Kit trial quotas', () => {
+    it('enforces max 2 free active claims and 1 Claim Kit trial on Free tier', async () => {
+      const c0 = await checkFreeClaimLimit(0);
+      expect(c0).toEqual({ allowed: true, used: 0, limit: FREE_ACTIVE_CLAIMS_LIMIT });
+
+      const c2 = await checkFreeClaimLimit(2);
+      expect(c2).toEqual({ allowed: false, used: 2, limit: FREE_ACTIVE_CLAIMS_LIMIT });
+
+      expect(await getClaimKitTrialUsed()).toBe(0);
+      const t1 = await consumeClaimKitTrial();
+      expect(t1).toEqual({ allowed: true, used: 0, limit: FREE_CLAIM_KIT_TRIAL_LIMIT });
+      expect(await getClaimKitTrialUsed()).toBe(1);
+
+      const t2 = await consumeClaimKitTrial();
+      expect(t2).toEqual({ allowed: false, used: 1, limit: FREE_CLAIM_KIT_TRIAL_LIMIT });
+    });
+
+    it('bypasses ClaimRadar preview & kit trial limits on paid plans', async () => {
+      await db.license_state.put({
+        key: 'active',
+        value: {
+          plan: 'claimradar',
+          seats: 1,
+          customerId: 'cust_cr_001',
+          deviceFingerprint: 'fp_test',
+          boundDevices: ['fp_test'],
+          token: 'valid_token'
+        }
+      });
+
+      expect(await checkFreeClaimLimit(99)).toEqual({ allowed: true, used: 99, limit: null });
+      expect(await consumeClaimKitTrial()).toEqual({ allowed: true, used: 0, limit: null });
     });
   });
 });

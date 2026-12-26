@@ -2,7 +2,7 @@
  * Every module builds on these; do not hand-roll variants elsewhere. */
 
 import { BRAND } from '../../config/brand';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, m } from 'framer-motion';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -73,7 +73,7 @@ export function Stagger({
   delay?: number;
 }) {
   return (
-    <motion.div
+    <m.div
       className={className}
       initial="off"
       animate="on"
@@ -83,7 +83,7 @@ export function Stagger({
       }}
     >
       {children}
-    </motion.div>
+    </m.div>
   );
 }
 
@@ -100,7 +100,7 @@ export function StaggerItem({
 }) {
   const itemDelay = index !== undefined && index > 8 ? 8 * 0.04 : undefined;
   return (
-    <motion.div
+    <m.div
       className={className}
       variants={{
         off: { opacity: 0, y },
@@ -116,7 +116,7 @@ export function StaggerItem({
       }}
     >
       {children}
-    </motion.div>
+    </m.div>
   );
 }
 
@@ -187,7 +187,7 @@ export function Button({
       {...rest}
     >
       {variant === 'primary' && hasHovered && (
-        <motion.span
+        <m.span
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/20 to-transparent"
           initial={{ x: '-100%' }}
@@ -571,7 +571,6 @@ export function Segmented<T extends string>({
   onChange: (next: T) => void;
   className?: string;
 }) {
-  const segId = useId();
   return (
     <div
       className={cn(
@@ -592,8 +591,9 @@ export function Segmented<T extends string>({
             )}
           >
             {active && (
-              <motion.span
-                layoutId={`seg-pill-${segId}`}
+              <m.span
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
                 className="absolute inset-0 rounded-lg border border-line-bright bg-ink-600 shadow-sm"
                 transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
               />
@@ -684,7 +684,7 @@ export function Modal({
   return (
     <AnimatePresence>
       {open && (
-        <motion.div
+        <m.div
           className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -698,7 +698,7 @@ export function Modal({
             className="absolute inset-0 bg-black/50 backdrop-blur-sm"
             onClick={onClose}
           />
-          <motion.div
+          <m.div
             className={cn(
               'glass relative flex max-h-[88vh] w-full flex-col border-line-bright bg-ink-900/95 shadow-2xl',
               maxW
@@ -742,8 +742,8 @@ export function Modal({
             )}
             <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">{children}</div>
             {footer && <div className="border-t border-line px-6 py-4">{footer}</div>}
-          </motion.div>
-        </motion.div>
+          </m.div>
+        </m.div>
       )}
     </AnimatePresence>
   );
@@ -1176,7 +1176,7 @@ export function AnimatedCheckDraw({ className, size = 28 }: { className?: string
       strokeLinejoin="round"
       className={className}
     >
-      <motion.circle
+      <m.circle
         cx="12"
         cy="12"
         r="10"
@@ -1184,7 +1184,7 @@ export function AnimatedCheckDraw({ className, size = 28 }: { className?: string
         animate={{ pathLength: 1, opacity: 1 }}
         transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
       />
-      <motion.path
+      <m.path
         d="M8 12.5l2.5 2.5L16 9"
         initial={{ pathLength: 0, opacity: 0 }}
         animate={{ pathLength: 1, opacity: 1 }}
@@ -1284,12 +1284,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastCtx.Provider value={api}>
       {children}
-      <div className="pointer-events-none fixed bottom-4 right-4 z-[70] flex w-[min(92vw,360px)] flex-col gap-2">
+      <div className="pointer-events-none fixed right-4 top-16 z-[70] flex w-[min(92vw,360px)] flex-col gap-2">
         <AnimatePresence>
           {toasts.map((t) => {
             const Icon = TOAST_ICONS[t.tone];
             return (
-              <motion.div
+              <m.div
                 key={t.id}
                 layout
                 initial={{ opacity: 0, x: 24, scale: 0.98 }}
@@ -1316,7 +1316,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                     <div className="mt-0.5 text-xs leading-relaxed text-slate-400">{t.message}</div>
                   )}
                 </div>
-              </motion.div>
+              </m.div>
             );
           })}
         </AnimatePresence>

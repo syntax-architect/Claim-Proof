@@ -316,6 +316,14 @@
       "domain": "nav"
     },
     {
+      "key": "nav.verify",
+      "en": "Verify Proof",
+      "hi": "प्रूफ सत्यापित करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "nav"
+    },
+    {
       "key": "nav.pricing",
       "en": "Pricing",
       "hi": "मूल्य निर्धारण",
@@ -2228,6 +2236,38 @@
       "domain": "errors"
     },
     {
+      "key": "errors.unexpectedTitle",
+      "en": "Something went wrong",
+      "hi": "कुछ गलत हो गया",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "errors"
+    },
+    {
+      "key": "errors.unexpectedViewMessage",
+      "en": "Something went wrong loading this view. Refresh the station or open Diagnostics in Settings.",
+      "hi": "यह दृश्य लोड करने में कुछ समस्या आई। स्टेशन रीफ़्रेश करें या सेटिंग्स में डायग्नोस्टिक्स खोलें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "errors"
+    },
+    {
+      "key": "errors.unhandledPromiseTitle",
+      "en": "Background task interrupted",
+      "hi": "बैकग्राउंड कार्य बाधित हुआ",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "errors"
+    },
+    {
+      "key": "errors.unhandledPromiseMessage",
+      "en": "Something went wrong loading this view. Refresh the station or open Diagnostics in Settings.",
+      "hi": "यह दृश्य लोड करने में कुछ समस्या आई। स्टेशन रीफ़्रेश करें या सेटिंग्स में डायग्नोस्टिक्स खोलें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "errors"
+    },
+    {
       "key": "legal.privacyHeading",
       "en": "Privacy Policy — Local-First & Zero-Cloud",
       "hi": "गोपनीयता नीति — लोकल-फ़र्स्ट और ज़ीरो-क्लाउड",
@@ -2674,6 +2714,502 @@
       "status": "needs-review",
       "reviewedBy": null,
       "domain": "phone"
+    },
+    {
+      "key": "verify.title",
+      "en": "Verify Proof Integrity",
+      "hi": "सबूत की प्रामाणिकता जाँचें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "verify"
+    },
+    {
+      "key": "verify.subtitle",
+      "en": "Check any packing or return unboxing video against its SHA-256 fingerprint — 100% offline with zero uploads.",
+      "hi": "किसी भी पैकिंग या रिटर्न अनबॉक्सिंग वीडियो को उसके SHA-256 फ़िंगरप्रिंट से जाँचें — 100% ऑफ़लाइन, बिना अपलोड किए।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "verify"
+    },
+    {
+      "key": "verify.badge.zeroUpload",
+      "en": "ZERO UPLOAD",
+      "hi": "ज़ीरो अपलोड",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "verify"
+    },
+    {
+      "key": "verify.privacyNote",
+      "en": "Files are hashed inside your browser and never leave this device.",
+      "hi": "फ़ाइलें आपके ब्राउज़र में ही जाँची जाती हैं और इस डिवाइस से बाहर नहीं जातीं।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "verify"
+    },
+    {
+      "key": "verify.disabledNotice",
+      "en": "Offline SHA-256 verification is disabled via feature flag.",
+      "hi": "ऑफ़लाइन SHA-256 सत्यापन फ़ीचर फ़्लैग से बंद है।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "verify"
+    },
+    {
+      "key": "verify.dropTitle",
+      "en": "Drop your video file and Verification_Cert JSON here",
+      "hi": "अपना वीडियो और Verification_Cert JSON यहाँ ड्रॉप करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "verify"
+    },
+    {
+      "key": "verify.dropHint",
+      "en": "Or pick files manually below, or paste a 64-character SHA-256 hash.",
+      "hi": "या नीचे से फ़ाइल चुनें, या 64-अक्षर का SHA-256 हैश पेस्ट करें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "verify"
+    },
+    {
+      "key": "verify.pickVideo",
+      "en": "Select Video",
+      "hi": "वीडियो चुनें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "verify"
+    },
+    {
+      "key": "verify.pickCert",
+      "en": "Select Certificate (.json)",
+      "hi": "प्रमाणपत्र (.json) चुनें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "verify"
+    },
+    {
+      "key": "verify.expectedHashLabel",
+      "en": "Expected SHA-256 Fingerprint",
+      "hi": "अपेक्षित SHA-256 फ़िंगरप्रिंट",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "verify"
+    },
+    {
+      "key": "verify.expectedHashPlaceholder",
+      "en": "Paste 64-character hex hash or load a Verification_Cert JSON",
+      "hi": "64-अक्षर का हेक्स हैश पेस्ट करें या Verification_Cert JSON लोड करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "verify"
+    },
+    {
+      "key": "verify.runButton",
+      "en": "Verify Integrity",
+      "hi": "प्रामाणिकता जाँचें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "verify"
+    },
+    {
+      "key": "verify.checking",
+      "en": "Computing SHA-256…",
+      "hi": "SHA-256 गणना जारी है…",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "verify"
+    },
+    {
+      "key": "verify.status.certLoaded",
+      "en": "Certificate loaded",
+      "hi": "प्रमाणपत्र लोड हो गया",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "verify"
+    },
+    {
+      "key": "verify.error.invalidCert",
+      "en": "Could not read this certificate file. Choose a valid Verification_Cert_*.json exported by SABOOT.",
+      "hi": "यह प्रमाणपत्र फ़ाइल नहीं पढ़ी जा सकी। SABOOT से एक्सपोर्ट किया गया सही Verification_Cert_*.json चुनें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "verify"
+    },
+    {
+      "key": "verify.error.missingVideo",
+      "en": "Select a video file first so we can compute its SHA-256 fingerprint.",
+      "hi": "कृपया पहले वीडियो फ़ाइल चुनें ताकि उसका SHA-256 फ़िंगरप्रिंट निकाला जा सके।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "verify"
+    },
+    {
+      "key": "verify.error.invalidHash",
+      "en": "Enter a valid 64-character hexadecimal SHA-256 hash or attach a certificate JSON.",
+      "hi": "सही 64-अक्षर का SHA-256 हैश दर्ज करें या प्रमाणपत्र JSON चुनें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "verify"
+    },
+    {
+      "key": "verify.error.verifyFailed",
+      "en": "Could not read the selected video file. Try selecting it again from your disk.",
+      "hi": "चुनी गई वीडियो फ़ाइल नहीं पढ़ी जा सकी। कृपया इसे अपने डिस्क से दोबारा चुनें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "verify"
+    },
+    {
+      "key": "verify.result.authentic",
+      "en": "Authentic & Unmodified",
+      "hi": "असली और सुरक्षित",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "verify"
+    },
+    {
+      "key": "verify.result.authenticDesc",
+      "en": "The SHA-256 fingerprint matches exactly. This video has not been edited, trimmed, or altered.",
+      "hi": "SHA-256 फ़िंगरप्रिंट बिल्कुल मेल खाता है। इस वीडियो को संपादित, काटा या बदला नहीं गया है।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "verify"
+    },
+    {
+      "key": "verify.result.tampered",
+      "en": "Mismatch — Possible Modification",
+      "hi": "मिलान नहीं हुआ — संभावित बदलाव",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "verify"
+    },
+    {
+      "key": "verify.result.tamperedDesc",
+      "en": "The video does not match the expected fingerprint or size. Verify you selected the original unedited file.",
+      "hi": "वीडियो का फ़िंगरप्रिंट या आकार अपेक्षित मान से मेल नहीं खाता। कृपया मूल अनएडिटेड फ़ाइल चुनें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "verify"
+    },
+    {
+      "key": "claimKit.preflight.title",
+      "en": "Pre-Flight Evidence Readiness Audit",
+      "hi": "प्री-फ़्लाइट सबूत तैयारी जाँच",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "claimKit"
+    },
+    {
+      "key": "commands.toolbarButton",
+      "en": "Command Sheet",
+      "hi": "कमांड शीट",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "commands"
+    },
+    {
+      "key": "commands.sheetTitle",
+      "en": "Packing Station Command Barcodes",
+      "hi": "पैकिंग स्टेशन कमांड बारकोड",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "commands"
+    },
+    {
+      "key": "commands.sheetSubtitle",
+      "en": "Print & laminate this sheet beside your table to control the recorder strictly with your scanner gun.",
+      "hi": "इस शीट को प्रिंट और लेमिनेट करें और केवल स्कैनर गन से रिकॉर्डर नियंत्रित करें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "commands"
+    },
+    {
+      "key": "commands.printTip",
+      "en": "Scan any barcode below during packing — zero mouse or keyboard needed.",
+      "hi": "पैकिंग के दौरान नीचे कोई भी बारकोड स्कैन करें — माउस या कीबोर्ड की ज़रूरत नहीं।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "commands"
+    },
+    {
+      "key": "commands.printButton",
+      "en": "Print Sheet",
+      "hi": "शीट प्रिंट करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "commands"
+    },
+    {
+      "key": "commands.dispatch.label",
+      "en": "Switch to Dispatch Mode",
+      "hi": "डिस्पैच मोड में जाएँ",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "commands"
+    },
+    {
+      "key": "commands.dispatch.hint",
+      "en": "Sets outbound packing recording mode",
+      "hi": "आउटबाउंड पैकिंग रिकॉर्डिंग मोड सेट करता है",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "commands"
+    },
+    {
+      "key": "commands.return.label",
+      "en": "Switch to Return Unboxing Mode",
+      "hi": "रिटर्न अनबॉक्सिंग मोड में जाएँ",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "commands"
+    },
+    {
+      "key": "commands.return.hint",
+      "en": "Opens guided return checklist mode",
+      "hi": "गाइडेड रिटर्न चेकलिस्ट मोड खोलता है",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "commands"
+    },
+    {
+      "key": "commands.stop.label",
+      "en": "Stop & Save Clip",
+      "hi": "रिकॉर्डिंग रोकें और सेव करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "commands"
+    },
+    {
+      "key": "commands.stop.hint",
+      "en": "Finalizes & hashes the current recording",
+      "hi": "वर्तमान क्लिप को सेव और हैश करता है",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "commands"
+    },
+    {
+      "key": "commands.flagDamaged.label",
+      "en": "Flag: Damaged",
+      "hi": "फ़्लैग: टूटा हुआ (Damaged)",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "commands"
+    },
+    {
+      "key": "commands.flagDamaged.hint",
+      "en": "Marks current parcel as damaged return",
+      "hi": "पार्सल को डैमेज्ड रिटर्न चिह्नित करता है",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "commands"
+    },
+    {
+      "key": "commands.flagEmpty.label",
+      "en": "Flag: Empty Package",
+      "hi": "फ़्लैग: खाली पैकेट (Empty)",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "commands"
+    },
+    {
+      "key": "commands.flagEmpty.hint",
+      "en": "Marks current parcel as empty box",
+      "hi": "पार्सल को खाली बॉक्स चिह्नित करता है",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "commands"
+    },
+    {
+      "key": "commands.flagWrong.label",
+      "en": "Flag: Wrong / Swapped Item",
+      "hi": "फ़्लैग: गलत / बदला सामान",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "commands"
+    },
+    {
+      "key": "commands.flagWrong.hint",
+      "en": "Marks current parcel as wrong/swapped item",
+      "hi": "पार्सल को गलत आइटम चिह्नित करता है",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "commands"
+    },
+    {
+      "key": "commands.flagUsed.label",
+      "en": "Flag: Used / Worn",
+      "hi": "फ़्लैग: इस्तेमाल किया हुआ",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "commands"
+    },
+    {
+      "key": "commands.flagUsed.hint",
+      "en": "Marks current parcel as used or worn",
+      "hi": "पार्सल को पुराना/उपयोग किया चिह्नित करता है",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "commands"
+    },
+    {
+      "key": "commands.retake.label",
+      "en": "Retake Current AWB",
+      "hi": "इसी AWB की दोबारा रिकॉर्डिंग",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "commands"
+    },
+    {
+      "key": "commands.retake.hint",
+      "en": "Saves Take 1 and starts Take 2 for same AWB",
+      "hi": "Take 1 सेव करके उसी AWB के लिए Take 2 शुरू करता है",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "commands"
+    },
+    {
+      "key": "commands.toast.dispatchMode",
+      "en": "Switched to Dispatch Mode",
+      "hi": "डिस्पैच मोड सक्रिय",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "commands"
+    },
+    {
+      "key": "commands.toast.returnMode",
+      "en": "Switched to Return Unboxing Mode",
+      "hi": "रिटर्न अनबॉक्सिंग मोड सक्रिय",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "commands"
+    },
+    {
+      "key": "commands.toast.flagged",
+      "en": "Parcel flagged via command barcode",
+      "hi": "कमांड बारकोड से पार्सल फ़्लैग हुआ",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "commands"
+    },
+    {
+      "key": "recorder.pip.selectLabel",
+      "en": "Select secondary camera (PiP)",
+      "hi": "दूसरा कैमरा चुनें (PiP)",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "recorder"
+    },
+    {
+      "key": "recorder.pip.offOption",
+      "en": "Cam 2: Off",
+      "hi": "कैमरा 2: बंद",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "recorder"
+    },
+    {
+      "key": "recorder.pip.connected",
+      "en": "Dual-camera PiP active",
+      "hi": "ड्यूल-कैमरा PiP सक्रिय",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "recorder"
+    },
+    {
+      "key": "recorder.pip.failed",
+      "en": "Could not open the second camera. Check that no other app is using it and retry.",
+      "hi": "दूसरा कैमरा नहीं खुल सका। जाँचें कि कोई अन्य ऐप इसका उपयोग तो नहीं कर रहा।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "recorder"
+    },
+    {
+      "key": "smartLabel.duplicates.title",
+      "en": "{count} duplicate AWB(s) found in this batch:",
+      "hi": "इस बैच में {count} डुप्लीकेट AWB मिले:",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "smartLabel"
+    },
+    {
+      "key": "smartLabel.duplicates.hint",
+      "en": "Check before printing to avoid wasting labels or double-shipping.",
+      "hi": "प्रिंट करने से पहले जाँच लें ताकि लेबल बर्बाद या डबल-डिस्पैच न हो।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "smartLabel"
+    },
+    {
+      "key": "smartLabel.invoiceMode.label",
+      "en": "GST Tax Invoice Handling",
+      "hi": "GST टैक्स इनवॉइस विकल्प",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "smartLabel"
+    },
+    {
+      "key": "smartLabel.invoiceMode.remove",
+      "en": "Remove invoices (thermal roll saver)",
+      "hi": "इनवॉइस हटाएँ (थर्मल रोल बचत)",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "smartLabel"
+    },
+    {
+      "key": "smartLabel.invoiceMode.keepAfter",
+      "en": "Keep full page right after each label",
+      "hi": "हर लेबल के तुरंत बाद पूरा पेज रखें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "smartLabel"
+    },
+    {
+      "key": "smartLabel.invoiceMode.groupEnd",
+      "en": "Group all full pages at end of PDF",
+      "hi": "सभी पूरे पेज PDF के अंत में जोड़ें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "smartLabel"
+    },
+    {
+      "key": "smartLabel.customCrop.label",
+      "en": "Custom roll size (mm)",
+      "hi": "कस्टम रोल साइज (mm)",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "smartLabel"
+    },
+    {
+      "key": "smartLabel.customCrop.enable",
+      "en": "Use custom",
+      "hi": "कस्टम उपयोग करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "smartLabel"
+    },
+    {
+      "key": "smartLabel.customCrop.widthMm",
+      "en": "Width (mm)",
+      "hi": "चौड़ाई (mm)",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "smartLabel"
+    },
+    {
+      "key": "smartLabel.customCrop.heightMm",
+      "en": "Height (mm)",
+      "hi": "ऊँचाई (mm)",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "smartLabel"
+    },
+    {
+      "key": "smartLabel.directPrint",
+      "en": "Direct Print",
+      "hi": "सीधे प्रिंट करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "smartLabel"
     },
     {
       "key": "a11y.skipToContent",
@@ -3172,6 +3708,14 @@
       "domain": "storage"
     },
     {
+      "key": "storage.usageCompact",
+      "en": "{used} / {quota}",
+      "hi": "{used} / {quota}",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "storage"
+    },
+    {
       "key": "storage.usageUnknown",
       "en": "Disk estimate unavailable in this browser",
       "hi": "इस ब्राउज़र में डिस्क अनुमान उपलब्ध नहीं है",
@@ -3228,6 +3772,38 @@
       "domain": "storage"
     },
     {
+      "key": "recorder.camera.noWebcamBanner",
+      "en": "No webcam detected — running in Demo Camera mode",
+      "hi": "कोई वेबकैम नहीं मिला — डेमो कैमरा मोड में चल रहा है",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "recorder"
+    },
+    {
+      "key": "recorder.camera.fixStepsToggle",
+      "en": "Fix webcam steps",
+      "hi": "वेबकैम ठीक करने के चरण",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "recorder"
+    },
+    {
+      "key": "recorder.camera.hideStepsToggle",
+      "en": "Hide steps",
+      "hi": "चरण छुपाएं",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "recorder"
+    },
+    {
+      "key": "recorder.camera.stepsHeading",
+      "en": "Fix steps for Chrome on Windows:",
+      "hi": "Windows पर Chrome के लिए समाधान चरण:",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "recorder"
+    },
+    {
       "key": "footer.moneyLedger",
       "en": "Money Ledger",
       "hi": "मनी लेजर",
@@ -3250,6 +3826,2366 @@
       "status": "needs-review",
       "reviewedBy": null,
       "domain": "footer"
+    },
+    {
+      "key": "forensics.title",
+      "en": "Forensic Capture Details",
+      "hi": "फ़ॉरेंसिक कैप्चर विवरण",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "forensics"
+    },
+    {
+      "key": "forensics.weightLabel",
+      "en": "Parcel Weight (grams)",
+      "hi": "पार्सल वजन (ग्राम)",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "forensics"
+    },
+    {
+      "key": "forensics.scaleConnect",
+      "en": "Connect USB Scale",
+      "hi": "USB काँटा जोड़ें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "forensics"
+    },
+    {
+      "key": "forensics.scaleDisconnect",
+      "en": "Disconnect Scale",
+      "hi": "काँटा हटाएँ",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "forensics"
+    },
+    {
+      "key": "forensics.scaleConnected",
+      "en": "USB weighing scale connected",
+      "hi": "USB वेइंग स्केल जुड़ गया",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "forensics"
+    },
+    {
+      "key": "forensics.scaleUnsupported",
+      "en": "Web Serial is not supported in this browser. Use Chrome/Edge or enter grams manually.",
+      "hi": "इस ब्राउज़र में Web Serial उपलब्ध नहीं है। Chrome/Edge उपयोग करें या वजन मैन्युअली लिखें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "forensics"
+    },
+    {
+      "key": "forensics.scaleError",
+      "en": "Weighing scale error",
+      "hi": "वेइंग स्केल त्रुटि",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "forensics"
+    },
+    {
+      "key": "forensics.sealLabel",
+      "en": "Security Bag / Tagloop Seal ID",
+      "hi": "सिक्योरिटी बैग / टैगलूप सील ID",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "forensics"
+    },
+    {
+      "key": "forensics.itemScanLabel",
+      "en": "Item / SKU / IMEI Scan",
+      "hi": "आइटम / SKU / IMEI स्कैन",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "forensics"
+    },
+    {
+      "key": "forensics.duplicateSerial",
+      "en": "This IMEI or serial number was already scanned for this parcel.",
+      "hi": "यह IMEI या सीरियल नंबर इस पार्सल में पहले ही स्कैन हो चुका है।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "forensics"
+    },
+    {
+      "key": "forensics.operatorLabel",
+      "en": "Active Operator",
+      "hi": "सक्रिय ऑपरेटर",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "forensics"
+    },
+    {
+      "key": "forensics.operatorNone",
+      "en": "Unassigned",
+      "hi": "अचयनित",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "forensics"
+    },
+    {
+      "key": "custody.openButton",
+      "en": "Handover Custody PDF",
+      "hi": "हैंडओवर कस्टडी PDF",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "custody"
+    },
+    {
+      "key": "custody.title",
+      "en": "Courier Handover Custody Proof",
+      "hi": "कूरियर हैंडओवर कस्टडी प्रूफ़",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "custody"
+    },
+    {
+      "key": "custody.subtitle",
+      "en": "Capture pickup agent details, digital signature, and optional photo to prove transit custody.",
+      "hi": "पिकअप एजेंट विवरण, डिजिटल हस्ताक्षर और वैकल्पिक फोटो से ट्रांजिट कस्टडी साबित करें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "custody"
+    },
+    {
+      "key": "custody.courier",
+      "en": "Courier Partner",
+      "hi": "कूरियर पार्टनर",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "custody"
+    },
+    {
+      "key": "custody.agentName",
+      "en": "Pickup Agent Name",
+      "hi": "पिकअप एजेंट का नाम",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "custody"
+    },
+    {
+      "key": "custody.agentPhone",
+      "en": "Agent Phone",
+      "hi": "एजेंट फ़ोन नंबर",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "custody"
+    },
+    {
+      "key": "custody.agentId",
+      "en": "Badge / ID Code",
+      "hi": "बैज / ID कोड",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "custody"
+    },
+    {
+      "key": "custody.signatureLabel",
+      "en": "Pickup Agent Digital Signature",
+      "hi": "पिकअप एजेंट के डिजिटल हस्ताक्षर",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "custody"
+    },
+    {
+      "key": "custody.photoButton",
+      "en": "Attach Agent Photo (PNG)",
+      "hi": "एजेंट फोटो जोड़ें (PNG)",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "custody"
+    },
+    {
+      "key": "custody.notesPlaceholder",
+      "en": "Optional handover notes…",
+      "hi": "वैकल्पिक हैंडओवर नोट्स…",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "custody"
+    },
+    {
+      "key": "custody.generateButton",
+      "en": "Download Custody PDF",
+      "hi": "कस्टडी PDF डाउनलोड करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "custody"
+    },
+    {
+      "key": "custody.status.generated",
+      "en": "Custody proof PDF saved",
+      "hi": "कस्टडी प्रूफ़ PDF सेव हो गई",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "custody"
+    },
+    {
+      "key": "custody.error.noLabels",
+      "en": "No labels available for the selected courier.",
+      "hi": "चुने गए कूरियर के लिए कोई लेबल उपलब्ध नहीं है।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "custody"
+    },
+    {
+      "key": "custody.error.photoFailed",
+      "en": "Could not read the selected photo. Try another PNG image.",
+      "hi": "फोटो पढ़ी नहीं जा सकी। दूसरी PNG इमेज चुनें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "custody"
+    },
+    {
+      "key": "custody.error.generateFailed",
+      "en": "Could not generate Custody Proof PDF.",
+      "hi": "कस्टडी प्रूफ़ PDF नहीं बन सकी।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "custody"
+    },
+    {
+      "key": "operators.title",
+      "en": "Operators & Shift KPIs",
+      "hi": "ऑपरेटर और शिफ़्ट KPIs",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "operators"
+    },
+    {
+      "key": "operators.profilesCount",
+      "en": "profiles",
+      "hi": "प्रोफ़ाइल",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "operators"
+    },
+    {
+      "key": "operators.namePlaceholder",
+      "en": "Packer / Supervisor name",
+      "hi": "पैकर / सुपरवाइज़र का नाम",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "operators"
+    },
+    {
+      "key": "operators.roleOperator",
+      "en": "Operator",
+      "hi": "ऑपरेटर",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "operators"
+    },
+    {
+      "key": "operators.roleSupervisor",
+      "en": "Supervisor",
+      "hi": "सुपरवाइज़र",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "operators"
+    },
+    {
+      "key": "operators.pinPlaceholder",
+      "en": "4-6 digit PIN",
+      "hi": "4-6 अंक का PIN",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "operators"
+    },
+    {
+      "key": "operators.addButton",
+      "en": "Add Profile",
+      "hi": "प्रोफ़ाइल जोड़ें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "operators"
+    },
+    {
+      "key": "operators.status.added",
+      "en": "Local operator profile saved",
+      "hi": "स्थानीय ऑपरेटर प्रोफ़ाइल सेव हो गई",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "operators"
+    },
+    {
+      "key": "operators.error.invalid",
+      "en": "Could not add operator profile",
+      "hi": "ऑपरेटर प्रोफ़ाइल नहीं जोड़ी जा सकी",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "operators"
+    },
+    {
+      "key": "operators.col.name",
+      "en": "Operator",
+      "hi": "ऑपरेटर",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "operators"
+    },
+    {
+      "key": "operators.col.parcels",
+      "en": "Parcels",
+      "hi": "पार्सल",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "operators"
+    },
+    {
+      "key": "operators.col.avgSec",
+      "en": "Avg Time",
+      "hi": "औसत समय",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "operators"
+    },
+    {
+      "key": "operators.col.flagged",
+      "en": "Flagged",
+      "hi": "फ़्लैग्ड",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "operators"
+    },
+    {
+      "key": "operators.col.claimRate",
+      "en": "Claim Rate",
+      "hi": "क्लेम दर",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "operators"
+    },
+    {
+      "key": "operators.col.reviewPending",
+      "en": "Pending Audit",
+      "hi": "ऑडिट लंबित",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "operators"
+    },
+    {
+      "key": "phase3.title",
+      "en": "Seller Command Center",
+      "hi": "सेलर कमांड सेंटर",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "phase3"
+    },
+    {
+      "key": "phase3.subtitle",
+      "en": "Local-only settlement auditing, SKU/courier risk tracking, and D2C CSV imports — zero cloud or bank logins.",
+      "hi": "स्थानीय सेटलमेंट ऑडिट, SKU/कूरियर जोखिम विश्लेषण और D2C CSV इम्पोर्ट — बिना क्लाउड या बैंक लॉगिन के।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "phase3"
+    },
+    {
+      "key": "phase3.tab.reconcile",
+      "en": "Settlement Audit",
+      "hi": "सेटलमेंट ऑडिट",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "phase3"
+    },
+    {
+      "key": "phase3.tab.risk",
+      "en": "Risk Analytics",
+      "hi": "जोखिम विश्लेषण",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "phase3"
+    },
+    {
+      "key": "phase3.tab.import",
+      "en": "D2C CSV Import",
+      "hi": "D2C CSV इम्पोर्ट",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "phase3"
+    },
+    {
+      "key": "phase3.reconcile.uploadTitle",
+      "en": "Drop marketplace settlement CSV",
+      "hi": "मार्केटप्लेस सेटलमेंट CSV चुनें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "phase3"
+    },
+    {
+      "key": "phase3.reconcile.uploadHint",
+      "en": "Finds unpaid dispatches, missing RTOs, short payouts, and negative deductions locally.",
+      "hi": "अदत्त डिस्पैच, गायब RTO, कम भुगतान और नेगेटिव कटौती को अपने कंप्यूटर पर खोजें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "phase3"
+    },
+    {
+      "key": "phase3.reconcile.uploadButton",
+      "en": "Audit Settlement CSV",
+      "hi": "सेटलमेंट CSV जाँचें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "phase3"
+    },
+    {
+      "key": "phase3.reconcile.noRows",
+      "en": "No valid settlement rows found in this CSV.",
+      "hi": "इस CSV में कोई वैध सेटलमेंट पंक्ति नहीं मिली।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "phase3"
+    },
+    {
+      "key": "phase3.reconcile.done",
+      "en": "Settlement audit completed",
+      "hi": "सेटलमेंट ऑडिट पूर्ण",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "phase3"
+    },
+    {
+      "key": "phase3.reconcile.error",
+      "en": "Could not read the settlement CSV. Check file encoding and retry.",
+      "hi": "सेटलमेंट CSV नहीं पढ़ी जा सकी। फ़ाइल एन्कोडिंग जाँचकर फिर प्रयास करें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "phase3"
+    },
+    {
+      "key": "phase3.reconcile.alreadyClaimed",
+      "en": "This AWB is already tracked in ClaimRadar.",
+      "hi": "यह AWB पहले ही ClaimRadar में मौजूद है।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "phase3"
+    },
+    {
+      "key": "phase3.reconcile.pushed",
+      "en": "Added to ClaimRadar",
+      "hi": "ClaimRadar में जोड़ा गया",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "phase3"
+    },
+    {
+      "key": "phase3.reconcile.pushError",
+      "en": "Could not add discrepancy to ClaimRadar.",
+      "hi": "यह अंतर ClaimRadar में नहीं जोड़ा जा सका।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "phase3"
+    },
+    {
+      "key": "phase3.risk.skuTitle",
+      "en": "High-Return / High-Claim SKUs",
+      "hi": "अधिक रिटर्न / क्लेम वाले SKUs",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "phase3"
+    },
+    {
+      "key": "phase3.risk.courierTitle",
+      "en": "Courier Damage & Loss Leaderboard",
+      "hi": "कूरियर क्षति व हानि लीडरबोर्ड",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "phase3"
+    },
+    {
+      "key": "phase3.risk.empty",
+      "en": "No claims logged yet — analytics populate automatically from your own data.",
+      "hi": "अभी कोई क्लेम दर्ज नहीं है — विश्लेषण आपके अपने डेटा से अपने-आप बनता है।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "phase3"
+    },
+    {
+      "key": "phase3.import.uploadTitle",
+      "en": "Import Shopify / WooCommerce / Shiprocket CSV",
+      "hi": "Shopify / WooCommerce / Shiprocket CSV इम्पोर्ट करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "phase3"
+    },
+    {
+      "key": "phase3.import.uploadHint",
+      "en": "Loads orders directly into local IndexedDB memory for instant AWB barcode matching.",
+      "hi": "तुरंत AWB बारकोड मैचिंग के लिए ऑर्डर सीधे स्थानीय IndexedDB मेमोरी में लोड करें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "phase3"
+    },
+    {
+      "key": "phase3.import.uploadButton",
+      "en": "Import Orders CSV",
+      "hi": "ऑर्डर CSV इम्पोर्ट करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "phase3"
+    },
+    {
+      "key": "phase3.import.done",
+      "en": "D2C orders imported",
+      "hi": "D2C ऑर्डर इम्पोर्ट हुए",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "phase3"
+    },
+    {
+      "key": "phase3.import.noRows",
+      "en": "No valid order rows found in this CSV.",
+      "hi": "इस CSV में कोई वैध ऑर्डर पंक्ति नहीं मिली।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "phase3"
+    },
+    {
+      "key": "phase3.import.error",
+      "en": "Could not read the orders CSV. Verify headers and retry.",
+      "hi": "ऑर्डर CSV नहीं पढ़ी जा सकी। हेडर जाँचकर फिर प्रयास करें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "phase3"
+    },
+    {
+      "key": "escalation.label",
+      "en": "Escalation Ladder",
+      "hi": "एस्केलेशन लैडर",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "escalation"
+    },
+    {
+      "key": "escalation.whatsapp",
+      "en": "Copy WhatsApp Proof",
+      "hi": "WhatsApp प्रूफ़ कॉपी करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "escalation"
+    },
+    {
+      "key": "voice.toggleLabel",
+      "en": "Toggle spoken voice callouts",
+      "hi": "वॉइस कॉलआउट चालू या बंद करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "voice"
+    },
+    {
+      "key": "voice.on",
+      "en": "Voice On",
+      "hi": "वॉइस चालू",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "voice"
+    },
+    {
+      "key": "voice.off",
+      "en": "Voice Off",
+      "hi": "वॉइस बंद",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "voice"
+    },
+    {
+      "key": "cancelWatch.toolbarButton",
+      "en": "Cancel Watchlist",
+      "hi": "कैंसल वॉचलिस्ट",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "cancelWatch"
+    },
+    {
+      "key": "cancelWatch.bannerTitle",
+      "en": "DO NOT SHIP — CANCELLED / HOLD ORDER",
+      "hi": "शिप न करें — ऑर्डर रद्द / होल्ड पर है",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "cancelWatch"
+    },
+    {
+      "key": "cancelWatch.title",
+      "en": "Post-Print Cancellation Watchlist",
+      "hi": "पोस्ट-प्रिंट कैंसिलेशन वॉचलिस्ट",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "cancelWatch"
+    },
+    {
+      "key": "cancelWatch.subtitle",
+      "en": "Paste cancelled AWBs or upload a marketplace cancellation CSV to block shipping after label print.",
+      "hi": "लेबल प्रिंट के बाद रद्द हुए ऑर्डर शिप होने से रोकने के लिए AWB पेस्ट करें या CSV अपलोड करें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "cancelWatch"
+    },
+    {
+      "key": "cancelWatch.placeholder",
+      "en": "Paste AWBs (one per line or comma-separated) OR CSV with AWB column…",
+      "hi": "AWB पेस्ट करें (प्रति लाइन एक या कॉमा से अलग) या AWB कॉलम वाली CSV…",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "cancelWatch"
+    },
+    {
+      "key": "cancelWatch.uploadCsv",
+      "en": "Upload Cancellation CSV",
+      "hi": "कैंसल CSV अपलोड करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "cancelWatch"
+    },
+    {
+      "key": "cancelWatch.addButton",
+      "en": "Add to Watchlist",
+      "hi": "वॉचलिस्ट में जोड़ें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "cancelWatch"
+    },
+    {
+      "key": "cancelWatch.activeList",
+      "en": "Active Hold / Cancelled AWBs",
+      "hi": "सक्रिय होल्ड / रद्द AWBs",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "cancelWatch"
+    },
+    {
+      "key": "cancelWatch.none",
+      "en": "No cancelled AWBs currently on hold.",
+      "hi": "अभी कोई रद्द AWB वॉचलिस्ट में नहीं है।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "cancelWatch"
+    },
+    {
+      "key": "cancelWatch.empty",
+      "en": "Paste at least one valid AWB or upload a CSV file.",
+      "hi": "कम से कम एक वैध AWB पेस्ट करें या CSV अपलोड करें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "cancelWatch"
+    },
+    {
+      "key": "cancelWatch.added",
+      "en": "Watchlist updated",
+      "hi": "वॉचलिस्ट अपडेट हुई",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "cancelWatch"
+    },
+    {
+      "key": "sixAngle.toolbarButton",
+      "en": "6-Angle Photos",
+      "hi": "6-एंगल फोटो",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "sixAngle"
+    },
+    {
+      "key": "sixAngle.title",
+      "en": "6-Angle Guided Photo Proof",
+      "hi": "6-एंगल गाइडेड फोटो प्रूफ़",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "sixAngle"
+    },
+    {
+      "key": "sixAngle.subtitle",
+      "en": "Capture Front, Back, Left, Right, Top, and Bottom stills stitched into one 3×2 proof sheet PNG.",
+      "hi": "आगे, पीछे, बाएँ, दाएँ, ऊपर और नीचे की फोटो लेकर एक 3×2 प्रूफ़ शीट PNG बनाएं।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "sixAngle"
+    },
+    {
+      "key": "sixAngle.exportButton",
+      "en": "Export 3×2 Sheet PNG",
+      "hi": "3×2 शीट PNG डाउनलोड करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "sixAngle"
+    },
+    {
+      "key": "sixAngle.empty",
+      "en": "Add at least one angle photo before exporting.",
+      "hi": "एक्सपोर्ट से पहले कम से कम एक फोटो जोड़ें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "sixAngle"
+    },
+    {
+      "key": "sixAngle.failed",
+      "en": "Could not stitch proof sheet in this browser.",
+      "hi": "इस ब्राउज़र में प्रूफ़ शीट नहीं बनाई जा सकी।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "sixAngle"
+    },
+    {
+      "key": "sixAngle.exported",
+      "en": "6-angle proof sheet downloaded",
+      "hi": "6-एंगल प्रूफ़ शीट डाउनलोड हुई",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "sixAngle"
+    },
+    {
+      "key": "pnl.title",
+      "en": "SKU COGS & True Net Profit",
+      "hi": "SKU लागत (COGS) और शुद्ध लाभ",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "pnl"
+    },
+    {
+      "key": "pnl.missingSku",
+      "en": "Enter a SKU code before saving costs.",
+      "hi": "लागत सेव करने से पहले SKU कोड दर्ज करें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "pnl"
+    },
+    {
+      "key": "pnl.saved",
+      "en": "SKU cost profile saved",
+      "hi": "SKU लागत प्रोफ़ाइल सेव हुई",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "pnl"
+    },
+    {
+      "key": "volumetric.title",
+      "en": "Volumetric Weight Overcharge Guard",
+      "hi": "वॉल्यूमेट्रिक वजन ओवरचार्ज जाँच",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "volumetric"
+    },
+    {
+      "key": "volumetric.exportButton",
+      "en": "Export Weight Dispute PDF",
+      "hi": "वेट डिस्प्यूट PDF डाउनलोड करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "volumetric"
+    },
+    {
+      "key": "volumetric.exported",
+      "en": "Weight dispute evidence PDF saved",
+      "hi": "वेट डिस्प्यूट साक्ष्य PDF सेव हो गई",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "volumetric"
+    },
+    {
+      "key": "volumetric.divisorLabel",
+      "en": "Divisor",
+      "hi": "डिवाइज़र",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "volumetric"
+    },
+    {
+      "key": "volumetric.slabGramsLabel",
+      "en": "Billing slab (g)",
+      "hi": "बिलिंग स्लैब (g)",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "volumetric"
+    },
+    {
+      "key": "volumetric.ratePerSlabLabel",
+      "en": "Rate / slab (₹, optional)",
+      "hi": "दर / स्लैब (₹, वैकल्पिक)",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "volumetric"
+    },
+    {
+      "key": "volumetric.ratePlaceholder",
+      "en": "From carrier rate card",
+      "hi": "कैरियर रेट कार्ड से",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "volumetric"
+    },
+    {
+      "key": "volumetric.breakdown",
+      "en": "Vol: {volumetric}g · Raw: {raw}g · Expected slab: {expectedSlab}g · Billed slab: {actualSlab}g · Overcharged slabs: {slabs}",
+      "hi": "वॉल्यूम: {volumetric}g · कच्चा वजन: {raw}g · अपेक्षित स्लैब: {expectedSlab}g · बिल किया स्लैब: {actualSlab}g · अतिरिक्त स्लैब: {slabs}",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "volumetric"
+    },
+    {
+      "key": "volumetric.sameSlabZero",
+      "en": "Same {slab}g billing slab — ₹0 slab overcharge (no dispute needed)",
+      "hi": "एक ही {slab}g बिलिंग स्लैब — ₹0 स्लैब ओवरचार्ज (विवाद की आवश्यकता नहीं)",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "volumetric"
+    },
+    {
+      "key": "volumetric.estimatedOvercharge",
+      "en": "Est. overcharge: {amount}",
+      "hi": "अनुमानित ओवरचार्ज: {amount}",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "volumetric"
+    },
+    {
+      "key": "volumetric.enterRateHint",
+      "en": "Enter your carrier rate per slab above to estimate ₹ overcharge.",
+      "hi": "₹ ओवरचार्ज जानने के लिए ऊपर अपने कैरियर रेट कार्ड से स्लैब दर दर्ज करें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "volumetric"
+    },
+    {
+      "key": "portalStepper.label",
+      "en": "Quick Portal Copy",
+      "hi": "पोर्टल क्विक कॉपी",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "portalStepper"
+    },
+    {
+      "key": "vaultOps.restockTitle",
+      "en": "Return Restock & Quarantine",
+      "hi": "रिटर्न रीस्टॉक और क्वारंटाइन",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vaultOps"
+    },
+    {
+      "key": "vaultOps.exportRestockCsv",
+      "en": "Export Restock Sheet CSV",
+      "hi": "रीस्टॉक शीट CSV डाउनलोड करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vaultOps"
+    },
+    {
+      "key": "vaultOps.restockExported",
+      "en": "Restock queue CSV exported",
+      "hi": "रीस्टॉक क्यू CSV एक्सपोर्ट हुई",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vaultOps"
+    },
+    {
+      "key": "vaultOps.binsTitle",
+      "en": "SKU Rack/Bin & Weight Map",
+      "hi": "SKU रैक/बिन और वजन मैप",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vaultOps"
+    },
+    {
+      "key": "vaultOps.binsHint",
+      "en": "Upload CSV with columns: SKU, Rack/Bin, Expected Weight (g).",
+      "hi": "CSV अपलोड करें जिसमें कॉलम हों: SKU, Rack/Bin, Expected Weight (g)।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vaultOps"
+    },
+    {
+      "key": "vaultOps.binsUpload",
+      "en": "Import SKU Bins CSV",
+      "hi": "SKU बिन CSV इम्पोर्ट करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vaultOps"
+    },
+    {
+      "key": "vaultOps.binsEmpty",
+      "en": "No valid SKU rows found. Include a SKU column header.",
+      "hi": "कोई वैध SKU पंक्ति नहीं मिली। SKU कॉलम हेडर शामिल करें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vaultOps"
+    },
+    {
+      "key": "vaultOps.binsSaved",
+      "en": "SKU bin locations updated",
+      "hi": "SKU बिन लोकेशन अपडेट हुई",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vaultOps"
+    },
+    {
+      "key": "vaultOps.rtoTitle",
+      "en": "High-RTO Pincode Watchlist",
+      "hi": "हाई-RTO पिनकोड वॉचलिस्ट",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vaultOps"
+    },
+    {
+      "key": "vaultOps.rtoEmpty",
+      "en": "Enter at least one valid 6-digit Indian pincode.",
+      "hi": "कम से कम एक सही 6-अंक का भारतीय पिनकोड दर्ज करें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vaultOps"
+    },
+    {
+      "key": "vaultOps.rtoSaved",
+      "en": "RTO pincode watchlist updated",
+      "hi": "RTO पिनकोड वॉचलिस्ट अपडेट हुई",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vaultOps"
+    },
+    {
+      "key": "vaultOps.statusRestock",
+      "en": "Restock",
+      "hi": "रीस्टॉक",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vaultOps"
+    },
+    {
+      "key": "vaultOps.statusQuarantine",
+      "en": "Quarantine",
+      "hi": "क्वारंटाइन",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vaultOps"
+    },
+    {
+      "key": "vaultOps.statusDispute",
+      "en": "Dispute",
+      "hi": "विवाद",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vaultOps"
+    },
+    {
+      "key": "vaultOps.rtoPlaceholder",
+      "en": "e.g. 110001, 400001",
+      "hi": "उदा. 110001, 400001",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vaultOps"
+    },
+    {
+      "key": "vaultOps.skuCount",
+      "en": "{count} SKU(s)",
+      "hi": "{count} SKU",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vaultOps"
+    },
+    {
+      "key": "vaultOps.pincodeCount",
+      "en": "{count} pincode(s)",
+      "hi": "{count} पिनकोड",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vaultOps"
+    },
+    {
+      "key": "pnl.skuPlaceholder",
+      "en": "SKU",
+      "hi": "SKU",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "pnl"
+    },
+    {
+      "key": "pnl.cogsPlaceholder",
+      "en": "COGS ₹",
+      "hi": "लागत (COGS) ₹",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "pnl"
+    },
+    {
+      "key": "pnl.packPlaceholder",
+      "en": "Pack ₹",
+      "hi": "पैकिंग ₹",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "pnl"
+    },
+    {
+      "key": "pnl.adsPlaceholder",
+      "en": "Ads ₹",
+      "hi": "विज्ञापन ₹",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "pnl"
+    },
+    {
+      "key": "pnl.colSku",
+      "en": "SKU",
+      "hi": "SKU",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "pnl"
+    },
+    {
+      "key": "pnl.colUnits",
+      "en": "Units",
+      "hi": "इकाइयाँ",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "pnl"
+    },
+    {
+      "key": "pnl.colRev",
+      "en": "Rev",
+      "hi": "बिक्री",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "pnl"
+    },
+    {
+      "key": "pnl.colNet",
+      "en": "Net",
+      "hi": "शुद्ध",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "pnl"
+    },
+    {
+      "key": "pnl.colMargin",
+      "en": "Margin",
+      "hi": "मार्जिन",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "pnl"
+    },
+    {
+      "key": "volumetric.lenLabel",
+      "en": "L (cm)",
+      "hi": "लंबाई (cm)",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "volumetric"
+    },
+    {
+      "key": "volumetric.widLabel",
+      "en": "W (cm)",
+      "hi": "चौड़ाई (cm)",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "volumetric"
+    },
+    {
+      "key": "volumetric.heiLabel",
+      "en": "H (cm)",
+      "hi": "ऊँचाई (cm)",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "volumetric"
+    },
+    {
+      "key": "volumetric.actualLabel",
+      "en": "Actual (g)",
+      "hi": "असली वजन (g)",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "volumetric"
+    },
+    {
+      "key": "volumetric.billedLabel",
+      "en": "Billed (g)",
+      "hi": "बिल किया वजन (g)",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "volumetric"
+    },
+    {
+      "key": "phase3.reconcile.discrepancyCount",
+      "en": "{count} discrepancy item(s) flagged",
+      "hi": "{count} अंतर मिले",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "phase3"
+    },
+    {
+      "key": "phase3.reconcile.rowsParsed",
+      "en": "Rows Parsed",
+      "hi": "पढ़ी गई पंक्तियाँ",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "phase3"
+    },
+    {
+      "key": "phase3.reconcile.matchedOrders",
+      "en": "Matched Orders",
+      "hi": "मैच हुए ऑर्डर",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "phase3"
+    },
+    {
+      "key": "phase3.reconcile.totalSettled",
+      "en": "Total Settled",
+      "hi": "कुल सेटल राशि",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "phase3"
+    },
+    {
+      "key": "phase3.reconcile.flaggedGap",
+      "en": "Flagged Gap",
+      "hi": "फ़्लैग किया अंतर",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "phase3"
+    },
+    {
+      "key": "phase3.reconcile.colAwb",
+      "en": "AWB",
+      "hi": "AWB",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "phase3"
+    },
+    {
+      "key": "phase3.reconcile.colType",
+      "en": "Type",
+      "hi": "प्रकार",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "phase3"
+    },
+    {
+      "key": "phase3.reconcile.colDetail",
+      "en": "Detail",
+      "hi": "विवरण",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "phase3"
+    },
+    {
+      "key": "phase3.reconcile.colGap",
+      "en": "Gap",
+      "hi": "अंतर",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "phase3"
+    },
+    {
+      "key": "phase3.reconcile.colAction",
+      "en": "Action",
+      "hi": "कार्रवाई",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "phase3"
+    },
+    {
+      "key": "phase3.reconcile.claimButton",
+      "en": "Claim",
+      "hi": "क्लेम",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "phase3"
+    },
+    {
+      "key": "phase3.risk.colSku",
+      "en": "SKU",
+      "hi": "SKU",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "phase3"
+    },
+    {
+      "key": "phase3.risk.colClaims",
+      "en": "Claims",
+      "hi": "क्लेम",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "phase3"
+    },
+    {
+      "key": "phase3.risk.colRate",
+      "en": "Rate",
+      "hi": "दर",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "phase3"
+    },
+    {
+      "key": "phase3.risk.colClaimed",
+      "en": "Claimed",
+      "hi": "दावा राशि",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "phase3"
+    },
+    {
+      "key": "phase3.risk.colCourier",
+      "en": "Courier",
+      "hi": "कूरियर",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "phase3"
+    },
+    {
+      "key": "phase3.risk.colDispatches",
+      "en": "Dispatches",
+      "hi": "डिस्पैच",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "phase3"
+    },
+    {
+      "key": "phase3.risk.colWeightDiff",
+      "en": "Wt Δ",
+      "hi": "वजन Δ",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "phase3"
+    },
+    {
+      "key": "phase3.risk.colSealDiff",
+      "en": "Seal Δ",
+      "hi": "सील Δ",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "phase3"
+    },
+    {
+      "key": "phase3.import.ordersLoaded",
+      "en": "{count} order(s) loaded",
+      "hi": "{count} ऑर्डर लोड हुए",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "phase3"
+    },
+    {
+      "key": "phase3.import.summary",
+      "en": "Imported {count} order(s) into local memory",
+      "hi": "स्थानीय मेमोरी में {count} ऑर्डर इम्पोर्ट हुए",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "phase3"
+    },
+    {
+      "key": "phase3.import.summarySkipped",
+      "en": "Imported {count} order(s) into local memory ({skipped} skipped).",
+      "hi": "स्थानीय मेमोरी में {count} ऑर्डर इम्पोर्ट हुए ({skipped} छोड़े गए)।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "phase3"
+    },
+    {
+      "key": "settings.kicker",
+      "en": "WORKSTATION",
+      "hi": "वर्कस्टेशन",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.title",
+      "en": "Settings",
+      "hi": "सेटिंग्स",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.subtitle",
+      "en": "Vault, pairing, data & about — everything stays on this PC",
+      "hi": "वॉल्ट, पेयरिंग, डेटा और जानकारी — सब कुछ इसी कंप्यूटर पर रहता है",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.lang.enSub",
+      "en": "Default interface language",
+      "hi": "डिफ़ॉल्ट इंटरफ़ेस भाषा",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.lang.hiSub",
+      "en": "For Indian marketplace sellers",
+      "hi": "भारतीय विक्रेताओं के लिए",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.lang.savedEn",
+      "en": "Language set to English",
+      "hi": "भाषा अंग्रेज़ी में बदली गई",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.lang.savedHi",
+      "en": "Language set to Hindi",
+      "hi": "भाषा हिन्दी में बदली गई",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.pseudo.enabled",
+      "en": "Pseudo-localization enabled",
+      "hi": "स्यूडो-लोकलाइज़ेशन चालू किया गया",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.pseudo.disabled",
+      "en": "Pseudo-localization disabled",
+      "hi": "स्यूडो-लोकलाइज़ेशन बंद किया गया",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.pseudo.desc",
+      "en": "Strings are expanded with accented characters to verify 360px width bounds.",
+      "hi": "360px चौड़ाई जाँचने के लिए टेक्स्ट को अतिरिक्त अक्षरों से बढ़ाया जाता है।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.pseudo.label",
+      "en": "Pseudo-localization (Stress test 360px text overflow)",
+      "hi": "स्यूडो-लोकलाइज़ेशन (360px टेक्स्ट ओवरफ़्लो जाँच)",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.pseudo.hint",
+      "en": "Expands all labels with accented characters to catch clipping and layout breakage.",
+      "hi": "कटते या बिगड़ते लेआउट को पकड़ने के लिए सभी लेबल को बढ़ाकर दिखाता है।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.vault.title",
+      "en": "Evidence vault",
+      "hi": "सबूत वॉल्ट",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.vault.sub",
+      "en": "Where {AWB}_Video.mp4 and photo collages are written",
+      "hi": "जहाँ {AWB}_Video.mp4 और फोटो कोलाज सहेजे जाते हैं",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.vault.connected",
+      "en": "Connected — direct disk writes",
+      "hi": "कनेक्टेड — सीधे डिस्क पर सेव हो रहा है",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.vault.permission",
+      "en": "Needs permission re-grant",
+      "hi": "दोबारा अनुमति की आवश्यकता है",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.vault.downloads",
+      "en": "Downloads fallback active",
+      "hi": "डाउनलोड फ़ॉलबैक सक्रिय है",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.vault.unset",
+      "en": "Not set up yet",
+      "hi": "अभी सेट नहीं है",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.vault.reconnect",
+      "en": "Reconnect",
+      "hi": "दोबारा जोड़ें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.vault.connect",
+      "en": "Connect folder",
+      "hi": "फ़ोल्डर जोड़ें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.vault.folderHintPrefix",
+      "en": "Pick your",
+      "hi": "अपना",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.vault.folderHintSuffix",
+      "en": "folder once — files then write directly to disk with zero uploads.",
+      "hi": "फ़ोल्डर एक बार चुनें — इसके बाद फ़ाइलें बिना अपलोड सीधे डिस्क पर सेव होंगी।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.vault.toastConnected",
+      "en": "Vault connected",
+      "hi": "वॉल्ट कनेक्ट हो गया",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.vault.toastConnectedBody",
+      "en": "Videos & collages now write straight to disk.",
+      "hi": "वीडियो और कोलाज अब सीधे डिस्क पर सेव होंगे।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.vault.toastDownloads",
+      "en": "Using Downloads fallback",
+      "hi": "डाउनलोड फ़ॉलबैक उपयोग हो रहा है",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.vault.toastDownloadsBody",
+      "en": "This browser has no direct folder access.",
+      "hi": "इस ब्राउज़र में सीधा फ़ोल्डर एक्सेस उपलब्ध नहीं है।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.vault.toastCancelled",
+      "en": "Vault connection cancelled",
+      "hi": "वॉल्ट कनेक्शन रद्द किया गया",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.phone.title",
+      "en": "Phone-as-scanner companion",
+      "hi": "फ़ोन-एज़-स्कैनर साथी",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.phone.sub",
+      "en": "Pair a phone camera to scan barcodes at this packing table",
+      "hi": "इस पैकिंग टेबल पर बारकोड स्कैन करने के लिए फ़ोन कैमरा जोड़ें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.phone.ready",
+      "en": "Wireless phone pairing is ready — open the Recorder to start a pairing session.",
+      "hi": "वायरलेस फ़ोन पेयरिंग तैयार है — पेयरिंग सत्र शुरू करने के लिए रिकॉर्डर खोलें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.phone.previewQr",
+      "en": "Preview pairing QR format",
+      "hi": "पेयरिंग QR प्रारूप देखें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.phone.sampleQrAlt",
+      "en": "Sample pairing QR",
+      "hi": "नमूना पेयरिंग QR",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.phone.sampleQrNote",
+      "en": "Sample — the Recorder generates a live 6-digit room code per session.",
+      "hi": "नमूना — रिकॉर्डर हर सत्र के लिए नया 6-अंक का रूम कोड बनाता है।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.phone.notConfigured",
+      "en": "Not enabled",
+      "hi": "सक्रिय नहीं है",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.phone.notConfiguredBody",
+      "en": "Wireless phone pairing is not enabled on this build. Use a USB barcode gun or webcam.",
+      "hi": "इस बिल्ड में वायरलेस फ़ोन पेयरिंग सक्रिय नहीं है। USB बारकोड गन या वेबकैम का उपयोग करें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.phone.usbHint",
+      "en": "USB / Bluetooth HID guns: plug & play, no setup.",
+      "hi": "USB / ब्लूटूथ HID गन: प्लग एंड प्ले, कोई सेटअप नहीं।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.scanner.title",
+      "en": "Barcode & USB Scanner",
+      "hi": "बारकोड और USB स्कैनर",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.scanner.sub",
+      "en": "Configure keyboard-wedge guns, suffix terminators, and duplicate debounce",
+      "hi": "कीबोर्ड-वेज गन, सफ़िक्स टर्मिनेटर और डुप्लीकेट डिबाउंस सेट करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.scanner.desc",
+      "en": "Supports rapid USB laser guns, Bluetooth wedges, and phone/webcam scanning.",
+      "hi": "तेज़ USB लेज़र गन, ब्लूटूथ स्कैनर और फ़ोन/वेबकैम स्कैनिंग समर्थित है।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.scanner.openWorkbench",
+      "en": "Scanner Test Workbench",
+      "hi": "स्कैनर टेस्ट वर्कबेंच",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.scanner.suffixLabel",
+      "en": "Suffix Terminator",
+      "hi": "सफ़िक्स टर्मिनेटर",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.scanner.suffixEnterOrTab",
+      "en": "Enter or Tab (Universal Default)",
+      "hi": "Enter या Tab (सामान्य डिफ़ॉल्ट)",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.scanner.suffixEnter",
+      "en": "Enter Only",
+      "hi": "केवल Enter",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.scanner.suffixTab",
+      "en": "Tab Only",
+      "hi": "केवल Tab",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.scanner.suffixNone",
+      "en": "None (Timeout Burst)",
+      "hi": "कोई नहीं (टाइमआउट बर्स्ट)",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.scanner.minLenLabel",
+      "en": "Min Barcode Length",
+      "hi": "न्यूनतम बारकोड लंबाई",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.scanner.debounceLabel",
+      "en": "Duplicate Debounce (ms)",
+      "hi": "डुप्लीकेट डिबाउंस (ms)",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.scanner.caseLabel",
+      "en": "Case Normalization",
+      "hi": "अक्षर केस नियम",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.scanner.caseUpper",
+      "en": "UPPERCASE (Standard for AWBs)",
+      "hi": "UPPERCASE (AWB के लिए मानक)",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.scanner.caseLower",
+      "en": "lowercase",
+      "hi": "lowercase (छोटे अक्षर)",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.scanner.casePreserve",
+      "en": "Preserve Original Case",
+      "hi": "मूल केस बनाए रखें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.scanner.stripNoiseLabel",
+      "en": "Strip AIM Symbology & Control Noise",
+      "hi": "AIM सिम्बोलॉजी और कंट्रोल नॉइज़ हटाएं",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.scanner.stripNoiseHint",
+      "en": "Cleans ]C1 headers, invisible control bytes, and whitespace",
+      "hi": "]C1 हेडर, अदृश्य कंट्रोल बाइट्स और खाली जगह साफ़ करता है",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.sound.title",
+      "en": "Scanner sounds",
+      "hi": "स्कैनर ध्वनि",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.sound.sub",
+      "en": "Beeps for scan · start · saved · flag",
+      "hi": "स्कैन · शुरू · सेव · फ़्लैग पर बीप",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.sound.enableLabel",
+      "en": "Enable audio feedback",
+      "hi": "ऑडियो फ़ीडबैक चालू करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.sound.enableHint",
+      "en": "Loud, distinct beeps so packers never have to look at the screen",
+      "hi": "स्पष्ट बीप ताकि पैकर को बार-बार स्क्रीन देखने की ज़रूरत न पड़े",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.recorder.title",
+      "en": "Recorder limits & preferences",
+      "hi": "रिकॉर्डर सीमाएँ और प्राथमिकताएँ",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.recorder.sub",
+      "en": "Target size and duration safeguard (user-configured packaging limits)",
+      "hi": "लक्षित आकार और अवधि सुरक्षा (उपयोगकर्ता-सेट पैकेजिंग सीमाएँ)",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.recorder.targetSizeLabel",
+      "en": "Target video size (MB)",
+      "hi": "लक्षित वीडियो आकार (MB)",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.recorder.targetSizeUnit",
+      "en": "MB preferred target",
+      "hi": "MB पसंदीदा लक्ष्य",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.recorder.targetSizeHint",
+      "en": "Packaging target size preference. No marketplace size limits are claimed.",
+      "hi": "पैकेजिंग आकार प्राथमिकता। किसी मार्केटप्लेस की आकार सीमा का दावा नहीं किया जाता।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.recorder.maxDurationLabel",
+      "en": "Max recording duration safeguard",
+      "hi": "अधिकतम रिकॉर्डिंग अवधि सुरक्षा",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.recorder.maxDurationUnit",
+      "en": "minutes (auto-stops unattended recordings)",
+      "hi": "मिनट (अकेली छोड़ी रिकॉर्डिंग स्वतः रोकता है)",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.recorder.maxDurationHint",
+      "en": "Automatically stops and preserves recording if a parcel station is left open.",
+      "hi": "यदि पैकिंग स्टेशन खुला रह जाए तो रिकॉर्डिंग को सुरक्षित रोककर सेव करता है।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.claimWindows.title",
+      "en": "Marketplace claim filing windows",
+      "hi": "मार्केटप्लेस क्लेम दाखिल करने की समय-सीमा",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.claimWindows.sub",
+      "en": "Dispute deadline hours per marketplace. All default values require verification.",
+      "hi": "प्रत्येक मार्केटप्लेस के विवाद घंटे। सभी डिफ़ॉल्ट मानों की पुष्टि ज़रूरी है।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.claimWindows.note",
+      "en": "Dispute filing windows for bad/damaged returns. Custom hours override defaults in ClaimRadar countdown timers immediately.",
+      "hi": "खराब/क्षतिग्रस्त रिटर्न के लिए विवाद समय-सीमा। कस्टम घंटे तुरंत ClaimRadar काउंटडाउन अपडेट करते हैं।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.claimWindows.customBadge",
+      "en": "Custom",
+      "hi": "कस्टम",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.claimWindows.officialHelp",
+      "en": "Official seller help",
+      "hi": "आधिकारिक सेलर सहायता",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.claimWindows.noOfficialLink",
+      "en": "No official link",
+      "hi": "कोई आधिकारिक लिंक नहीं",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.claimWindows.defaultHours",
+      "en": "Default: {hours}h",
+      "hi": "डिफ़ॉल्ट: {hours} घंटे",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.claimWindows.hoursLabel",
+      "en": "{name} claim window hours",
+      "hi": "{name} क्लेम समय-सीमा (घंटे)",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.claimWindows.hoursUnit",
+      "en": "hours",
+      "hi": "घंटे",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.claimWindows.resetOneAria",
+      "en": "Reset {name} to default",
+      "hi": "{name} को डिफ़ॉल्ट पर रीसेट करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.claimWindows.resetOneTitle",
+      "en": "Reset to default",
+      "hi": "डिफ़ॉल्ट पर रीसेट करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.claimWindows.resetAll",
+      "en": "Reset all claim windows to default",
+      "hi": "सभी क्लेम समय-सीमाएँ डिफ़ॉल्ट पर रीसेट करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.claimWindows.toastUpdated",
+      "en": "Claim window updated",
+      "hi": "क्लेम समय-सीमा अपडेट हुई",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.claimWindows.toastUpdatedBody",
+      "en": "{name} set to {hours} hours. Existing claims recalculated.",
+      "hi": "{name} को {hours} घंटे पर सेट किया गया। मौजूदा क्लेम फिर से गणना किए गए।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.claimWindows.toastResetOne",
+      "en": "Claim window reset",
+      "hi": "क्लेम समय-सीमा रीसेट हुई",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.claimWindows.toastResetOneBody",
+      "en": "{name} restored to default. Existing claims recalculated.",
+      "hi": "{name} डिफ़ॉल्ट पर वापस आया। मौजूदा क्लेम फिर से गणना किए गए।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.claimWindows.toastResetAll",
+      "en": "All claim windows reset to defaults",
+      "hi": "सभी क्लेम समय-सीमाएँ डिफ़ॉल्ट पर रीसेट की गईं",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.data.title",
+      "en": "Data & backups",
+      "hi": "डेटा और बैकअप",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.data.sub",
+      "en": "Local records — media stays on disk",
+      "hi": "स्थानीय रिकॉर्ड — मीडिया डिस्क पर ही रहता है",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.data.exportJson",
+      "en": "Export JSON backup",
+      "hi": "JSON बैकअप डाउनलोड करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.data.wipeDb",
+      "en": "Wipe database",
+      "hi": "डेटाबेस साफ़ करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.data.wipeConfirm",
+      "en": "Wipe ALL {brand} data on this PC (labels, recordings index, claims, license)? Media files on disk are kept.",
+      "hi": "क्या इस कंप्यूटर से सारा {brand} डेटा (लेबल, रिकॉर्डिंग इंडेक्स, क्लेम, लाइसेंस) हटाएँ? डिस्क पर सेव वीडियो फ़ाइलें सुरक्षित रहेंगी।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.data.wipeHint",
+      "en": "Wiping clears the label memory and claim queue — export a backup first.",
+      "hi": "साफ़ करने से लेबल मेमोरी और क्लेम सूची हट जाएगी — पहले बैकअप डाउनलोड करें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.data.backupExported",
+      "en": "Backup exported",
+      "hi": "बैकअप डाउनलोड हुआ",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.data.backupExportedBody",
+      "en": "All metadata (no media) as JSON.",
+      "hi": "सभी मेटाडेटा (बिना मीडिया) JSON के रूप में।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.tour.title",
+      "en": "Walkthrough & setup guide",
+      "hi": "वॉकथ्रू और सेटअप गाइड",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.tour.sub",
+      "en": "Replay the 1-minute guided tour or reconfigure marketplaces, vault, and scanner",
+      "hi": "1-मिनट का गाइडेड टूर दोबारा देखें या मार्केटप्लेस, वॉल्ट और स्कैनर सेट करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.tour.body",
+      "en": "Anyone using this station later can take the quick tour or run the 3-step setup guide anytime.",
+      "hi": "इस स्टेशन को बाद में उपयोग करने वाला कोई भी व्यक्ति कभी भी टूर या 3-चरणीय सेटअप गाइड चला सकता है।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.tour.startButton",
+      "en": "Take 1-min tour",
+      "hi": "1-मिनट टूर देखें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.tour.restartButton",
+      "en": "Restart onboarding",
+      "hi": "ऑनबोर्डिंग फिर शुरू करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.telemetry.title",
+      "en": "Anonymous product analytics & error reporting",
+      "hi": "गुमनाम उत्पाद विश्लेषण और त्रुटि रिपोर्टिंग",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.telemetry.sub",
+      "en": "Strictly opt-in. Zero personal data, zero AWBs, zero order IDs, zero SKUs",
+      "hi": "पूरी तरह वैकल्पिक। शून्य व्यक्तिगत डेटा, शून्य AWB, शून्य ऑर्डर ID, शून्य SKU",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.telemetry.toggleLabel",
+      "en": "Share anonymous milestone statistics & scrubbed error reports",
+      "hi": "गुमनाम माइलस्टोन आँकड़े और साफ़ त्रुटि रिपोर्ट साझा करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.telemetry.toggleHint",
+      "en": "Helps improve {brand} reliability. Disabled by default.",
+      "hi": "{brand} की विश्वसनीयता बढ़ाने में मदद करता है। डिफ़ॉल्ट रूप से बंद है।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.telemetry.enabledTitle",
+      "en": "Analytics & error reporting enabled",
+      "hi": "विश्लेषण और त्रुटि रिपोर्टिंग चालू हुई",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.telemetry.disabledTitle",
+      "en": "Analytics & error reporting disabled",
+      "hi": "विश्लेषण और त्रुटि रिपोर्टिंग बंद हुई",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.telemetry.enabledBody",
+      "en": "Only 5 milestone events and scrubbed error messages will be shared.",
+      "hi": "केवल 5 माइलस्टोन इवेंट और साफ़ की गई त्रुटि जानकारी साझा की जाएगी।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.telemetry.disabledBody",
+      "en": "Private mode active. Zero telemetry is transmitted.",
+      "hi": "निजी मोड सक्रिय। कोई टेलीमेट्री नहीं भेजी जाती।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.telemetry.collectedHeading",
+      "en": "What is collected (only when enabled):",
+      "hi": "क्या एकत्र किया जाता है (केवल चालू होने पर):",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.telemetry.collectedMilestonesLabel",
+      "en": "Only 5 milestone events:",
+      "hi": "केवल 5 माइलस्टोन इवेंट:",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.telemetry.collectedMilestonesBody",
+      "en": "Onboarding completed, first label export, first recording saved, paywall viewed, purchase started.",
+      "hi": "ऑनबोर्डिंग पूर्ण, पहला लेबल एक्सपोर्ट, पहली रिकॉर्डिंग सेव, पेवॉल दृश्य, खरीद प्रारंभ।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.telemetry.collectedErrorsLabel",
+      "en": "Scrubbed error reports:",
+      "hi": "साफ़ की गई त्रुटि रिपोर्ट:",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.telemetry.collectedErrorsBody",
+      "en": "Stack traces with all tracking numbers (AWBs), order IDs, SKUs, and file paths completely redacted.",
+      "hi": "स्टैक ट्रेस जिनमें सभी ट्रैकिंग नंबर (AWB), ऑर्डर ID, SKU और फ़ाइल पथ पूरी तरह हटाए जाते हैं।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.telemetry.neverHeading",
+      "en": "What is NEVER collected or uploaded:",
+      "hi": "क्या कभी एकत्र या अपलोड नहीं किया जाता:",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.telemetry.neverLabels",
+      "en": "No shipping labels, PDFs, or customer addresses.",
+      "hi": "कोई शिपिंग लेबल, PDF या ग्राहक पता नहीं।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.telemetry.neverMedia",
+      "en": "No packing or unboxing videos or photos (files write strictly to your hard drive).",
+      "hi": "कोई पैकिंग या अनबॉक्सिंग वीडियो या फोटो नहीं (फ़ाइलें सीधे आपकी हार्ड ड्राइव पर सेव होती हैं)।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.telemetry.neverPii",
+      "en": "No personal names, phone numbers, or email addresses.",
+      "hi": "कोई व्यक्तिगत नाम, फ़ोन नंबर या ईमेल पता नहीं।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.legal.title",
+      "en": "Legal & Support",
+      "hi": "कानूनी और सहायता",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.legal.sub",
+      "en": "Privacy, terms, refunds & technical help — strictly transparent",
+      "hi": "गोपनीयता, शर्तें, रिफंड और तकनीकी सहायता — पूरी पारदर्शिता",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.legal.privacy",
+      "en": "Privacy Policy (Zero-Cloud)",
+      "hi": "गोपनीयता नीति (ज़ीरो-क्लाउड)",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.legal.terms",
+      "en": "Terms of Service",
+      "hi": "सेवा की शर्तें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.legal.refund",
+      "en": "Refund & Cancellation",
+      "hi": "रिफंड और रद्दीकरण",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.legal.support",
+      "en": "Support & Diagnostics",
+      "hi": "सहायता और डायग्नोस्टिक्स",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.legal.hint",
+      "en": "Need urgent setup help or troubleshooting? Open Support for direct WhatsApp and zero-PII diagnostic reports.",
+      "hi": "तुरंत सेटअप मदद या समस्या समाधान चाहिए? सीधे WhatsApp और निजी डायग्नोस्टिक रिपोर्ट के लिए सहायता खोलें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.about.title",
+      "en": "About",
+      "hi": "ऐप के बारे में",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.about.summary",
+      "en": "Local-first desktop app built for Indian e-commerce sellers. Crop labels, record uncut barcode-verified packing videos, and track return claim deadlines — all on this PC.",
+      "hi": "भारतीय ई-कॉमर्स विक्रेताओं के लिए लोकल-फ़र्स्ट डेस्कटॉप ऐप। लेबल क्रॉप करें, अनकट बारकोड-सत्यापित पैकिंग वीडियो रिकॉर्ड करें और रिटर्न क्लेम समय-सीमा ट्रैक करें — सब कुछ इसी कंप्यूटर पर।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.about.installPrefix",
+      "en": "Install as an app:",
+      "hi": "ऐप के रूप में इंस्टॉल करें:",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.about.installSteps",
+      "en": "Chrome → ⋮ → Install {brand}…",
+      "hi": "Chrome → ⋮ → Install {brand}…",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.about.installSuffix",
+      "en": "Works fully offline after the first load.",
+      "hi": "पहली बार लोड होने के बाद पूरी तरह ऑफ़लाइन काम करता है।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.about.storageLine",
+      "en": "Storage: Local disk vault & browser database",
+      "hi": "संग्रहण: स्थानीय डिस्क वॉल्ट और ब्राउज़र डेटाबेस",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.about.zeroServer",
+      "en": "₹0 server cost",
+      "hi": "₹0 सर्वर लागत",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.about.techDisclosure",
+      "en": "Technical diagnostics",
+      "hi": "तकनीकी डायग्नोस्टिक्स",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.about.techStack",
+      "en": "Engine stack: PDF processing via pdfjs + pdf-lib, barcode scanning via native BarcodeDetector with ZXing fallback, video recording via canvas compositing + MediaRecorder (~1.2 Mbps), storage via IndexedDB + File System Access API.",
+      "hi": "इंजन स्टैक: PDF प्रोसेसिंग pdfjs + pdf-lib से, बारकोड स्कैनिंग नेटिव BarcodeDetector व ZXing फ़ॉलबैक से, वीडियो रिकॉर्डिंग कैनवास कम्पोज़िटिंग + MediaRecorder (~1.2 Mbps) से, संग्रहण IndexedDB + File System Access API से।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.about.techPairingEnv",
+      "en": "Optional phone pairing build flags: VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY (Supabase Realtime broadcast). Status: {status}.",
+      "hi": "वैकल्पिक फ़ोन पेयरिंग बिल्ड फ़्लैग: VITE_SUPABASE_URL और VITE_SUPABASE_ANON_KEY (Supabase Realtime broadcast)। स्थिति: {status}।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.about.techPairingConfigured",
+      "en": "configured",
+      "hi": "कॉन्फ़िगर है",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.about.techPairingUnset",
+      "en": "not set",
+      "hi": "सेट नहीं है",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "volumetric.divisorLabel",
+      "en": "Divisor",
+      "hi": "डिवाइज़र",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "volumetric"
+    },
+    {
+      "key": "volumetric.slabGramsLabel",
+      "en": "Billing slab (g)",
+      "hi": "बिलिंग स्लैब (g)",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "volumetric"
+    },
+    {
+      "key": "volumetric.ratePerSlabLabel",
+      "en": "Rate / slab (₹, optional)",
+      "hi": "दर / स्लैब (₹, वैकल्पिक)",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "volumetric"
+    },
+    {
+      "key": "volumetric.ratePlaceholder",
+      "en": "From carrier rate card",
+      "hi": "कैरियर रेट कार्ड से",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "volumetric"
+    },
+    {
+      "key": "volumetric.breakdown",
+      "en": "Vol: {volumetric}g · Raw: {raw}g · Expected slab: {expectedSlab}g · Billed slab: {actualSlab}g · Overcharged slabs: {slabs}",
+      "hi": "वॉल्यूम: {volumetric}g · कच्चा वजन: {raw}g · अपेक्षित स्लैब: {expectedSlab}g · बिल किया स्लैब: {actualSlab}g · अतिरिक्त स्लैब: {slabs}",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "volumetric"
+    },
+    {
+      "key": "volumetric.sameSlabZero",
+      "en": "Same {slab}g billing slab — ₹0 slab overcharge (no dispute needed)",
+      "hi": "एक ही {slab}g बिलिंग स्लैब — ₹0 स्लैब ओवरचार्ज (विवाद की आवश्यकता नहीं)",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "volumetric"
+    },
+    {
+      "key": "volumetric.estimatedOvercharge",
+      "en": "Est. overcharge: {amount}",
+      "hi": "अनुमानित ओवरचार्ज: {amount}",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "volumetric"
+    },
+    {
+      "key": "volumetric.enterRateHint",
+      "en": "Enter your carrier rate per slab above to estimate ₹ overcharge.",
+      "hi": "₹ ओवरचार्ज जानने के लिए ऊपर अपने कैरियर रेट कार्ड से स्लैब दर दर्ज करें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "volumetric"
     }
   ]
 }

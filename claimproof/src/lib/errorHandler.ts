@@ -4,18 +4,20 @@
  */
 
 import { notifyToast } from '../components/ui';
+import { t } from './i18n';
 import { triggerEmergencySave } from '../services/recorderCrashGuard';
-import { reportError } from '../services/telemetry';
+import { reportError, scrubError } from '../services/telemetry';
 
-let lastToastMessage = '';
+let lastToastKey = '';
 let lastToastTime = 0;
 
 function showDeduplicatedToast(title: string, message: string) {
   const now = Date.now();
-  if (message === lastToastMessage && now - lastToastTime < 1000) {
+  const key = `${title}|${message}`;
+  if (key === lastToastKey && now - lastToastTime < 1000) {
     return;
   }
-  lastToastMessage = message;
+  lastToastKey = key;
   lastToastTime = now;
 
   notifyToast({
@@ -39,14 +41,14 @@ export function setupGlobalErrorHandlers(): void {
     // 1. Immediately protect any active in-progress recording
     void triggerEmergencySave(error ?? message);
 
-    // 2. Report error with scrubbing (if user opted in)
+    // 2. Report error with scrubbing (if user opted in) and log scrubbed detail for diagnostics
+    const scrubbed = scrubError(error ?? message);
     void reportError(error ?? message);
+    console.warn('[diagnostics] scrubbed runtime error:', scrubbed.name, scrubbed.message);
 
-    // 3. Extract plain message for non-blocking toast
-    const text =
-      typeof message === 'string' ? message : error?.message || 'An unexpected error occurred';
-
-    showDeduplicatedToast('Unexpected error', text);
+    // 3. Per AGENTS.md Rule 12, show a plain-language i18n message with an actionable next step
+    //    (never expose raw JS stack traces or TypeError strings inside user-facing toasts).
+    showDeduplicatedToast(t('errors.unexpectedTitle'), t('errors.unexpectedViewMessage'));
 
     if (typeof originalOnError === 'function') {
       return originalOnError(message, source, lineno, colno, error);
@@ -59,19 +61,13 @@ export function setupGlobalErrorHandlers(): void {
     // 1. Immediately protect any active in-progress recording
     void triggerEmergencySave(event.reason);
 
-    // 2. Report error with scrubbing (if user opted in)
+    // 2. Report error with scrubbing (if user opted in) and log scrubbed detail for diagnostics
+    const scrubbed = scrubError(event.reason);
     void reportError(event.reason);
+    console.warn('[diagnostics] scrubbed unhandled rejection:', scrubbed.name, scrubbed.message);
 
-    // 3. Extract plain message for non-blocking toast
-    const reason = event.reason;
-    const text =
-      reason instanceof Error
-        ? reason.message
-        : typeof reason === 'string'
-          ? reason
-          : 'An unhandled promise rejection occurred';
-
-    showDeduplicatedToast('Unhandled promise error', text);
+    // 3. Show a plain-language i18n message with an actionable next step
+    showDeduplicatedToast(t('errors.unhandledPromiseTitle'), t('errors.unhandledPromiseMessage'));
   };
 
   window.addEventListener('unhandledrejection', unhandledRejectionListener);
@@ -80,6 +76,8 @@ export function setupGlobalErrorHandlers(): void {
 export function teardownGlobalErrorHandlers(): void {
   if (typeof window === 'undefined' || !isInitialized) return;
   isInitialized = false;
+  lastToastKey = '';
+  lastToastTime = 0;
 
   window.onerror = originalOnError;
   originalOnError = null;

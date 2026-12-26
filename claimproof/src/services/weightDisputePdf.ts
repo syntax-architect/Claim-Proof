@@ -4,7 +4,6 @@
  * integer paise, optional scale photo PNG, SHA-256 digest, and dispute letter.
  */
 
-import { PDFDocument, rgb, StandardFonts } from 'pdf-lib';
 import { BRAND } from '../config/brand';
 import { formatIST } from '../lib/dateUtils';
 import { computeVolumetricAudit, type VolumetricInput } from '../config/volumetricDivisors';
@@ -30,6 +29,7 @@ function fmtRs(paise: number): string {
 export async function generateWeightDisputePdf(
   input: WeightDisputePdfInput
 ): Promise<Uint8Array> {
+  const { PDFDocument, rgb, StandardFonts } = await import('pdf-lib');
   const audit = computeVolumetricAudit(input);
   const pdfDoc = await PDFDocument.create();
   const helv = await pdfDoc.embedFont(StandardFonts.Helvetica);
@@ -67,12 +67,21 @@ export async function generateWeightDisputePdf(
     ['AWB / Order ID', `${input.awb}  /  ${input.orderId || '-'}`],
     ['Dimensions (L x W x H cm)', `${input.lengthCm} x ${input.widthCm} x ${input.heightCm} cm`],
     ['Volumetric Divisor', `${audit.divisor} (UNVERIFIED - check carrier rate card)`],
+    ['Billing Slab Step', `${audit.billingSlabGrams} g (UNVERIFIED - check carrier rate card)`],
     ['Calculated Volumetric Weight', `${audit.volumetricGrams} g`],
     ['Actual Dead Weight', `${audit.actualGrams} g`],
-    ['Chargeable Weight (Max)', `${audit.chargeableGrams} g`],
-    ['Courier Billed Weight', `${audit.billedGrams} g`],
-    ['Weight Overcharge Gap', `${audit.overchargeGrams} g`],
-    ['Estimated Fee Gap', audit.estimatedOverchargePaise > 0 ? fmtRs(audit.estimatedOverchargePaise) : '-'],
+    ['Raw Chargeable Weight (Max)', `${audit.rawChargeableGrams} g`],
+    ['Expected Billed Slab', `${audit.expectedBilledSlabGrams} g`],
+    ['Courier Billed Weight / Slab', `${audit.billedGrams} g  (slab: ${audit.actualBilledSlabGrams} g)`],
+    ['Overcharged Slabs', `${audit.overchargedSlabs}`],
+    [
+      'Estimated Overcharge Fee',
+      audit.ratePerSlabPaise > 0
+        ? `${fmtRs(audit.estimatedOverchargePaise)} (@ ${fmtRs(audit.ratePerSlabPaise)}/slab)`
+        : audit.overchargedSlabs === 0
+          ? 'Rs. 0.00 (same slab)'
+          : 'Enter rate/slab from carrier card'
+    ],
     ['SHA-256 Digest', input.sha256 || '-']
   ];
 
@@ -115,7 +124,9 @@ export async function generateWeightDisputePdf(
     `Please review the billed weight for AWB ${input.awb}${input.orderId ? ` (Order ${input.orderId})` : ''}.`,
     `Measured dead weight is ${audit.actualGrams} g and box dimensions are ${input.lengthCm}x${input.widthCm}x${input.heightCm} cm`,
     `(volumetric weight: ${audit.volumetricGrams} g using divisor ${audit.divisor}, marked UNVERIFIED pending rate card).`,
-    `The billed weight of ${audit.billedGrams} g exceeds chargeable weight by ${audit.overchargeGrams} g.`,
+    audit.isOvercharged
+      ? `Rounding to ${audit.billingSlabGrams} g slabs (UNVERIFIED): expected ${audit.expectedBilledSlabGrams} g slab vs billed ${audit.actualBilledSlabGrams} g slab (${audit.overchargedSlabs} overcharged slab${audit.overchargedSlabs === 1 ? '' : 's'}).`
+      : `Rounding to ${audit.billingSlabGrams} g slabs (UNVERIFIED): raw difference falls inside the same ${audit.billingSlabGrams} g slab (0 overcharged slabs, Rs. 0.00).`,
     input.notes?.trim() ? `Notes: ${input.notes.trim()}` : '',
     `Kindly review and adjust the excess shipping weight charge accordingly. Thank you.`
   ].filter(Boolean);

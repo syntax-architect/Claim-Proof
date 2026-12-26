@@ -1,7 +1,7 @@
 /* Keyboard shortcuts cheat sheet modal (? key / Help menu). */
 
 import { useEffect, useRef } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, m } from 'framer-motion';
 import { Keyboard, X } from 'lucide-react';
 import { isFeatureEnabled } from '../../config/featureFlags';
 import { useI18n, type I18nKey } from '../../lib/i18n';
@@ -97,7 +97,7 @@ export function KeyboardShortcutsModal({
   return (
     <AnimatePresence>
       {open && (
-        <motion.div
+        <m.div
           className="fixed inset-0 z-[85] flex items-center justify-center p-4"
           variants={backdropVariants}
           initial="hidden"
@@ -111,7 +111,7 @@ export function KeyboardShortcutsModal({
             className="absolute inset-0 bg-black/60 backdrop-blur-sm"
             onClick={onClose}
           />
-          <motion.div
+          <m.div
             data-testid="keyboard-shortcuts-modal"
             role="dialog"
             aria-modal="true"
@@ -150,8 +150,8 @@ export function KeyboardShortcutsModal({
               <ShortcutGroup title={t('shortcuts.groupNavigate')} rows={NAV_SHORTCUTS} />
               <ShortcutGroup title={t('shortcuts.groupRecorder')} rows={RECORDER_SHORTCUTS} />
             </div>
-          </motion.div>
-        </motion.div>
+          </m.div>
+        </m.div>
       )}
     </AnimatePresence>
   );

@@ -6,7 +6,11 @@ import type { DailyUsage, LicensePlan } from '../types';
 
 export const FREE_LABELS_PER_DAY = 40;
 export const FREE_AWBS_PER_DAY = 10;
+export const FREE_ACTIVE_CLAIMS_LIMIT = 2;
+export const FREE_CLAIM_KIT_TRIAL_LIMIT = 1;
 export const CONSUMABLES_THRESHOLD = 1500;
+
+const CLAIM_KIT_TRIAL_KEY = 'claim_kit_trial_used';
 
 export interface QuotaCheck {
   allowed: boolean;
@@ -88,4 +92,32 @@ export function consumablesAlertDue(cumulative: number, lastShownAt: number): bo
 
 export async function markConsumablesShown(cumulative: number): Promise<void> {
   await setSetting('consumables_last_shown', cumulative);
+}
+
+/** Check whether a Free-tier seller can track another active claim (max 2). */
+export async function checkFreeClaimLimit(activeClaimCount: number): Promise<QuotaCheck> {
+  const plan = await getLicensePlan();
+  if (plan !== 'free') return { allowed: true, used: activeClaimCount, limit: null };
+  return {
+    allowed: activeClaimCount < FREE_ACTIVE_CLAIMS_LIMIT,
+    used: activeClaimCount,
+    limit: FREE_ACTIVE_CLAIMS_LIMIT
+  };
+}
+
+/** Number of 1-Click Claim Kit trial exports already used on the Free tier. */
+export async function getClaimKitTrialUsed(): Promise<number> {
+  return getSetting<number>(CLAIM_KIT_TRIAL_KEY, 0);
+}
+
+/** Consume 1 Claim Kit trial export slot for Free-tier users. Paid plans bypass. */
+export async function consumeClaimKitTrial(): Promise<QuotaCheck> {
+  const plan = await getLicensePlan();
+  const used = await getClaimKitTrialUsed();
+  if (plan !== 'free') return { allowed: true, used, limit: null };
+  const allowed = used < FREE_CLAIM_KIT_TRIAL_LIMIT;
+  if (allowed) {
+    await setSetting(CLAIM_KIT_TRIAL_KEY, used + 1);
+  }
+  return { allowed, used, limit: FREE_CLAIM_KIT_TRIAL_LIMIT };
 }

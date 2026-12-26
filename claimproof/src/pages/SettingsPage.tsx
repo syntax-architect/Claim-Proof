@@ -141,8 +141,11 @@ export default function SettingsPage() {
     void setSetting('claim_windows_hours', { ...getCustomClaimWindows(), [m]: val });
     void recalculateClaimsForMarketplace(m, val, prevHours);
     toast.success(
-      'Claim window updated',
-      `${MARKETPLACE_CLAIM_WINDOWS[m]?.displayName || m} set to ${val} hours. Existing claims recalculated.`
+      t('settings.claimWindows.toastUpdated'),
+      t('settings.claimWindows.toastUpdatedBody', {
+        name: MARKETPLACE_CLAIM_WINDOWS[m]?.displayName || m,
+        hours: val
+      })
     );
   };
 
@@ -158,8 +161,10 @@ export default function SettingsPage() {
     const defaultHours = MARKETPLACE_CLAIM_WINDOWS[m]?.hours ?? 72;
     void recalculateClaimsForMarketplace(m, defaultHours, prevHours);
     toast.info(
-      'Claim window reset',
-      `${MARKETPLACE_CLAIM_WINDOWS[m]?.displayName || m} restored to default. Existing claims recalculated.`
+      t('settings.claimWindows.toastResetOne'),
+      t('settings.claimWindows.toastResetOneBody', {
+        name: MARKETPLACE_CLAIM_WINDOWS[m]?.displayName || m
+      })
     );
   };
 
@@ -167,7 +172,7 @@ export default function SettingsPage() {
     resetCustomClaimWindows();
     setCustomClaimWindowsState({});
     void setSetting('claim_windows_hours', {});
-    toast.info('All claim windows reset to defaults');
+    toast.info(t('settings.claimWindows.toastResetAll'));
   };
 
   const vaultStatus = useLiveQuery(() => getVaultStatus(), []);
@@ -178,12 +183,12 @@ export default function SettingsPage() {
     try {
       const mode = await connectVault();
       if (mode === 'fs-api') {
-        toast.success('Vault connected', 'Videos & collages now write straight to disk.');
+        toast.success(t('settings.vault.toastConnected'), t('settings.vault.toastConnectedBody'));
       } else {
-        toast.info('Using Downloads fallback', 'This browser has no File System Access API.');
+        toast.info(t('settings.vault.toastDownloads'), t('settings.vault.toastDownloadsBody'));
       }
     } catch {
-      toast.warn('Vault connection cancelled');
+      toast.warn(t('settings.vault.toastCancelled'));
     } finally {
       setConnecting(false);
     }
@@ -202,7 +207,7 @@ export default function SettingsPage() {
       new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }),
       `${BRAND.shortName.toLowerCase()}_backup_${Date.now()}.json`
     );
-    toast.success('Backup exported', 'All metadata (no media) as JSON.');
+    toast.success(t('settings.data.backupExported'), t('settings.data.backupExportedBody'));
   }
 
   async function previewPairingQr() {
@@ -215,9 +220,9 @@ export default function SettingsPage() {
     <div className="space-y-6">
       <PageHeader
         icon={HardDrive}
-        kicker="WORKSTATION"
-        title="Settings"
-        subtitle="Vault, pairing, data & about — everything stays on this PC"
+        kicker={t('settings.kicker')}
+        title={t('settings.title')}
+        subtitle={t('settings.subtitle')}
       />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -235,7 +240,7 @@ export default function SettingsPage() {
                 type="button"
                 onClick={() => {
                   setLang('en');
-                  toast.success(t('common.saved'), 'Language set to English');
+                  toast.success(t('common.saved'), t('settings.lang.savedEn'));
                 }}
                 className={cn(
                   'flex items-center justify-between rounded-xl border p-3.5 text-left transition-all',
@@ -246,8 +251,8 @@ export default function SettingsPage() {
                 data-testid="lang-option-en"
               >
                 <div>
-                  <div className="font-semibold text-sm">English</div>
-                  <div className="text-[11px] text-slate-400">Default interface language</div>
+                  <div className="font-semibold text-sm">{t('settings.langEnglish')}</div>
+                  <div className="text-[11px] text-slate-400">{t('settings.lang.enSub')}</div>
                 </div>
                 {lang === 'en' && <StatusDot tone="proof" />}
               </button>
@@ -256,7 +261,7 @@ export default function SettingsPage() {
                 type="button"
                 onClick={() => {
                   setLang('hi');
-                  toast.success(t('common.saved'), 'भाषा हिन्दी में बदली गई');
+                  toast.success(t('common.saved'), t('settings.lang.savedHi'));
                 }}
                 className={cn(
                   'flex items-center justify-between rounded-xl border p-3.5 text-left transition-all',
@@ -267,8 +272,8 @@ export default function SettingsPage() {
                 data-testid="lang-option-hi"
               >
                 <div>
-                  <div className="font-semibold text-sm">हिन्दी (Hindi)</div>
-                  <div className="text-[11px] text-slate-400">भारतीय विक्रेताओं के लिए</div>
+                  <div className="font-semibold text-sm">{t('settings.langHindi')}</div>
+                  <div className="text-[11px] text-slate-400">{t('settings.lang.hiSub')}</div>
                 </div>
                 {lang === 'hi' && <StatusDot tone="proof" />}
               </button>
@@ -280,32 +285,32 @@ export default function SettingsPage() {
                 onChange={(enabled) => {
                   setPseudoMode(enabled);
                   toast.info(
-                    enabled ? 'Pseudo-localization enabled' : 'Pseudo-localization disabled',
-                    'Strings are expanded with accented characters to verify 360px width bounds.'
+                    enabled ? t('settings.pseudo.enabled') : t('settings.pseudo.disabled'),
+                    t('settings.pseudo.desc')
                   );
                 }}
-                label="Pseudo-localization (Stress test 360px text overflow)"
-                hint="Expands all labels with accented characters to catch clipping and layout breakage."
+                label={t('settings.pseudo.label')}
+                hint={t('settings.pseudo.hint')}
               />
             </div>
           </div>
         </Section>
         <Section
           icon={FolderOpen}
-          title="Evidence vault"
-          sub="Where {AWB}_Video.mp4 and photo collages are written"
+          title={t('settings.vault.title')}
+          sub={t('settings.vault.sub')}
         >
           <div className="glass-soft flex flex-col gap-3 p-4">
             <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-2 text-sm text-slate-300">
                 <StatusDot tone={vaultStatus === 'connected' ? 'proof' : 'warn'} />
                 {vaultStatus === 'connected'
-                  ? 'Connected — direct disk writes'
+                  ? t('settings.vault.connected')
                   : vaultStatus === 'permission'
-                    ? 'Needs permission re-grant'
+                    ? t('settings.vault.permission')
                     : vaultStatus === 'downloads'
-                      ? 'Downloads fallback active'
-                      : 'Not set up yet'}
+                      ? t('settings.vault.downloads')
+                      : t('settings.vault.unset')}
               </div>
               <Button
                 variant={vaultStatus === 'connected' ? 'secondary' : 'primary'}
@@ -315,7 +320,9 @@ export default function SettingsPage() {
                 loading={connecting}
                 onClick={() => void onConnectVault()}
               >
-                {vaultStatus === 'connected' ? 'Reconnect' : 'Connect folder'}
+                {vaultStatus === 'connected'
+                  ? t('settings.vault.reconnect')
+                  : t('settings.vault.connect')}
               </Button>
             </div>
             <div className="rounded-lg border border-line bg-ink-950/70 p-3 font-mono text-[10px] leading-relaxed text-slate-500">
@@ -324,23 +331,24 @@ export default function SettingsPage() {
               {'{AWB}_Video.mp4 · {AWB}_Photo_Collage.jpg'}
             </div>
             <div className="text-[11px] text-slate-500">
-              Pick your <span className="font-mono text-slate-400">{BRAND.defaultVaultFolder}</span>{' '}
-              folder once — files then write directly to disk with zero uploads.
+              {t('settings.vault.folderHintPrefix')}{' '}
+              <span className="font-mono text-slate-400">{BRAND.defaultVaultFolder}</span>{' '}
+              {t('settings.vault.folderHintSuffix')}
             </div>
           </div>
         </Section>
 
         <Section
           icon={Smartphone}
-          title="Phone-as-scanner companion"
-          sub="Pair a phone camera to scan barcodes at this packing table"
+          title={t('settings.phone.title')}
+          sub={t('settings.phone.sub')}
         >
           <div className="glass-soft flex flex-col gap-3 p-4">
             {paired ? (
               <>
                 <div className="flex items-center gap-2 text-sm text-slate-300">
                   <StatusDot tone="proof" pulse />
-                  Supabase Realtime configured — open the Recorder to start a pairing room.
+                  {t('settings.phone.ready')}
                 </div>
                 <Button
                   variant="secondary"
@@ -348,17 +356,17 @@ export default function SettingsPage() {
                   icon={QrCode}
                   onClick={() => void previewPairingQr()}
                 >
-                  Preview pairing QR format
+                  {t('settings.phone.previewQr')}
                 </Button>
                 {sampleQr && (
                   <div className="flex items-center gap-3">
                     <img
                       src={sampleQr}
-                      alt="Sample pairing QR"
+                      alt={t('settings.phone.sampleQrAlt')}
                       className="qr-plate h-24 w-24 rounded-lg p-1"
                     />
                     <div className="text-[11px] text-slate-500">
-                      Sample — the Recorder generates a live 6-digit room code per session.
+                      {t('settings.phone.sampleQrNote')}
                     </div>
                   </div>
                 )}
@@ -367,18 +375,15 @@ export default function SettingsPage() {
               <>
                 <div className="flex items-center gap-2 text-sm text-slate-400">
                   <StatusDot tone="warn" />
-                  Not configured
+                  {t('settings.phone.notConfigured')}
                 </div>
-                <div className="text-[11px] leading-relaxed text-slate-500">
-                  Set <span className="font-mono text-slate-400">VITE_SUPABASE_URL</span> and{' '}
-                  <span className="font-mono text-slate-400">VITE_SUPABASE_ANON_KEY</span> at build
-                  time to enable 6-digit room-code pairing via Supabase Realtime broadcast. USB guns
-                  and the webcam scanner work without it.
+                <div className="text-[11px] leading-relaxed text-slate-400">
+                  {t('settings.phone.notConfiguredBody')}
                 </div>
               </>
             )}
-            <div className="flex items-center gap-2 text-[11px] text-slate-600">
-              <Usb className="h-3.5 w-3.5" /> USB / Bluetooth HID guns: plug &amp; play, no setup.
+            <div className="flex items-center gap-2 text-[11px] text-slate-500">
+              <Usb className="h-3.5 w-3.5" /> {t('settings.phone.usbHint')}
               <Cable className="h-3.5 w-3.5" />
             </div>
           </div>
@@ -386,14 +391,12 @@ export default function SettingsPage() {
 
         <Section
           icon={ScanBarcode}
-          title="Barcode & USB Scanner"
-          sub="Configure keyboard-wedge guns, suffix terminators, and duplicate debounce"
+          title={t('settings.scanner.title')}
+          sub={t('settings.scanner.sub')}
         >
           <div className="glass-soft flex flex-col gap-3 p-4">
             <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="text-xs text-slate-300">
-                Supports rapid USB laser guns, Bluetooth wedges, and phone/webcam scanning.
-              </div>
+              <div className="text-xs text-slate-300">{t('settings.scanner.desc')}</div>
               <Button
                 variant="secondary"
                 size="sm"
@@ -401,7 +404,7 @@ export default function SettingsPage() {
                 icon={ScanBarcode}
                 onClick={() => navigateTo('scanner-test')}
               >
-                Scanner Test Workbench
+                {t('settings.scanner.openWorkbench')}
               </Button>
             </div>
 
@@ -411,7 +414,7 @@ export default function SettingsPage() {
                   htmlFor="settings-scanner-suffix"
                   className="text-[11px] font-medium text-slate-400"
                 >
-                  Suffix Terminator
+                  {t('settings.scanner.suffixLabel')}
                 </label>
                 <select
                   id="settings-scanner-suffix"
@@ -424,10 +427,10 @@ export default function SettingsPage() {
                   }}
                   className="mt-1 w-full rounded-md border border-slate-700 bg-ink-950 px-2.5 py-1.5 text-xs text-white focus:outline-none"
                 >
-                  <option value="EnterOrTab">Enter or Tab (Universal Default)</option>
-                  <option value="Enter">Enter Only</option>
-                  <option value="Tab">Tab Only</option>
-                  <option value="None">None (Timeout Burst)</option>
+                  <option value="EnterOrTab">{t('settings.scanner.suffixEnterOrTab')}</option>
+                  <option value="Enter">{t('settings.scanner.suffixEnter')}</option>
+                  <option value="Tab">{t('settings.scanner.suffixTab')}</option>
+                  <option value="None">{t('settings.scanner.suffixNone')}</option>
                 </select>
               </div>
 
@@ -436,7 +439,7 @@ export default function SettingsPage() {
                   htmlFor="settings-scanner-min-len"
                   className="text-[11px] font-medium text-slate-400"
                 >
-                  Min Barcode Length
+                  {t('settings.scanner.minLenLabel')}
                 </label>
                 <input
                   id="settings-scanner-min-len"
@@ -459,7 +462,7 @@ export default function SettingsPage() {
                   htmlFor="settings-scanner-debounce"
                   className="text-[11px] font-medium text-slate-400"
                 >
-                  Duplicate Debounce (ms)
+                  {t('settings.scanner.debounceLabel')}
                 </label>
                 <input
                   id="settings-scanner-debounce"
@@ -483,7 +486,7 @@ export default function SettingsPage() {
                   htmlFor="settings-scanner-case"
                   className="text-[11px] font-medium text-slate-400"
                 >
-                  Case Normalization
+                  {t('settings.scanner.caseLabel')}
                 </label>
                 <select
                   id="settings-scanner-case"
@@ -496,9 +499,9 @@ export default function SettingsPage() {
                   }}
                   className="mt-1 w-full rounded-md border border-slate-700 bg-ink-950 px-2.5 py-1.5 text-xs text-white focus:outline-none"
                 >
-                  <option value="uppercase">UPPERCASE (Standard for AWBs)</option>
-                  <option value="lowercase">lowercase</option>
-                  <option value="preserve">Preserve Original Case</option>
+                  <option value="uppercase">{t('settings.scanner.caseUpper')}</option>
+                  <option value="lowercase">{t('settings.scanner.caseLower')}</option>
+                  <option value="preserve">{t('settings.scanner.casePreserve')}</option>
                 </select>
               </div>
             </div>
@@ -510,29 +513,33 @@ export default function SettingsPage() {
                   const next = await saveScannerSettings({ stripNoise: v });
                   setScannerSettings(next);
                 }}
-                label="Strip AIM Symbology & Control Noise"
-                hint="Cleans ]C1 headers, invisible control bytes, and whitespace"
+                label={t('settings.scanner.stripNoiseLabel')}
+                hint={t('settings.scanner.stripNoiseHint')}
               />
             </div>
           </div>
         </Section>
 
-        <Section icon={Volume2} title="Scanner sounds" sub="Beeps for scan · start · saved · flag">
+        <Section
+          icon={Volume2}
+          title={t('settings.sound.title')}
+          sub={t('settings.sound.sub')}
+        >
           <Toggle
             checked={!beepsMuted}
             onChange={(next) => {
               setBeepsMuted(!next);
               setBeepsMutedState(!next);
             }}
-            label="Enable audio feedback"
-            hint="Loud, distinct beeps so packers never have to look at the screen"
+            label={t('settings.sound.enableLabel')}
+            hint={t('settings.sound.enableHint')}
           />
         </Section>
 
         <Section
           icon={Video}
-          title="Recorder limits & preferences"
-          sub="Target size and duration safeguard (user-configured packaging limits)"
+          title={t('settings.recorder.title')}
+          sub={t('settings.recorder.sub')}
         >
           <div className="space-y-4">
             <div>
@@ -540,7 +547,7 @@ export default function SettingsPage() {
                 htmlFor="setting-target-size"
                 className="block text-xs font-semibold text-slate-300"
               >
-                Target video size (MB)
+                {t('settings.recorder.targetSizeLabel')}
               </label>
               <div className="mt-1 flex items-center gap-2">
                 <input
@@ -556,10 +563,12 @@ export default function SettingsPage() {
                   }}
                   className="glass-soft h-9 w-28 px-3 font-mono text-sm text-white focus:outline-none"
                 />
-                <span className="text-xs text-slate-400">MB preferred target</span>
+                <span className="text-xs text-slate-400">
+                  {t('settings.recorder.targetSizeUnit')}
+                </span>
               </div>
               <div className="mt-1 text-[11px] text-slate-500">
-                Packaging target size preference. No marketplace size limits are claimed.
+                {t('settings.recorder.targetSizeHint')}
               </div>
             </div>
 
@@ -568,7 +577,7 @@ export default function SettingsPage() {
                 htmlFor="setting-max-duration"
                 className="block text-xs font-semibold text-slate-300"
               >
-                Max recording duration safeguard
+                {t('settings.recorder.maxDurationLabel')}
               </label>
               <div className="mt-1 flex items-center gap-2">
                 <input
@@ -586,11 +595,11 @@ export default function SettingsPage() {
                   className="glass-soft h-9 w-28 px-3 font-mono text-sm text-white focus:outline-none"
                 />
                 <span className="text-xs text-slate-400">
-                  minutes (auto-stops unattended recordings)
+                  {t('settings.recorder.maxDurationUnit')}
                 </span>
               </div>
               <div className="mt-1 text-[11px] text-slate-500">
-                Automatically stops and preserves recording if a parcel station is left open.
+                {t('settings.recorder.maxDurationHint')}
               </div>
             </div>
           </div>
@@ -598,13 +607,12 @@ export default function SettingsPage() {
 
         <Section
           icon={Clock}
-          title="Marketplace claim filing windows"
-          sub="Dispute deadline hours per marketplace. All default values require verification."
+          title={t('settings.claimWindows.title')}
+          sub={t('settings.claimWindows.sub')}
         >
           <div className="space-y-3">
             <div className="rounded-lg border border-line bg-ink-950/70 p-3 text-[11px] text-slate-400">
-              Dispute filing windows for bad/damaged returns. Custom hours override defaults in
-              ClaimRadar countdown timers immediately.
+              {t('settings.claimWindows.note')}
             </div>
 
             <div className="space-y-2.5">
@@ -632,7 +640,7 @@ export default function SettingsPage() {
                         )}
                         {isCustom && (
                           <Badge tone="proof" className="text-[10px]">
-                            Custom
+                            {t('settings.claimWindows.customBadge')}
                           </Badge>
                         )}
                       </div>
@@ -644,12 +652,15 @@ export default function SettingsPage() {
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1 text-proof-300 hover:text-proof-200 hover:underline"
                           >
-                            Official seller help <ExternalLink className="h-3 w-3" />
+                            {t('settings.claimWindows.officialHelp')}{' '}
+                            <ExternalLink className="h-3 w-3" />
                           </a>
                         ) : (
-                          <span>No official link</span>
+                          <span>{t('settings.claimWindows.noOfficialLink')}</span>
                         )}
-                        <span>Default: {config.hours}h</span>
+                        <span>
+                          {t('settings.claimWindows.defaultHours', { hours: config.hours })}
+                        </span>
                       </div>
                     </div>
 
@@ -658,7 +669,7 @@ export default function SettingsPage() {
                         htmlFor={`setting-claim-window-${m.toLowerCase()}`}
                         className="sr-only"
                       >
-                        {config.displayName} claim window hours
+                        {t('settings.claimWindows.hoursLabel', { name: config.displayName })}
                       </label>
                       <input
                         id={`setting-claim-window-${m.toLowerCase()}`}
@@ -668,17 +679,23 @@ export default function SettingsPage() {
                         value={currentHours}
                         onChange={(e) => handleClaimWindowChange(m, e.target.value)}
                         className="glass-soft h-8 w-20 px-2 font-mono text-xs text-white focus:outline-none"
-                        aria-label={`${config.displayName} claim window hours`}
+                        aria-label={t('settings.claimWindows.hoursLabel', {
+                          name: config.displayName
+                        })}
                       />
-                      <span className="font-mono text-xs text-slate-400">hours</span>
+                      <span className="font-mono text-xs text-slate-400">
+                        {t('settings.claimWindows.hoursUnit')}
+                      </span>
                       {isCustom && (
                         <Button
                           variant="ghost"
                           size="xs"
                           icon={RotateCcw}
                           onClick={() => handleResetSingleWindow(m)}
-                          aria-label={`Reset ${config.displayName} to default`}
-                          title="Reset to default"
+                          aria-label={t('settings.claimWindows.resetOneAria', {
+                            name: config.displayName
+                          })}
+                          title={t('settings.claimWindows.resetOneTitle')}
                         />
                       )}
                     </div>
@@ -689,7 +706,7 @@ export default function SettingsPage() {
 
             <div className="flex justify-end pt-1">
               <Button variant="ghost" size="xs" icon={RotateCcw} onClick={handleResetAllWindows}>
-                Reset all claim windows to default
+                {t('settings.claimWindows.resetAll')}
               </Button>
             </div>
           </div>
@@ -699,46 +716,37 @@ export default function SettingsPage() {
 
         <Section
           icon={Database}
-          title="Data & backups"
-          sub="IndexedDB metadata — media stays on disk"
+          title={t('settings.data.title')}
+          sub={t('settings.data.sub')}
         >
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" size="sm" icon={Download} onClick={() => void exportData()}>
-              Export JSON backup
+              {t('settings.data.exportJson')}
             </Button>
             <Button
               variant="danger"
               size="sm"
               icon={Trash2}
               onClick={() => {
-                if (
-                  window.confirm(
-                    `Wipe ALL ${BRAND.name} data on this PC (labels, recordings index, claims, license)? Media files on disk are kept.`
-                  )
-                ) {
+                if (window.confirm(t('settings.data.wipeConfirm', { brand: BRAND.name }))) {
                   void db.delete().then(() => window.location.reload());
                 }
               }}
             >
-              Wipe database
+              {t('settings.data.wipeDb')}
             </Button>
           </div>
-          <div className="mt-3 text-[11px] text-slate-500">
-            Wiping clears the label memory and claim queue — export a backup first.
-          </div>
+          <div className="mt-3 text-[11px] text-slate-500">{t('settings.data.wipeHint')}</div>
         </Section>
 
         <Section
           icon={Sparkles}
-          title="Walkthrough & setup guide"
-          sub="Replay the 1-minute guided tour or reconfigure marketplaces, vault, and scanner"
+          title={t('settings.tour.title')}
+          sub={t('settings.tour.sub')}
         >
           <div className="glass-soft flex flex-col gap-3 p-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="text-xs text-slate-300">
-                Anyone using this station later can take the quick tour or run the 3-step setup
-                guide anytime.
-              </div>
+              <div className="text-xs text-slate-300">{t('settings.tour.body')}</div>
               <div className="flex flex-wrap gap-2 sm:shrink-0">
                 <Button
                   variant="secondary"
@@ -749,7 +757,7 @@ export default function SettingsPage() {
                   }}
                   data-testid="start-walkthrough-button"
                 >
-                  Take 1-min tour
+                  {t('settings.tour.startButton')}
                 </Button>
                 <Button
                   variant="primary"
@@ -760,7 +768,7 @@ export default function SettingsPage() {
                   }}
                   data-testid="reopen-onboarding-button"
                 >
-                  Restart onboarding
+                  {t('settings.tour.restartButton')}
                 </Button>
               </div>
             </div>
@@ -769,8 +777,8 @@ export default function SettingsPage() {
 
         <Section
           icon={Activity}
-          title="Anonymous product analytics & error reporting"
-          sub="Strictly opt-in. Zero personal data, zero AWBs, zero order IDs, zero SKUs"
+          title={t('settings.telemetry.title')}
+          sub={t('settings.telemetry.sub')}
         >
           <div className="space-y-4">
             <Toggle
@@ -780,43 +788,43 @@ export default function SettingsPage() {
                 void setTelemetryEnabled(enabled);
                 toast.info(
                   enabled
-                    ? 'Analytics & error reporting enabled'
-                    : 'Analytics & error reporting disabled',
+                    ? t('settings.telemetry.enabledTitle')
+                    : t('settings.telemetry.disabledTitle'),
                   enabled
-                    ? 'Only 5 milestone events and scrubbed error messages will be shared.'
-                    : 'Private mode active. Zero telemetry is transmitted.'
+                    ? t('settings.telemetry.enabledBody')
+                    : t('settings.telemetry.disabledBody')
                 );
               }}
-              label="Share anonymous milestone statistics & scrubbed error reports"
-              hint={`Helps improve ${BRAND.name} reliability. Disabled by default.`}
+              label={t('settings.telemetry.toggleLabel')}
+              hint={t('settings.telemetry.toggleHint', { brand: BRAND.name })}
             />
 
             <div className="rounded-lg border border-line bg-ink-950/70 p-3.5 text-xs space-y-2.5">
               <div className="font-semibold text-slate-300">
-                What is collected (only when enabled):
+                {t('settings.telemetry.collectedHeading')}
               </div>
               <ul className="list-disc list-inside space-y-1 text-slate-400 text-[11px] leading-relaxed">
                 <li>
-                  <strong className="text-slate-300">Only 5 milestone events:</strong> Onboarding
-                  completed, first label export, first recording saved, paywall viewed, purchase
-                  started.
+                  <strong className="text-slate-300">
+                    {t('settings.telemetry.collectedMilestonesLabel')}
+                  </strong>{' '}
+                  {t('settings.telemetry.collectedMilestonesBody')}
                 </li>
                 <li>
-                  <strong className="text-slate-300">Scrubbed error reports:</strong> Stack traces
-                  with all tracking numbers (AWBs), order IDs, SKUs, and file paths completely
-                  redacted.
+                  <strong className="text-slate-300">
+                    {t('settings.telemetry.collectedErrorsLabel')}
+                  </strong>{' '}
+                  {t('settings.telemetry.collectedErrorsBody')}
                 </li>
               </ul>
 
               <div className="font-semibold text-slate-300 pt-1">
-                What is NEVER collected or uploaded:
+                {t('settings.telemetry.neverHeading')}
               </div>
               <ul className="list-disc list-inside space-y-1 text-slate-400 text-[11px] leading-relaxed">
-                <li>No shipping labels, PDFs, or customer addresses.</li>
-                <li>
-                  No packing or unboxing videos or photos (files write strictly to your hard drive).
-                </li>
-                <li>No personal names, phone numbers, or email addresses.</li>
+                <li>{t('settings.telemetry.neverLabels')}</li>
+                <li>{t('settings.telemetry.neverMedia')}</li>
+                <li>{t('settings.telemetry.neverPii')}</li>
               </ul>
             </div>
           </div>
@@ -824,8 +832,8 @@ export default function SettingsPage() {
 
         <Section
           icon={ShieldCheck}
-          title="Legal & Support"
-          sub="Privacy, terms, refunds & technical help — strictly transparent"
+          title={t('settings.legal.title')}
+          sub={t('settings.legal.sub')}
         >
           <div className="space-y-3">
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -836,7 +844,7 @@ export default function SettingsPage() {
                 onClick={() => navigateTo('privacy')}
                 className="justify-start"
               >
-                Privacy Policy (Zero-Cloud)
+                {t('settings.legal.privacy')}
               </Button>
               <Button
                 variant="secondary"
@@ -845,7 +853,7 @@ export default function SettingsPage() {
                 onClick={() => navigateTo('terms')}
                 className="justify-start"
               >
-                Terms of Service
+                {t('settings.legal.terms')}
               </Button>
               <Button
                 variant="secondary"
@@ -854,7 +862,7 @@ export default function SettingsPage() {
                 onClick={() => navigateTo('refund')}
                 className="justify-start"
               >
-                Refund &amp; Cancellation
+                {t('settings.legal.refund')}
               </Button>
               <Button
                 variant="secondary"
@@ -863,33 +871,51 @@ export default function SettingsPage() {
                 onClick={() => navigateTo('support')}
                 className="justify-start"
               >
-                Support &amp; Diagnostics
+                {t('settings.legal.support')}
               </Button>
             </div>
-            <div className="text-[11px] text-slate-500">
-              Need urgent setup help or troubleshooting? Open Support for direct WhatsApp and
-              zero-PII diagnostic reports.
-            </div>
+            <div className="text-[11px] text-slate-500">{t('settings.legal.hint')}</div>
           </div>
         </Section>
 
-        <Section icon={Info} title="About" sub={`${BRAND.legalName} v1.0.0`}>
+        <Section
+          icon={Info}
+          title={t('settings.about.title')}
+          sub={`${BRAND.legalName} v1.0.0`}
+        >
           <div className="space-y-2 text-[11px] leading-relaxed text-slate-500">
+            <div>{t('settings.about.summary')}</div>
             <div>
-              Local-first PWA + Chrome Extension (Manifest V3) for Indian e-commerce sellers. PDF
-              cropping via pdfjs + pdf-lib, barcode scanning via the native BarcodeDetector with a
-              ZXing fallback, recording via canvas compositing + MediaRecorder at 1.2 Mbps.
-            </div>
-            <div>
-              Install as an app:{' '}
-              <span className="text-slate-400">Chrome → ⋮ → Install {BRAND.name}…</span> Works fully
-              offline after the first load.
+              {t('settings.about.installPrefix')}{' '}
+              <span className="text-slate-400">
+                {t('settings.about.installSteps', { brand: BRAND.name })}
+              </span>{' '}
+              {t('settings.about.installSuffix')}
             </div>
             <div className="flex items-center gap-1.5">
-              <StatusDot tone="proof" /> Storage: IndexedDB + File System Access ·{' '}
+              <StatusDot tone="proof" /> {t('settings.about.storageLine')} ·{' '}
               {formatISTShort(Date.now())}
             </div>
-            <Badge tone="proof">₹0 server cost</Badge>
+            <Badge tone="proof">{t('settings.about.zeroServer')}</Badge>
+
+            <details
+              data-testid="settings-technical-diagnostics"
+              className="mt-3 rounded-lg border border-line bg-ink-950/70 p-3 text-[11px] text-slate-400"
+            >
+              <summary className="cursor-pointer select-none font-semibold text-slate-300 hover:text-white">
+                {t('settings.about.techDisclosure')}
+              </summary>
+              <div className="mt-2 space-y-2 leading-relaxed text-slate-500">
+                <div>{t('settings.about.techStack')}</div>
+                <div className="font-mono text-[10px]">
+                  {t('settings.about.techPairingEnv', {
+                    status: paired
+                      ? t('settings.about.techPairingConfigured')
+                      : t('settings.about.techPairingUnset')
+                  })}
+                </div>
+              </div>
+            </details>
           </div>
         </Section>
       </div>

@@ -238,54 +238,132 @@ export default function VaultPage() {
     }
   };
 
+  const PAGE_SIZE = 25;
+  const [recPage, setRecPage] = useState(0);
+  const [orderPage, setOrderPage] = useState(0);
+
+  const totalRecordingsCount = useLiveQuery(() => db.recordings.count(), [], 0);
+  const totalOrdersCount = useLiveQuery(() => db.orders.count(), [], 0);
+
   const recordings = useLiveQuery(
-    () => db.recordings.orderBy('startedAt').reverse().limit(500).toArray(),
+    () => {
+      const q = search.trim().toUpperCase();
+      if (!q && typeFilter === 'all') {
+        return db.recordings
+          .orderBy('startedAt')
+          .reverse()
+          .offset(recPage * PAGE_SIZE)
+          .limit(PAGE_SIZE)
+          .toArray();
+      }
+      return db.recordings
+        .orderBy('startedAt')
+        .reverse()
+        .filter((r) => {
+          if (typeFilter !== 'all' && r.type !== typeFilter) return false;
+          if (!q) return true;
+          return [r.awb, r.orderId, r.sku, r.courier].some((v) =>
+            String(v ?? '')
+              .toUpperCase()
+              .includes(q)
+          );
+        })
+        .offset(recPage * PAGE_SIZE)
+        .limit(PAGE_SIZE)
+        .toArray();
+    },
+    [recPage, search, typeFilter],
     []
   );
   const orders = useLiveQuery(
-    () => db.orders.orderBy('createdAt').reverse().limit(1000).toArray(),
+    () => {
+      const q = search.trim().toUpperCase();
+      const base = db.orders.orderBy('createdAt');
+      const ordered = orderSortDesc ? base.reverse() : base;
+      if (!q) {
+        return ordered
+          .offset(orderPage * PAGE_SIZE)
+          .limit(PAGE_SIZE)
+          .toArray();
+      }
+      return ordered
+        .filter((o) =>
+          [o.awb, o.orderId, o.sku, o.courier, o.marketplace].some((v) =>
+            String(v ?? '')
+              .toUpperCase()
+              .includes(q)
+          )
+        )
+        .offset(orderPage * PAGE_SIZE)
+        .limit(PAGE_SIZE)
+        .toArray();
+    },
+    [orderPage, search, orderSortDesc],
     []
   );
 
+  const safeRecordings = useMemo(
+    () => (Array.isArray(recordings) ? recordings : []),
+    [recordings]
+  );
+  const safeOrders = useMemo(() => (Array.isArray(orders) ? orders : []), [orders]);
+
   const filteredRecordings = useMemo(() => {
-    let list = recordings ?? [];
+    let list = safeRecordings;
     if (typeFilter !== 'all') list = list.filter((r) => r.type === typeFilter);
     if (search.trim()) {
       const q = search.trim().toUpperCase();
       list = list.filter((r) =>
-        [r.awb, r.orderId, r.sku, r.courier].some((v) => v.toUpperCase().includes(q))
+        [r.awb, r.orderId, r.sku, r.courier].some((v) =>
+          String(v ?? '')
+            .toUpperCase()
+            .includes(q)
+        )
       );
     }
     return list;
-  }, [recordings, search, typeFilter]);
+  }, [safeRecordings, search, typeFilter]);
 
   const filteredOrders = useMemo(() => {
-    let list = orders ?? [];
+    let list = safeOrders;
     if (search.trim()) {
       const q = search.trim().toUpperCase();
       list = list.filter((o) =>
-        [o.awb, o.orderId, o.sku, o.courier, o.marketplace].some((v) => v.toUpperCase().includes(q))
+        [o.awb, o.orderId, o.sku, o.courier, o.marketplace].some((v) =>
+          String(v ?? '')
+            .toUpperCase()
+            .includes(q)
+        )
       );
     }
     return orderSortDesc ? list : [...list].reverse();
-  }, [orders, search, orderSortDesc]);
+  }, [safeOrders, search, orderSortDesc]);
 
-  const stats = useLiveQuery(async () => {
-    const all = await db.recordings.toArray();
-    const bytes = all.reduce((sum, r) => sum + r.videoBytes + r.photoBytes, 0);
-    return {
-      total: all.length,
-      dispatch: all.filter((r) => r.type === 'dispatch').length,
-      returns: all.filter((r) => r.type === 'return').length,
-      flagged: all.filter((r) => r.flagged).length,
-      bytes
-    };
-  }, []);
+  const stats = useLiveQuery(
+    async () => {
+      let total = 0;
+      let dispatch = 0;
+      let returns = 0;
+      let flagged = 0;
+      let bytes = 0;
+      await db.recordings.each((r) => {
+        total += 1;
+        if (r?.type === 'dispatch') dispatch += 1;
+        else if (r?.type === 'return') returns += 1;
+        if (r?.flagged) flagged += 1;
+        bytes += (Number(r?.videoBytes) || 0) + (Number(r?.photoBytes) || 0);
+      });
+      return { total, dispatch, returns, flagged, bytes };
+    },
+    [],
+    { total: 0, dispatch: 0, returns: 0, flagged: 0, bytes: 0 }
+  );
 
   function exportOrdersCsv(rows: StoredOrder[]) {
+    const safeRows = Array.isArray(rows) ? rows : [];
     const header =
       'AWB,Order ID,SKU,Size,Color,Qty,Courier,Marketplace,Invoice Total,Source File,Page\n';
-    const body = rows
+    const body = safeRows
       .map((o) =>
         [
           o.awb,
@@ -308,7 +386,7 @@ export default function VaultPage() {
       new Blob([header + body], { type: 'text/csv;charset=utf-8' }),
       `saboot_orders_${Date.now()}.csv`
     );
-    toast.success('CSV exported', `${rows.length} rows`);
+    toast.success('CSV exported', `${safeRows.length} rows`);
   }
 
   return (
@@ -323,8 +401,8 @@ export default function VaultPage() {
             value={tab}
             onChange={setTab}
             options={[
-              { value: 'recordings', label: `Recordings ${stats ? `(${stats.total})` : ''}` },
-              { value: 'orders', label: `Label memory ${orders ? `(${orders.length})` : ''}` }
+              { value: 'recordings', label: `Recordings (${stats?.total ?? 0})` },
+              { value: 'orders', label: `Label memory (${safeOrders.length})` }
             ]}
           />
         }
@@ -560,6 +638,32 @@ export default function VaultPage() {
                 })
               )}
             </div>
+            {(totalRecordingsCount > PAGE_SIZE || recPage > 0) && (
+              <div className="flex items-center justify-between border-t border-line px-4 py-3 text-xs text-slate-400">
+                <span>
+                  Page {recPage + 1} · Showing {filteredRecordings.length} of {totalRecordingsCount}{' '}
+                  recordings
+                </span>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="secondary"
+                    size="xs"
+                    disabled={recPage === 0}
+                    onClick={() => setRecPage((p) => Math.max(0, p - 1))}
+                  >
+                    Previous
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="xs"
+                    disabled={filteredRecordings.length < PAGE_SIZE}
+                    onClick={() => setRecPage((p) => p + 1)}
+                  >
+                    Next
+                  </Button>
+                </div>
+              </div>
+            )}
           </Card>
         </>
       )}
@@ -681,6 +785,31 @@ export default function VaultPage() {
                 />
               ))}
           </div>
+          {(totalOrdersCount > PAGE_SIZE || orderPage > 0) && (
+            <div className="flex items-center justify-between border-t border-line px-4 py-3 text-xs text-slate-400">
+              <span>
+                Page {orderPage + 1} · Showing {filteredOrders.length} of {totalOrdersCount} orders
+              </span>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="secondary"
+                  size="xs"
+                  disabled={orderPage === 0}
+                  onClick={() => setOrderPage((p) => Math.max(0, p - 1))}
+                >
+                  Previous
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="xs"
+                  disabled={filteredOrders.length < PAGE_SIZE}
+                  onClick={() => setOrderPage((p) => p + 1)}
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          )}
         </Card>
       )}
 
@@ -695,7 +824,7 @@ export default function VaultPage() {
             size="sm"
             icon={Download}
             onClick={() => {
-              const rows = recordings ?? [];
+              const rows = safeRecordings;
               const csv = buildSessionAuditCsv(rows);
               downloadBlob(
                 new Blob([csv], { type: 'text/csv;charset=utf-8' }),

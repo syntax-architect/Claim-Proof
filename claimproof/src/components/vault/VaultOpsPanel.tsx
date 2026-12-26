@@ -22,9 +22,22 @@ export function VaultOpsPanel() {
   const canBins = isFeatureEnabled('skuBinLocations');
   const canRto = isFeatureEnabled('rtoPincodeWatchlist');
 
-  const returnVideos = useLiveQuery(() => db.returnVideos.toArray(), [], []) ?? [];
-  const skuLocations = useLiveQuery(() => db.skuLocations.toArray(), [], []) ?? [];
-  const rtoPincodes = useLiveQuery(() => db.rtoPincodes.toArray(), [], []) ?? [];
+  const rawReturnVideos = useLiveQuery(() => db.returnVideos.toArray(), [], []);
+  const rawSkuLocations = useLiveQuery(() => db.skuLocations.toArray(), [], []);
+  const rawRtoPincodes = useLiveQuery(() => db.rtoPincodes.toArray(), [], []);
+
+  const returnVideos = useMemo(
+    () => (Array.isArray(rawReturnVideos) ? rawReturnVideos : []),
+    [rawReturnVideos]
+  );
+  const skuLocations = useMemo(
+    () => (Array.isArray(rawSkuLocations) ? rawSkuLocations : []),
+    [rawSkuLocations]
+  );
+  const rtoPincodes = useMemo(
+    () => (Array.isArray(rawRtoPincodes) ? rawRtoPincodes : []),
+    [rawRtoPincodes]
+  );
 
   const [pinInput, setPinInput] = useState('');
 
@@ -40,7 +53,7 @@ export function VaultOpsPanel() {
       return;
     }
     await db.skuLocations.bulkPut(parsed);
-    toast.success(t('vaultOps.binsSaved'), `${parsed.length} SKU(s)`);
+    toast.success(t('vaultOps.binsSaved'), t('vaultOps.skuCount', { count: parsed.length }));
   };
 
   const handleSavePins = async () => {
@@ -51,7 +64,7 @@ export function VaultOpsPanel() {
     }
     await db.rtoPincodes.bulkPut(parsed);
     setPinInput('');
-    toast.success(t('vaultOps.rtoSaved'), `${parsed.length} pincode(s)`);
+    toast.success(t('vaultOps.rtoSaved'), t('vaultOps.pincodeCount', { count: parsed.length }));
   };
 
   return (
@@ -68,21 +81,21 @@ export function VaultOpsPanel() {
           <div className="grid grid-cols-3 gap-2 text-center text-xs">
             <div className="rounded-lg border border-success-500/30 bg-success-500/10 p-2">
               <div className="font-mono text-base font-bold text-success-400">
-                {queue.restock.length}
+                {Array.isArray(queue?.restock) ? queue.restock.length : 0}
               </div>
-              <div className="text-[10px] text-slate-300">Restock</div>
+              <div className="text-[10px] text-slate-300">{t('vaultOps.statusRestock')}</div>
             </div>
             <div className="rounded-lg border border-warn-500/30 bg-warn-500/10 p-2">
               <div className="font-mono text-base font-bold text-warn-400">
-                {queue.quarantine.length}
+                {Array.isArray(queue?.quarantine) ? queue.quarantine.length : 0}
               </div>
-              <div className="text-[10px] text-slate-300">Quarantine</div>
+              <div className="text-[10px] text-slate-300">{t('vaultOps.statusQuarantine')}</div>
             </div>
             <div className="rounded-lg border border-danger-500/30 bg-danger-500/10 p-2">
               <div className="font-mono text-base font-bold text-danger-400">
-                {queue.dispute.length}
+                {Array.isArray(queue?.dispute) ? queue.dispute.length : 0}
               </div>
-              <div className="text-[10px] text-slate-300">Dispute</div>
+              <div className="text-[10px] text-slate-300">{t('vaultOps.statusDispute')}</div>
             </div>
           </div>
           <Button
@@ -146,7 +159,7 @@ export function VaultOpsPanel() {
               type="text"
               value={pinInput}
               onChange={(e) => setPinInput(e.target.value)}
-              placeholder="e.g. 110001, 400001"
+              placeholder={t('vaultOps.rtoPlaceholder')}
               className="min-w-0 flex-1 rounded-lg border border-line bg-ink-900 px-2.5 py-1.5 font-mono text-xs text-slate-100"
               data-testid="rto-pin-input"
             />

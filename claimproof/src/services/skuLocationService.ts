@@ -7,9 +7,9 @@ import { parseCsvRows } from './settlementReconciliation';
 import type { SkuLocationEntry } from '../types';
 
 export function parseSkuLocationsCsv(rawText: string, now: number = Date.now()): SkuLocationEntry[] {
-  const rows = parseCsvRows(rawText);
-  if (rows.length < 2) return [];
-  const headers = rows[0].map((h) => h.toLowerCase().replace(/[^a-z0-9]/g, ''));
+  const rows = parseCsvRows(typeof rawText === 'string' ? rawText : '');
+  if (!Array.isArray(rows) || rows.length < 2 || !Array.isArray(rows[0])) return [];
+  const headers = rows[0].map((h) => String(h ?? '').toLowerCase().replace(/[^a-z0-9]/g, ''));
   const skuIdx = headers.findIndex((h) => h.includes('sku'));
   const binIdx = headers.findIndex((h) => h.includes('bin') || h.includes('rack') || h.includes('loc'));
   const wtIdx = headers.findIndex((h) => h.includes('weight') || h.includes('gram') || h === 'wt');
@@ -18,7 +18,8 @@ export function parseSkuLocationsCsv(rawText: string, now: number = Date.now()):
   const map = new Map<string, SkuLocationEntry>();
   for (let i = 1; i < rows.length; i++) {
     const cols = rows[i];
-    const sku = (cols[skuIdx] || '').trim().toUpperCase();
+    if (!Array.isArray(cols)) continue;
+    const sku = String(cols[skuIdx] ?? '').trim().toUpperCase();
     if (!sku) continue;
     const rackBin = (binIdx >= 0 ? cols[binIdx] : '')?.trim().toUpperCase() || '';
     const wtNum = Number((wtIdx >= 0 ? cols[wtIdx] : '')?.replace(/[^0-9.]/g, '') || 0);

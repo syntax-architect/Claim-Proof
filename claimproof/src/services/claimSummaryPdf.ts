@@ -11,7 +11,7 @@
  *   - Clean plain-language status declarations (no unprovable claims)
  */
 
-import { PDFDocument, PDFPage, rgb, StandardFonts } from 'pdf-lib';
+import type { PDFPage } from 'pdf-lib';
 import { BRAND } from '../config/brand';
 import { formatIST } from '../lib/dateUtils';
 import { compareParcelWeights } from './weighingScale';
@@ -136,6 +136,7 @@ export async function generateClaimSummaryPdf(input: ClaimSummaryPdfInput): Prom
     prevChainHash
   } = input;
 
+  const { PDFDocument, rgb, StandardFonts } = await import('pdf-lib');
   const pdfDoc = await PDFDocument.create();
   const helv = await pdfDoc.embedFont(StandardFonts.Helvetica);
   const helvBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);

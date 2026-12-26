@@ -99,11 +99,11 @@ describe('Dexie Schema V2 -> V3 Migration for Claims Ledger', () => {
 
     v2Db.close();
 
-    // 3. Open with SabootDB (which runs V3 & V4 migrations)
+    // 3. Open with SabootDB (which runs V3 → current schema migrations)
     const v3Db = new SabootDB(TEST_DB_NAME);
     await v3Db.open();
 
-    expect(v3Db.verno).toBe(4);
+    expect(v3Db.verno).toBeGreaterThanOrEqual(4);
 
     // 4. Assert records migrated intact with defaults and normalized status
     const migratedPending = await v3Db.claims.where('awb').equals('AWB_LEGACY_PENDING').first();

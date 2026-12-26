@@ -5,7 +5,6 @@
  * any court, tribunal, or consumer-forum filing. Never claims guaranteed admissibility.
  */
 
-import { PDFDocument, rgb, StandardFonts } from 'pdf-lib';
 import { BRAND } from '../config/brand';
 import { formatIST } from '../lib/dateUtils';
 
@@ -29,6 +28,7 @@ function ascii(s: string): string {
 export async function generateBsaSection63DraftPdf(
   input: BsaSection63Input
 ): Promise<Uint8Array> {
+  const { PDFDocument, rgb, StandardFonts } = await import('pdf-lib');
   const pdfDoc = await PDFDocument.create();
   const helv = await pdfDoc.embedFont(StandardFonts.Helvetica);
   const helvBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);

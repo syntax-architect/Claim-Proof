@@ -22,18 +22,20 @@ export function classifyReturnGrade(condition: ReturnVideoMeta['condition']): Re
 }
 
 export function buildRestockQueue(returnVideos: ReturnVideoMeta[]): RestockQueueSummary {
+  const safeVideos = Array.isArray(returnVideos) ? returnVideos : [];
   const restock: ReturnVideoMeta[] = [];
   const quarantine: ReturnVideoMeta[] = [];
   const dispute: ReturnVideoMeta[] = [];
 
-  for (const rv of returnVideos) {
+  for (const rv of safeVideos) {
+    if (!rv) continue;
     const bucket = classifyReturnGrade(rv.condition);
     if (bucket === 'restock') restock.push(rv);
     else if (bucket === 'quarantine') quarantine.push(rv);
     else dispute.push(rv);
   }
 
-  return { restock, quarantine, dispute, total: returnVideos.length };
+  return { restock, quarantine, dispute, total: safeVideos.length };
 }
 
 function csvCell(v: unknown): string {
@@ -46,7 +48,9 @@ export function buildRestockQueueCsv(summary: RestockQueueSummary): string {
   const rows: string[] = [headers.join(',')];
 
   const append = (bucket: string, list: ReturnVideoMeta[]) => {
-    for (const rv of list) {
+    const safeList = Array.isArray(list) ? list : [];
+    for (const rv of safeList) {
+      if (!rv) continue;
       rows.push(
         [
           bucket,
@@ -65,9 +69,9 @@ export function buildRestockQueueCsv(summary: RestockQueueSummary): string {
     }
   };
 
-  append('READY_TO_RESTOCK', summary.restock);
-  append('QUARANTINE', summary.quarantine);
-  append('DISPUTE', summary.dispute);
+  append('READY_TO_RESTOCK', summary?.restock ?? []);
+  append('QUARANTINE', summary?.quarantine ?? []);
+  append('DISPUTE', summary?.dispute ?? []);
 
   return `\uFEFF${rows.join('\r\n')}\r\n`;
 }

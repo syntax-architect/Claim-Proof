@@ -58,7 +58,9 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           const normalizedId = id.replace(/\\/g, '/');
-          if (normalizedId.includes('/src/locales/')) return 'locales';
+          if (normalizedId.includes('/src/locales/hi')) return 'locale-hi';
+          if (normalizedId.includes('/src/locales/regional')) return 'locale-regional';
+          if (normalizedId.includes('/src/locales/')) return 'locale-en';
           if (normalizedId.includes('/src/components/smartlabel/')) return 'workbench-labels';
           if (normalizedId.includes('/src/components/recorder/')) return 'workbench-recorder';
           if (normalizedId.includes('/src/components/claims/')) return 'workbench-claims';

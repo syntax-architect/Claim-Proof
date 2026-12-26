@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 type BroadcastHandler = (msg: { event: string; payload?: any }) => void;
 const broadcastHandlers: Record<string, BroadcastHandler[]> = {};
@@ -47,7 +47,13 @@ describe('Phone Pairing Service — Token Lifecycle & Edge Cases', () => {
     for (const key of Object.keys(broadcastHandlers)) {
       delete broadcastHandlers[key];
     }
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://test-project.supabase.co');
+    vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'test-anon-key-placeholder');
     vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
   it('generates valid 6-digit room code and secure token', () => {

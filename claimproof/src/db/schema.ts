@@ -25,6 +25,7 @@ export interface MediaCacheRow {
   id: number;
   video?: Blob;
   photo?: Blob;
+  byteSize?: number;
   savedAt: number;
 }
 

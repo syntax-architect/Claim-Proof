@@ -9,22 +9,55 @@ export interface RecordingMedia {
   photoUrl: string | null;
 }
 
+/** Maximum cached preview entries in IndexedDB `db.media_cache` (LRU). */
+export const MEDIA_CACHE_MAX_ITEMS = 10;
+
+/** Maximum total cached preview bytes in IndexedDB `db.media_cache` (50 MB LRU cap). */
+export const MEDIA_CACHE_MAX_BYTES = 50 * 1024 * 1024;
+
 export async function cacheRecordingMedia(
   id: number,
   video: Blob,
   photo: Blob | null
 ): Promise<void> {
-  await db.media_cache.put({ id, video, photo: photo ?? undefined, savedAt: Date.now() });
-  void pruneMediaCache();
+  const byteSize = (video?.size ?? 0) + (photo?.size ?? 0);
+  await db.media_cache.put({ id, video, photo: photo ?? undefined, byteSize, savedAt: Date.now() });
+  await pruneMediaCache();
 }
 
-/** Keeps the blob cache bounded (LRU by savedAt). */
-export async function pruneMediaCache(keep = 120): Promise<void> {
-  const count = await db.media_cache.count();
-  if (count <= keep) return;
-  const excess = count - keep;
-  const oldest = await db.media_cache.orderBy('savedAt').limit(excess).primaryKeys();
-  await db.media_cache.bulkDelete(oldest);
+/**
+ * Bounded LRU eviction policy for IndexedDB `db.media_cache` ONLY.
+ * Evicts the oldest cached preview blobs when the cache exceeds either
+ * `maxItems` (default 10) or `maxBytes` (default 50 MB).
+ *
+ * RULE 11: This function NEVER modifies `db.recordings` metadata
+ * and NEVER touches or deletes any file in the user's local Vault folder.
+ */
+export async function pruneMediaCache(
+  maxItems = MEDIA_CACHE_MAX_ITEMS,
+  maxBytes = MEDIA_CACHE_MAX_BYTES
+): Promise<number> {
+  const entries = await db.media_cache.orderBy('savedAt').reverse().toArray();
+  let totalBytes = 0;
+  const toDelete: number[] = [];
+
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i];
+    const entryBytes =
+      typeof entry.byteSize === 'number'
+        ? entry.byteSize
+        : (entry.video?.size ?? 0) + (entry.photo?.size ?? 0);
+    if (i >= maxItems || (totalBytes + entryBytes > maxBytes && i > 0)) {
+      toDelete.push(entry.id);
+    } else {
+      totalBytes += entryBytes;
+    }
+  }
+
+  if (toDelete.length > 0) {
+    await db.media_cache.bulkDelete(toDelete);
+  }
+  return toDelete.length;
 }
 
 async function readFromVault(id: number): Promise<RecordingMedia | null> {

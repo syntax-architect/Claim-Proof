@@ -4,7 +4,7 @@
  */
 
 import { useEffect } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, m } from 'framer-motion';
 import {
   ArrowLeft,
   ArrowRight,
@@ -189,7 +189,7 @@ export function WalkthroughCoachmark({
   return (
     <AnimatePresence>
       {open && (
-        <motion.aside
+        <m.aside
           data-testid="walkthrough-coachmark"
           role="dialog"
           aria-modal="false"
@@ -307,7 +307,7 @@ export function WalkthroughCoachmark({
               )}
             </div>
           </div>
-        </motion.aside>
+        </m.aside>
       )}
     </AnimatePresence>
   );

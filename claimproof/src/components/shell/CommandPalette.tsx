@@ -1,7 +1,7 @@
 /* Command palette — ⌘K / Ctrl+K universal control. Linear-grade polish. */
 
 import { BRAND } from '../../config/brand';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, m } from 'framer-motion';
 import {
   Compass,
   CornerDownLeft,
@@ -238,7 +238,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   return (
     <AnimatePresence>
       {open && (
-        <motion.div
+        <m.div
           className="fixed inset-0 z-[80] flex items-start justify-center px-4 pt-[12vh]"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -252,7 +252,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
             className="absolute inset-0 bg-black/45 backdrop-blur-sm"
             onClick={onClose}
           />
-          <motion.div
+          <m.div
             className="glass relative w-full max-w-xl overflow-hidden border-line-bright shadow-2xl"
             initial={{ opacity: 0, scale: 0.98 }}
             animate={{ opacity: 1, scale: 1 }}
@@ -338,8 +338,8 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
               </span>
               <span>{BRAND.name} Command</span>
             </div>
-          </motion.div>
-        </motion.div>
+          </m.div>
+        </m.div>
       )}
     </AnimatePresence>
   );

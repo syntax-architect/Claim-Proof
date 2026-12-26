@@ -39,8 +39,11 @@ export default function MoneyPage({ navigate: _navigate }: { navigate?: (route: 
   const [planCostError, setPlanCostError] = useState<string | null>(null);
   const [isNewClaimOpen, setIsNewClaimOpen] = useState(false);
 
-  // Load claims live from Dexie
-  const claimsQuery = useLiveQuery(() => db.claims.toArray(), []);
+  // Bounded indexed query (500 newest claims) so MoneyPage stays snappy under 10,000+ rows
+  const claimsQuery = useLiveQuery(
+    () => db.claims.orderBy('returnScanAt').reverse().limit(500).toArray(),
+    []
+  );
   const claims = useMemo(() => claimsQuery ?? [], [claimsQuery]);
 
   // Load user-entered plan cost

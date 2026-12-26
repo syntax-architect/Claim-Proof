@@ -7,6 +7,7 @@ import { PaywallProvider } from '../../providers/PaywallProvider';
 import * as claimEngine from '../../services/claimEngine';
 import * as licenseService from '../../services/licenseService';
 import { UNVERIFIED_LABEL } from '../../config/claimWindows';
+import { resetFeatureFlags, setFeatureFlag } from '../../config/featureFlags';
 import type { ClaimItem } from '../../types';
 
 expect.extend(toHaveNoViolations);
@@ -58,6 +59,7 @@ function renderDashboard() {
 describe('ClaimRadarDashboard Component', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    resetFeatureFlags();
 
     vi.spyOn(licenseService, 'useLicense').mockReturnValue({
       plan: 'claimradar',
@@ -166,5 +168,70 @@ describe('ClaimRadarDashboard Component', () => {
       rules: { region: { enabled: false }, 'heading-order': { enabled: false } }
     });
     expect(results).toHaveNoViolations();
+  });
+
+  it('shows interactive Free Preview with Load Sample Dispute when claimRadarFreePreview flag is enabled', async () => {
+    vi.spyOn(licenseService, 'useLicense').mockReturnValue({
+      plan: 'free',
+      seats: 1,
+      deviceFingerprint: 'free-fp',
+      boundDevices: []
+    });
+    vi.spyOn(claimEngine, 'useClaims').mockReturnValue([]);
+
+    renderDashboard();
+
+    expect(screen.getByTestId('claimradar-free-preview-banner')).toBeDefined();
+    expect(screen.getByText(/0\/2 free active claims/i)).toBeDefined();
+
+    const sampleBtn = screen.getByTestId('load-sample-dispute-btn');
+    fireEvent.click(sampleBtn);
+
+    expect(screen.getByText('SAMPLE-MEESHO-0001')).toBeDefined();
+    expect(screen.getAllByText(/left to file/i).length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: /Prepare Claim/i })).toBeDefined();
+    expect(screen.getByRole('button', { name: /1-Click Kit/i })).toBeDefined();
+  });
+
+  it('caps visible active claims at 2 on Free Preview and shows upgrade prompt for extra claims', () => {
+    vi.spyOn(licenseService, 'useLicense').mockReturnValue({
+      plan: 'free',
+      seats: 1,
+      deviceFingerprint: 'free-fp',
+      boundDevices: []
+    });
+    const thirdClaim: ClaimItem = {
+      ...mockActiveClaim,
+      id: 103,
+      awb: 'AWB-THIRD-99999'
+    };
+    vi.spyOn(claimEngine, 'useClaims').mockReturnValue([
+      mockActiveClaim,
+      mockExpiredClaim,
+      thirdClaim
+    ]);
+
+    renderDashboard();
+
+    expect(screen.getByText('AWB-DELHIVERY-12345')).toBeDefined();
+    expect(screen.getByText('AWB-EKART-554433')).toBeDefined();
+    expect(screen.queryByText('AWB-THIRD-99999')).toBeNull();
+    expect(screen.getByText(/\+1 additional claim paused on Free Preview/i)).toBeDefined();
+  });
+
+  it('shows locked upgrade card when claimRadarFreePreview flag is disabled on Free tier', () => {
+    setFeatureFlag('claimRadarFreePreview', false);
+    vi.spyOn(licenseService, 'useLicense').mockReturnValue({
+      plan: 'free',
+      seats: 1,
+      deviceFingerprint: 'free-fp',
+      boundDevices: []
+    });
+    vi.spyOn(claimEngine, 'useClaims').mockReturnValue([]);
+
+    renderDashboard();
+
+    expect(screen.getByText(/Unlock ClaimRadar Pro/i)).toBeDefined();
+    expect(screen.queryByTestId('claimradar-free-preview-banner')).toBeNull();
   });
 });

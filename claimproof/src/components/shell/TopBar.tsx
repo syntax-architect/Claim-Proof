@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, m } from 'framer-motion';
 import {
   Compass,
   FolderCheck,
@@ -32,7 +32,6 @@ import {
   openShortcutsModal,
   startWalkthroughTour
 } from '../../services/onboardingService';
-import { BRAND } from '../../config/brand';
 import { Badge, Kbd, Logo, LogoMark, StatusDot } from '../ui';
 import { useI18n, type I18nKey } from '../../lib/i18n';
 import { LiveClock } from './LiveClock';
@@ -49,20 +48,25 @@ function QuotaChip({
   limit: number | null;
 }) {
   const nearLimit = limit !== null && used >= limit * 0.8;
+  const limitLabel = limit === null ? '∞' : limit;
   return (
     <div
+      title={`${used}/${limitLabel} ${label}`}
+      aria-label={`${used} of ${limitLabel} ${label}`}
       className={cn(
-        'glass-soft hidden items-center gap-2 px-3 py-1.5 sm:flex',
+        'glass-soft hidden h-9 items-center gap-1.5 px-2.5 sm:flex 2xl:px-3',
         nearLimit && 'border-warn-500/40'
       )}
     >
-      <Icon className={cn('h-3.5 w-3.5', nearLimit ? 'text-warn-400' : 'text-proof-400')} />
+      <Icon className={cn('h-3.5 w-3.5 shrink-0', nearLimit ? 'text-warn-400' : 'text-proof-400')} />
       <div className="leading-tight">
-        <div className="font-mono text-xs font-semibold text-slate-200 mono-tabular">
+        <div className="whitespace-nowrap font-mono text-xs font-semibold text-slate-200 mono-tabular">
           {used}
-          <span className="text-slate-500">/{limit === null ? '∞' : limit}</span>
+          <span className="text-slate-500">/{limitLabel}</span>
         </div>
-        <div className="text-[9px] uppercase tracking-wider text-slate-500">{label}</div>
+        <div className="hidden text-[9px] uppercase tracking-wider text-slate-500 2xl:block">
+          {label}
+        </div>
       </div>
     </div>
   );
@@ -137,11 +141,10 @@ export default function TopBar({ route }: { route: Route }) {
             <LogoMark size={30} className="sm:hidden" />
             <Logo className="hidden sm:flex" />
           </div>
-          <div className="hidden min-w-0 md:block">
-            <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-proof-300">
-              {BRAND.domain}
-            </div>
-            <div className="truncate font-display text-sm font-bold text-white">{routeLabel}</div>
+          <div className="hidden min-w-0 md:flex md:items-center">
+            <span className="whitespace-nowrap font-display text-base font-bold tracking-tight text-white">
+              {routeLabel}
+            </span>
           </div>
         </div>
 
@@ -149,7 +152,7 @@ export default function TopBar({ route }: { route: Route }) {
           <button
             type="button"
             onClick={() => window.dispatchEvent(new CustomEvent('cp-open-search'))}
-            className="glass-soft hidden h-9 min-w-[190px] items-center gap-2 px-3 text-slate-400 transition-colors hover:border-line-bright hover:text-slate-200 md:flex"
+            className="glass-soft hidden h-9 min-w-[140px] items-center gap-2 px-3 text-slate-400 transition-colors hover:border-line-bright hover:text-slate-200 md:flex xl:min-w-[168px]"
             title={t('topbar.searchTooltip')}
           >
             <Search className="h-3.5 w-3.5 shrink-0" />
@@ -186,7 +189,7 @@ export default function TopBar({ route }: { route: Route }) {
             className="glass-soft flex h-9 w-9 shrink-0 items-center justify-center text-slate-300 transition-colors hover:text-proof-300"
           >
             <AnimatePresence mode="wait" initial={false}>
-              <motion.span
+              <m.span
                 key={theme}
                 initial={{ rotate: -80, opacity: 0, scale: 0.7 }}
                 animate={{ rotate: 0, opacity: 1, scale: 1 }}
@@ -195,7 +198,7 @@ export default function TopBar({ route }: { route: Route }) {
                 className="flex"
               >
                 {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-              </motion.span>
+              </m.span>
             </AnimatePresence>
           </button>
 
@@ -261,7 +264,7 @@ export default function TopBar({ route }: { route: Route }) {
             </button>
             <AnimatePresence>
               {helpOpen && (
-                <motion.div
+                <m.div
                   role="menu"
                   data-testid="topbar-help-menu"
                   initial={{ opacity: 0, y: 6, scale: 0.98 }}
@@ -343,7 +346,7 @@ export default function TopBar({ route }: { route: Route }) {
                       <div className="text-[11px] text-slate-400">{t('topbar.helpSupportSub')}</div>
                     </div>
                   </button>
-                </motion.div>
+                </m.div>
               )}
             </AnimatePresence>
           </div>

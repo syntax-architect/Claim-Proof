@@ -122,7 +122,7 @@ describe('skuPnlService (integer paise)', () => {
 });
 
 describe('volumetricDivisors overcharge calculator', () => {
-  it('calculates volumetric weight, flags overcharge slabs, and marks divisor UNVERIFIED', () => {
+  it('calculates cross-slab overcharge, rounds volumetric with Math.ceil, and marks divisor/slab UNVERIFIED', () => {
     const res = computeVolumetricAudit({
       lengthCm: 25,
       widthCm: 20,
@@ -130,14 +130,62 @@ describe('volumetricDivisors overcharge calculator', () => {
       actualGrams: 450,
       billedGrams: 1600,
       divisor: 5000,
-      ratePer500gPaise: 4000
+      billingSlabGrams: 500,
+      ratePerSlabPaise: 4000
     });
     expect(res.divisorStatus).toBe('UNVERIFIED');
+    expect(res.billingSlabStatus).toBe('UNVERIFIED');
+    expect(res.billingSlabGrams).toBe(500);
     expect(res.volumetricGrams).toBe(1000);
-    expect(res.chargeableGrams).toBe(1000);
+    expect(res.rawChargeableGrams).toBe(1000);
+    expect(res.expectedBilledSlabGrams).toBe(1000);
+    expect(res.actualBilledSlabGrams).toBe(2000);
+    expect(res.overchargedSlabs).toBe(2);
+    expect(res.sameSlabDifference).toBe(false);
     expect(res.isOvercharged).toBe(true);
     expect(res.overchargeGrams).toBe(600);
-    // 1600g -> 4 slabs; 1000g -> 2 slabs; diff = 2 × ₹40 = ₹80 = 8000 paise
+    // 1600g -> 2000g slab (4); 1000g -> 1000g slab (2); diff = 2 × ₹40 = ₹80 = 8000 paise
     expect(res.estimatedOverchargePaise).toBe(8000);
+  });
+
+  it('reports ₹0 slab overcharge when raw gram difference falls inside the same billing slab', () => {
+    const res = computeVolumetricAudit({
+      lengthCm: 10,
+      widthCm: 10,
+      heightCm: 10, // (1000 / 5000) * 1000 = 200g
+      actualGrams: 320,
+      billedGrams: 480, // raw +160g, but both round to 500g slab
+      divisor: 5000,
+      billingSlabGrams: 500,
+      ratePerSlabPaise: 5500
+    });
+    expect(res.volumetricGrams).toBe(200);
+    expect(res.rawChargeableGrams).toBe(320);
+    expect(res.expectedBilledSlabGrams).toBe(500);
+    expect(res.actualBilledSlabGrams).toBe(500);
+    expect(res.overchargedSlabs).toBe(0);
+    expect(res.overchargeGrams).toBe(160);
+    expect(res.sameSlabDifference).toBe(true);
+    expect(res.isOvercharged).toBe(false);
+    expect(res.estimatedOverchargePaise).toBe(0);
+    expect(res.summary).toMatch(/₹0 slab overcharge/i);
+  });
+
+  it('uses Math.ceil for volumetric weight, supports custom billing slabs, and assumes no magic ₹ rate', () => {
+    const res = computeVolumetricAudit({
+      lengthCm: 17,
+      widthCm: 13,
+      heightCm: 11, // (2431 / 5000) * 1000 = 486.2 -> ceil 487g
+      actualGrams: 300,
+      billedGrams: 1100, // expected 1000g slab, billed 2000g slab
+      divisor: 5000,
+      billingSlabGrams: 1000
+    });
+    expect(res.volumetricGrams).toBe(487);
+    expect(res.expectedBilledSlabGrams).toBe(1000);
+    expect(res.actualBilledSlabGrams).toBe(2000);
+    expect(res.overchargedSlabs).toBe(1);
+    expect(res.ratePerSlabPaise).toBe(0);
+    expect(res.estimatedOverchargePaise).toBe(0);
   });
 });

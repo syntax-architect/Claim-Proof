@@ -4,13 +4,12 @@ import {
   Ban,
   Camera,
   CameraOff,
-  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Flag,
   Flashlight,
   Grid3x3,
   Keyboard,
-  Lock,
-  Play,
   QrCode,
   ScanLine,
   Square,
@@ -21,7 +20,7 @@ import {
   ZoomIn
 } from 'lucide-react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import { db, getSetting } from '../../db/schema';
 import {
   playFlagBeep,
@@ -37,10 +36,9 @@ import {
 } from '../../lib/cameraScanner';
 import { startHidListener } from '../../lib/hidScanner';
 import { FREE_AWBS_PER_DAY, consumeRecordingQuota } from '../../lib/quota';
-import { formatISTShort } from '../../lib/dateUtils';
 import { vaultSubPath } from '../../lib/vaultPaths';
 import { buildClaimFromFlag } from '../../lib/claimRules';
-import { cn, formatBytes } from '../../lib/utils';
+import { cn } from '../../lib/utils';
 import { RecordingPipeline, type CameraErrorType } from '../../services/recordingPipeline';
 import { cacheRecordingMedia } from '../../services/mediaLibrary';
 import { saveRecordingFiles } from '../../services/vaultWriter';
@@ -72,13 +70,17 @@ import { findCancelledAwb } from '../../services/cancellationWatchlist';
 import { CommandBarcodesModal } from './CommandBarcodesModal';
 import { CancellationWatchlistModal } from './CancellationWatchlistModal';
 import { SixAngleCaptureModal } from './SixAngleCaptureModal';
+import { RecordingStepsHud, RecordingTimerHud } from './RecordingTimerHud';
+import { NoCameraBanner } from './NoCameraBanner';
+import { ForensicsPanel } from './ForensicsPanel';
+import { PhotoSlotsPanel } from './PhotoSlotsPanel';
+import { RecentRecordingsPanel } from './RecentRecordingsPanel';
 import { useI18n } from '../../lib/i18n';
 import {
   AnimatedCheckDraw,
   Badge,
   Button,
   Card,
-  ErrorState,
   Kbd,
   Modal,
   PageHeader,
@@ -118,12 +120,6 @@ const FLAG_REASONS: FlagReason[] = [
   'Other'
 ];
 
-const HUD_STEPS = [
-  { title: 'Show AWB Label', doneAfter: 5 },
-  { title: 'Show Product Condition', doneAfter: 15 },
-  { title: 'Seal Polybag on Camera', doneAfter: Number.POSITIVE_INFINITY }
-];
-
 type Stage = 'idle' | 'recording' | 'saving';
 
 interface CameraDiagnosticProps {
@@ -132,6 +128,8 @@ interface CameraDiagnosticProps {
 }
 
 function CameraDiagnostic({ errorType, onRetry }: CameraDiagnosticProps) {
+  const { t } = useI18n();
+  const [expanded, setExpanded] = useState(false);
   if (!errorType) return null;
 
   const configs: Record<
@@ -257,23 +255,53 @@ function CameraDiagnostic({ errorType, onRetry }: CameraDiagnosticProps) {
   const current = configs[errorType];
   if (!current) return null;
 
+  const bannerMessage =
+    errorType === 'not_found'
+      ? t('recorder.camera.noWebcamBanner')
+      : current.title;
+
   return (
-    <Card className="border-danger-500/35 bg-ink-950/90 p-5 shadow-lg">
-      <ErrorState
-        title={current.title}
-        message={current.message}
-        icon={CameraOff}
-        onRetry={onRetry}
-        retryLabel={current.retryLabel}
-      >
-        <div className="mt-4 rounded-xl border border-line bg-ink-900/80 p-4 text-left">
-          <div className="text-xs font-semibold text-slate-200">
-            Fix steps for Chrome on Windows:
+    <div
+      data-testid="camera-diagnostic-banner"
+      className="rounded-xl border border-warn-500/40 bg-warn-500/10 px-4 py-2.5 text-xs text-warn-300"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <CameraOff className="h-4 w-4 shrink-0 text-warn-400" />
+          <span className="font-medium leading-snug">{bannerMessage}</span>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <Button
+            variant="outline"
+            size="xs"
+            icon={Camera}
+            onClick={onRetry}
+          >
+            {current.retryLabel}
+          </Button>
+          <Button
+            variant="ghost"
+            size="xs"
+            iconRight={expanded ? ChevronUp : ChevronDown}
+            aria-expanded={expanded}
+            onClick={() => setExpanded((v) => !v)}
+            data-testid="camera-fix-steps-toggle"
+          >
+            {expanded ? t('recorder.camera.hideStepsToggle') : t('recorder.camera.fixStepsToggle')}
+          </Button>
+        </div>
+      </div>
+
+      {expanded && (
+        <div className="mt-3 rounded-lg border border-line bg-ink-950/90 p-3.5 text-left">
+          <p className="mb-2 text-xs leading-relaxed text-slate-300">{current.message}</p>
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            {t('recorder.camera.stepsHeading')}
           </div>
-          <ol className="mt-2.5 space-y-2 text-xs text-slate-300">
+          <ol className="mt-2 space-y-1.5 text-xs text-slate-300">
             {current.steps.map((s, idx) => (
               <li key={idx} className="flex items-start gap-2">
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-ink-800 text-[10px] font-bold text-proof-300">
+                <span className="flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full bg-ink-800 text-[10px] font-bold text-proof-300">
                   {idx + 1}
                 </span>
                 <span className="leading-relaxed">
@@ -283,8 +311,8 @@ function CameraDiagnostic({ errorType, onRetry }: CameraDiagnosticProps) {
             ))}
           </ol>
         </div>
-      </ErrorState>
-    </Card>
+      )}
+    </div>
   );
 }
 
@@ -299,7 +327,7 @@ export function VideoRecorderStation({ className }: { className?: string }) {
   const [cameraError, setCameraError] = useState<CameraErrorType>(null);
   const [_cameraBlocked, setCameraBlocked] = useState(false);
   const [parcel, setParcel] = useState<Parcel | null>(null);
-  const [elapsed, setElapsed] = useState(0);
+  const [recordingStartedAt, setRecordingStartedAt] = useState<number | null>(null);
   const [photos, setPhotos] = useState<(string | null)[]>([null, null, null, null]);
   const [flagged, setFlagged] = useState(false);
   const [returnMode, setReturnMode] = useState(false);
@@ -414,7 +442,6 @@ export function VideoRecorderStation({ className }: { className?: string }) {
   licenseRef.current = license;
   stageRef.current = stage;
   returnModeRef.current = returnMode;
-  elapsedRef.current = elapsed;
   stepTicksRef.current = stepTicks;
   selectedConditionRef.current = selectedCondition;
   linkedDispatchRef.current = linkedDispatch;
@@ -525,7 +552,7 @@ export function VideoRecorderStation({ className }: { className?: string }) {
       reasonRef.current = null;
       setParcel(nextParcel);
       setPhotos([null, null, null, null]);
-      setElapsed(0);
+      setRecordingStartedAt(null);
       elapsedRef.current = 0;
       setFlagged(false);
 
@@ -579,7 +606,6 @@ export function VideoRecorderStation({ className }: { className?: string }) {
           onPhotoTaken: (index, dataUrl) =>
             setPhotos((prev) => prev.map((p, i) => (i === index ? dataUrl : p))),
           onElapsed: (sec) => {
-            setElapsed(sec);
             elapsedRef.current = sec;
           },
           onMaxDurationReached: () => {
@@ -600,6 +626,7 @@ export function VideoRecorderStation({ className }: { className?: string }) {
             setCameraError('device_unplugged');
             setMode('demo');
             setStage('idle');
+            setRecordingStartedAt(null);
             setParcel(null);
           }
         },
@@ -614,6 +641,7 @@ export function VideoRecorderStation({ className }: { className?: string }) {
         }
       });
       setStage('recording');
+      setRecordingStartedAt(Date.now());
     },
     [maxDurationSec, openPaywall, toast]
   );
@@ -820,6 +848,7 @@ export function VideoRecorderStation({ className }: { className?: string }) {
     const wasFlagged = flaggedRef.current;
     const reason = reasonRef.current;
     setStage('saving');
+    setRecordingStartedAt(null);
 
     const result = await pipeline.stopRecording();
     if (!result) {
@@ -1001,6 +1030,7 @@ export function VideoRecorderStation({ className }: { className?: string }) {
     }
     if (seqRef.current === seq) {
       setStage('idle');
+      setRecordingStartedAt(null);
       setParcel(null);
       setPhotos([null, null, null, null]);
       setFlagged(false);
@@ -1214,6 +1244,7 @@ export function VideoRecorderStation({ className }: { className?: string }) {
       setCameraError(null);
       toast.success('Camera connected', 'Live webcam stream initialized successfully.');
       const sc = await startCameraScanner(video, (code) => handleScanRef.current(code), {
+        isRecording: () => stageRef.current === 'recording',
         onStatus: (status, detail) => setScanner({ status, detail }),
         onInvalidScan: (raw, err) => {
           setInvalidScanFlash(true);
@@ -1276,6 +1307,7 @@ export function VideoRecorderStation({ className }: { className?: string }) {
         setCameraBlocked(false);
         setCameraError(null);
         const sc = await startCameraScanner(video, (code) => void handleScanRef.current(code), {
+          isRecording: () => stageRef.current === 'recording',
           onStatus: (status, detail) => setScanner({ status, detail }),
           onInvalidScan: (raw, scanErr) => {
             setInvalidScanFlash(true);
@@ -1525,13 +1557,48 @@ export function VideoRecorderStation({ className }: { className?: string }) {
     }
   }
 
-  const activeStep = elapsed < 5 ? 0 : elapsed < 15 ? 1 : 2;
-  const mm = String(Math.floor(elapsed / 60)).padStart(2, '0');
-  const ss = String(elapsed % 60).padStart(2, '0');
+  const handleRetryCamera = useCallback(() => {
+    void retryCamera();
+  }, [retryCamera]);
 
-  const estimatedBytes = elapsed * RECORDER_CONFIG.bytesPerSecond;
-  const estimatedMB = (estimatedBytes / (1024 * 1024)).toFixed(1);
-  const isOverTarget = Number(estimatedMB) > targetSizeMB;
+  const handleUpgradeCollage = useCallback(() => {
+    openPaywall({ scope: 'collage' });
+  }, [openPaywall]);
+
+  const handleToggleScale = useCallback(() => {
+    if (scaleHandle) {
+      void scaleHandle.disconnect();
+      setScaleHandle(null);
+      return;
+    }
+    if (!isWebSerialSupported()) {
+      toast.warn(t('forensics.scaleUnsupported'));
+      return;
+    }
+    void connectSerialScale(
+      (reading) => setWeightGrams(String(reading.grams)),
+      (msg) => toast.error(t('forensics.scaleError'), msg)
+    ).then((h) => {
+      if (h) {
+        setScaleHandle(h);
+        toast.success(t('forensics.scaleConnected'));
+      }
+    });
+  }, [scaleHandle, toast, t]);
+
+  const handleAddItemScan = useCallback(() => {
+    const res = addItemScan(itemScans, itemScanInput);
+    if (res.ok) {
+      setItemScans(res.entries);
+      setItemScanInput('');
+    } else if (res.reason === 'duplicate_serial') {
+      toast.warn(t('forensics.duplicateSerial'));
+    }
+  }, [itemScans, itemScanInput, toast, t]);
+
+  const handleSealChange = useCallback((val: string) => {
+    setSealId(val);
+  }, []);
 
   const containerFormat = pipelineRef.current?.containerFormat ?? 'unknown';
   const isWebM = containerFormat === 'webm';
@@ -1669,20 +1736,7 @@ export function VideoRecorderStation({ className }: { className?: string }) {
         <CameraDiagnostic errorType={cameraError} onRetry={() => void retryCamera()} />
       )}
 
-      {mode === 'demo' && !cameraError && (
-        <div className="glass-soft flex flex-wrap items-center justify-between gap-3 border-warn-500/40 bg-warn-500/10 px-4 py-2.5 text-xs text-warn-300">
-          <div className="flex items-center gap-2">
-            <CameraOff className="h-4 w-4 shrink-0" />
-            <span>
-              <strong>DEMO CAMERA:</strong> Synthetic scene running. Every state below works exactly
-              as on real hardware.
-            </span>
-          </div>
-          <Button variant="outline" size="xs" icon={Camera} onClick={() => void retryCamera()}>
-            Connect Camera
-          </Button>
-        </div>
-      )}
+      {mode === 'demo' && !cameraError && <NoCameraBanner onRetry={handleRetryCamera} />}
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
         {/* ── Stage + controls ─────────────────────────────────────── */}
@@ -1700,7 +1754,7 @@ export function VideoRecorderStation({ className }: { className?: string }) {
 
             {/* Scan flash ring */}
             {scanFlash && (
-              <motion.div
+              <m.div
                 initial={{ opacity: 0.85, scale: 0.98 }}
                 animate={{ opacity: 0, scale: 1.02 }}
                 transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
@@ -1710,7 +1764,7 @@ export function VideoRecorderStation({ className }: { className?: string }) {
 
             {/* Invalid scan flash ring */}
             {invalidScanFlash && (
-              <motion.div
+              <m.div
                 initial={{ opacity: 0.9, scale: 0.98 }}
                 animate={{ opacity: 0, scale: 1.02 }}
                 transition={{ duration: 0.38, ease: [0.16, 1, 0.3, 1] }}
@@ -1733,31 +1787,33 @@ export function VideoRecorderStation({ className }: { className?: string }) {
 
             {/* Idle overlay */}
             {stage === 'idle' && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center">
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/55 backdrop-blur-[2px]">
                 <div className="scanline absolute inset-x-6 h-px animate-scan-y rounded-full bg-proof-400/60 shadow-[0_0_12px_color-mix(in_srgb,var(--cp-accentsolid)_50%,transparent)]" />
                 <div className="absolute left-4 top-14 h-7 w-7 border-l-2 border-t-2 border-proof-400/60" />
                 <div className="absolute right-4 top-14 h-7 w-7 border-r-2 border-t-2 border-proof-400/60" />
                 <div className="absolute bottom-16 left-4 h-7 w-7 border-b-2 border-l-2 border-proof-400/60" />
                 <div className="absolute bottom-16 right-4 h-7 w-7 border-b-2 border-r-2 border-proof-400/60" />
-                <ScanLine className="h-9 w-9 animate-rec-pulse text-success-300" />
-                <div className="mt-4 px-6 font-display text-lg font-bold tracking-[0.14em] text-slate-800 dark:text-slate-50 sm:px-0 sm:text-xl sm:tracking-[0.2em]">
-                  {returnMode ? 'RETURN UNBOXING SCAN' : 'WAITING FOR SCAN'}
+                <div className="relative z-10 flex flex-col items-center rounded-2xl border border-white/10 bg-black/70 px-6 py-5 text-center shadow-xl backdrop-blur-sm">
+                  <ScanLine className="h-9 w-9 animate-rec-pulse text-success-300" />
+                  <div className="mt-3 font-display text-lg font-bold tracking-[0.14em] text-pure-white sm:text-xl sm:tracking-[0.2em]">
+                    {returnMode ? 'RETURN UNBOXING SCAN' : 'WAITING FOR SCAN'}
+                  </div>
+                  <div className="mt-2 max-w-[280px] font-mono text-xs leading-relaxed text-pure-white/80 sm:max-w-none">
+                    {returnMode
+                      ? 'Scan returned parcel AWB barcode to start guided unboxing'
+                      : 'Scan an AWB barcode — or type it below and press Enter'}
+                  </div>
+                  {returnMode && (
+                    <Badge tone="warn" className="mt-3">
+                      RETURN UNBOXING MODE — Continuous Uncut Video Required
+                    </Badge>
+                  )}
+                  {mode && (
+                    <Badge tone={mode === 'camera' ? 'proof' : 'warn'} className="mt-3">
+                      {mode === 'camera' ? 'LIVE CAMERA' : 'DEMO CAMERA'}
+                    </Badge>
+                  )}
                 </div>
-                <div className="mt-2 max-w-[260px] px-4 font-mono text-xs leading-relaxed text-slate-500 dark:text-slate-400 sm:max-w-none sm:px-0">
-                  {returnMode
-                    ? 'Scan returned parcel AWB barcode to start guided unboxing'
-                    : 'Scan an AWB barcode — or type it below and press Enter'}
-                </div>
-                {returnMode && (
-                  <Badge tone="warn" className="mt-3">
-                    RETURN UNBOXING MODE — Continuous Uncut Video Required
-                  </Badge>
-                )}
-                {mode && (
-                  <Badge tone={mode === 'camera' ? 'proof' : 'warn'} className="mt-4">
-                    {mode === 'camera' ? 'LIVE CAMERA' : 'DEMO CAMERA'}
-                  </Badge>
-                )}
               </div>
             )}
 
@@ -1765,34 +1821,7 @@ export function VideoRecorderStation({ className }: { className?: string }) {
             {stage === 'recording' && !returnMode && (
               <>
                 <div className="pointer-events-none absolute inset-0 bg-black/15" />
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 p-4">
-                  <div className="pointer-events-auto mx-auto flex max-w-2xl items-center justify-between gap-3 rounded-2xl border border-line bg-ink-950/90 px-4 py-3 backdrop-blur">
-                    {HUD_STEPS.map((step, i) => (
-                      <div key={step.title} className="flex min-w-0 items-center gap-2">
-                        <span
-                          className={cn(
-                            'flex h-6 w-6 shrink-0 items-center justify-center rounded-full border font-mono text-[11px] font-bold',
-                            i < activeStep
-                              ? 'border-success-400/60 bg-success-500/20 text-success-300'
-                              : i === activeStep
-                                ? 'animate-rec-pulse border-warn-400/70 bg-warn-500/20 text-warn-300'
-                                : 'border-line bg-ink-850 text-slate-400'
-                          )}
-                        >
-                          {i < activeStep ? <CheckCircle2 className="h-3.5 w-3.5" /> : i + 1}
-                        </span>
-                        <span
-                          className={cn(
-                            'hidden truncate text-xs font-medium sm:block',
-                            i === activeStep ? 'text-slate-50' : 'text-slate-400'
-                          )}
-                        >
-                          {step.title}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
+                <RecordingStepsHud startedAt={recordingStartedAt} />
               </>
             )}
 
@@ -1807,7 +1836,6 @@ export function VideoRecorderStation({ className }: { className?: string }) {
           {returnMode && (
             <ReturnChecklistOverlay
               marketplace={parcel?.marketplace}
-              elapsedSec={elapsed}
               isRecording={stage === 'recording'}
               linkedDispatch={linkedDispatch}
               selectedCondition={selectedCondition}
@@ -1821,23 +1849,12 @@ export function VideoRecorderStation({ className }: { className?: string }) {
           {/* Scan sink + controls */}
           {stage === 'recording' ? (
             <Card className="flex flex-wrap items-center gap-3 p-4">
-              <div className="flex h-11 min-w-0 flex-1 flex-wrap items-center gap-3 rounded-xl border border-danger-500/40 bg-danger-500/5 px-4">
-                <span className="flex items-center gap-1.5 font-mono text-sm font-bold text-danger-400">
-                  <span className="h-2.5 w-2.5 animate-rec-pulse rounded-full bg-danger-500" />
-                  REC {mm}:{ss}
-                </span>
-                <span className="truncate font-mono text-sm font-semibold text-white">
-                  {parcel?.awb}
-                </span>
-                <span
-                  className={cn(
-                    'font-mono text-xs',
-                    isOverTarget ? 'text-warn-400 font-semibold' : 'text-slate-400'
-                  )}
-                >
-                  ~{estimatedMB} MB / Target: &lt;{targetSizeMB} MB
-                </span>
-              </div>
+              <RecordingTimerHud
+                startedAt={recordingStartedAt}
+                awb={parcel?.awb}
+                targetSizeMB={targetSizeMB}
+                elapsedRef={elapsedRef}
+              />
               {returnMode && (
                 <Button variant="danger" icon={Flag} onClick={flagBadReturn}>
                   Flag Bad Return <Kbd className="ml-1">F2</Kbd>
@@ -2023,233 +2040,31 @@ export function VideoRecorderStation({ className }: { className?: string }) {
             )}
           </Card>
 
-          <Card className="p-5">
-            <div className="flex items-center justify-between">
-              <div className="font-display text-base font-bold text-white">
-                Photo evidence slots
-              </div>
-              {!canCollage && (
-                <button
-                  type="button"
-                  onClick={() => openPaywall({ scope: 'collage' })}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-warn-300 underline-offset-2 hover:underline"
-                >
-                  <Lock className="h-3 w-3" aria-hidden="true" />
-                  ClaimRadar Pro
-                </button>
-              )}
-            </div>
-            <div className={cn('mt-3 grid grid-cols-4 gap-2', !canCollage && 'opacity-70')}>
-              {photos.map((photo, i) => (
-                <div
-                  key={i}
-                  className="relative aspect-square overflow-hidden rounded-lg border border-line bg-ink-950"
-                >
-                  {photo ? (
-                    <motion.img
-                      key={photo}
-                      initial={{ scale: 0.85, opacity: 0 }}
-                      animate={{ scale: 1, opacity: 1 }}
-                      transition={{ type: 'spring', stiffness: 400, damping: 26 }}
-                      src={photo}
-                      alt={`Evidence ${i + 1}`}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-full flex-col items-center justify-center gap-1 text-slate-300">
-                      <span className="font-mono text-[9px] font-medium text-slate-200">
-                        {['T+0.5s', 'T+3s', 'T+6s', 'T+9s'][i]}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-            <div className="mt-2 text-[11px] text-slate-500">
-              {canCollage
-                ? '4 frames auto-captured mid-clip and stitched into a 2×2 collage.'
-                : 'Auto 4-photo collage is a ClaimRadar Pro feature.'}
-            </div>
-          </Card>
+          <PhotoSlotsPanel
+            photos={photos}
+            canCollage={canCollage}
+            onUpgradeClick={handleUpgradeCollage}
+          />
 
-          {(isFeatureEnabled('weighingScale') ||
-            isFeatureEnabled('itemSerialSealVerify') ||
-            isFeatureEnabled('operatorProfiles')) && (
-            <Card className="space-y-3 p-4" data-testid="forensics-panel">
-              <div className="font-display text-sm font-bold text-white">
-                {t('forensics.title')}
-              </div>
+          <ForensicsPanel
+            weightGrams={weightGrams}
+            onWeightChange={setWeightGrams}
+            scaleConnected={Boolean(scaleHandle)}
+            onToggleScale={handleToggleScale}
+            sealId={sealId}
+            onSealChange={handleSealChange}
+            returnMode={returnMode}
+            linkedDispatch={linkedDispatch}
+            itemScanInput={itemScanInput}
+            onItemScanInputChange={setItemScanInput}
+            onAddItemScan={handleAddItemScan}
+            itemScans={itemScans}
+            operators={operators}
+            activeOperatorId={activeOperatorId}
+            onOperatorChange={setActiveOperatorId}
+          />
 
-              {isFeatureEnabled('weighingScale') && (
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between text-[11px] text-slate-400">
-                    <span>{t('forensics.weightLabel')}</span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (scaleHandle) {
-                          void scaleHandle.disconnect();
-                          setScaleHandle(null);
-                          return;
-                        }
-                        if (!isWebSerialSupported()) {
-                          toast.warn(t('forensics.scaleUnsupported'));
-                          return;
-                        }
-                        void connectSerialScale(
-                          (reading) => setWeightGrams(String(reading.grams)),
-                          (msg) => toast.error(t('forensics.scaleError'), msg)
-                        ).then((h) => {
-                          if (h) {
-                            setScaleHandle(h);
-                            toast.success(t('forensics.scaleConnected'));
-                          }
-                        });
-                      }}
-                      className="text-[10px] font-semibold text-proof-300 hover:underline"
-                    >
-                      {scaleHandle ? t('forensics.scaleDisconnect') : t('forensics.scaleConnect')}
-                    </button>
-                  </div>
-                  <input
-                    type="number"
-                    min={0}
-                    max={500000}
-                    value={weightGrams}
-                    onChange={(e) => setWeightGrams(e.target.value)}
-                    placeholder="e.g. 420"
-                    className="w-full rounded-lg border border-line bg-ink-900 px-2.5 py-1.5 font-mono text-xs text-slate-100"
-                    data-testid="forensics-weight-input"
-                  />
-                </div>
-              )}
-
-              {isFeatureEnabled('itemSerialSealVerify') && (
-                <>
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between text-[11px] text-slate-400">
-                      <span>{t('forensics.sealLabel')}</span>
-                      {returnMode && linkedDispatch?.sealId && sealId.trim() && (
-                        <Badge
-                          tone={
-                            compareSealIds(linkedDispatch.sealId, sealId) === 'match'
-                              ? 'proof'
-                              : 'danger'
-                          }
-                        >
-                          {compareSealIds(linkedDispatch.sealId, sealId).toUpperCase()}
-                        </Badge>
-                      )}
-                    </div>
-                    <input
-                      type="text"
-                      value={sealId}
-                      onChange={(e) => setSealId(e.target.value.toUpperCase())}
-                      placeholder="e.g. BAG-88412"
-                      className="w-full rounded-lg border border-line bg-ink-900 px-2.5 py-1.5 font-mono text-xs text-slate-100"
-                      data-testid="forensics-seal-input"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <span className="text-[11px] text-slate-400">{t('forensics.itemScanLabel')}</span>
-                    <div className="flex gap-1.5">
-                      <input
-                        type="text"
-                        value={itemScanInput}
-                        onChange={(e) => setItemScanInput(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            const res = addItemScan(itemScans, itemScanInput);
-                            if (res.ok) {
-                              setItemScans(res.entries);
-                              setItemScanInput('');
-                            } else if (res.reason === 'duplicate_serial') {
-                              toast.warn(t('forensics.duplicateSerial'));
-                            }
-                          }
-                        }}
-                        placeholder="SKU / IMEI / Serial"
-                        className="min-w-0 flex-1 rounded-lg border border-line bg-ink-900 px-2.5 py-1.5 font-mono text-xs text-slate-100"
-                      />
-                      <Button
-                        variant="secondary"
-                        size="xs"
-                        onClick={() => {
-                          const res = addItemScan(itemScans, itemScanInput);
-                          if (res.ok) {
-                            setItemScans(res.entries);
-                            setItemScanInput('');
-                          } else if (res.reason === 'duplicate_serial') {
-                            toast.warn(t('forensics.duplicateSerial'));
-                          }
-                        }}
-                      >
-                        +
-                      </Button>
-                    </div>
-                    {itemScans.length > 0 && (
-                      <div className="flex flex-wrap gap-1 pt-1">
-                        {itemScans.map((entry, idx) => (
-                          <Badge key={`${entry.code}-${idx}`} tone="mono">
-                            {entry.kind.toUpperCase()}: {entry.code}
-                          </Badge>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </>
-              )}
-
-              {isFeatureEnabled('operatorProfiles') && operators.length > 0 && (
-                <div className="space-y-1">
-                  <span className="text-[11px] text-slate-400">{t('forensics.operatorLabel')}</span>
-                  <select
-                    value={activeOperatorId}
-                    onChange={(e) =>
-                      setActiveOperatorId(e.target.value ? Number(e.target.value) : '')
-                    }
-                    className="w-full rounded-lg border border-line bg-ink-900 px-2.5 py-1.5 text-xs text-slate-100"
-                  >
-                    <option value="">{t('forensics.operatorNone')}</option>
-                    {operators.map((op) => (
-                      <option key={op.id} value={op.id}>
-                        {op.name} ({op.role})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-            </Card>
-          )}
-
-          <Card className="p-5">
-            <div className="font-display text-base font-bold text-white">Recent recordings</div>
-            <div className="mt-3 space-y-2">
-              {(recent?.length ?? 0) === 0 ? (
-                <div className="text-sm text-slate-500">Nothing recorded yet.</div>
-              ) : (
-                recent?.map((r) => (
-                  <div key={r.id} className="glass-soft flex items-center gap-2.5 p-2.5">
-                    <Play className="h-3.5 w-3.5 shrink-0 text-info-400" />
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate font-mono text-xs font-semibold text-white">
-                        {r.awb}
-                      </div>
-                      <div className="truncate text-[10px] text-slate-500">
-                        {r.type === 'return' ? 'Return' : 'Dispatch'} · {r.durationSec}s ·{' '}
-                        {formatBytes(r.videoBytes + r.photoBytes)}
-                      </div>
-                    </div>
-                    <span className="shrink-0 font-mono text-[10px] text-slate-600">
-                      {formatISTShort(r.startedAt)}
-                    </span>
-                  </div>
-                ))
-              )}
-            </div>
-          </Card>
+          <RecentRecordingsPanel recent={recent} />
         </div>
       </div>
 

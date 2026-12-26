@@ -22,8 +22,23 @@ import {
   type ReactNode
 } from 'react';
 import { en, type I18nKey } from '../locales/en';
-import { hi } from '../locales/hi';
 import { setSetting, getSetting } from '../db/schema';
+
+type Dictionary = Partial<Record<I18nKey, string>>;
+
+let hiDict: Dictionary | null = null;
+let hiLoadPromise: Promise<Dictionary> | null = null;
+
+export async function loadHindiCatalog(): Promise<Dictionary> {
+  if (hiDict) return hiDict;
+  if (!hiLoadPromise) {
+    hiLoadPromise = import('../locales/hi').then((m) => {
+      hiDict = m.hi;
+      return m.hi;
+    });
+  }
+  return hiLoadPromise;
+}
 
 export type SupportedLocale = 'en' | 'hi';
 export type { I18nKey };
@@ -115,7 +130,7 @@ export function t(
   localeOverride?: SupportedLocale
 ): string {
   const activeLang = localeOverride ?? currentLocale;
-  const dict = activeLang === 'hi' ? hi : en;
+  const dict: Dictionary = activeLang === 'hi' && hiDict ? hiDict : en;
   let text = dict[key] ?? en[key] ?? key;
 
   if (currentPseudoMode && activeLang === 'en') {
@@ -182,10 +197,21 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     }
   });
 
-  // Keep in-memory variables in sync
+  const [hiLoaded, setHiLoaded] = useState<boolean>(() => Boolean(hiDict));
+
+  // Keep in-memory variables in sync and lazily load Hindi catalog when needed
   useEffect(() => {
     currentLocale = lang;
     currentPseudoMode = pseudoMode;
+    if (lang === 'hi' && !hiDict) {
+      let cancelled = false;
+      void loadHindiCatalog().then(() => {
+        if (!cancelled) setHiLoaded(true);
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
   }, [lang, pseudoMode]);
 
   const setLang = useCallback((newLang: SupportedLocale) => {
@@ -238,9 +264,10 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
   const translate = useCallback(
     (key: I18nKey, params?: Record<string, string | number>) => {
+      void hiLoaded;
       return t(key, params, lang);
     },
-    [lang]
+    [lang, hiLoaded]
   );
 
   const value = useMemo<I18nContextValue>(

@@ -11,7 +11,12 @@ test.describe('Global Unified Evidence Search & Barcode Scanner E2E', () => {
   }) => {
     await page.goto('/#vault');
     await skipOnboardingIfOpen(page);
-    await mintTestLicense(page, 'claimradar');
+    const licenseToken = await mintTestLicense('claimradar');
+    await page.evaluate(async (token) => {
+      // @ts-expect-error dynamic import
+      const { verifyAndActivateToken } = await import('/src/services/licenseService.ts');
+      await verifyAndActivateToken(token);
+    }, licenseToken);
 
     // Seed test recording & claim into Dexie
     await page.evaluate(async () => {

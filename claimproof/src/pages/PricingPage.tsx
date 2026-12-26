@@ -322,11 +322,13 @@ export default function PricingPage() {
               AWB in your own folder so your team has clear evidence ready for marketplace claims.
             </div>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <Badge tone="proof" className="px-3 py-1 text-xs">
-              18% GST Input Credit Available
-            </Badge>
-          </div>
+          {import.meta.env.VITE_GST_INVOICING_ENABLED === 'true' && (
+            <div className="flex shrink-0 items-center gap-2">
+              <Badge tone="proof" className="px-3 py-1 text-xs">
+                18% GST Input Credit Available
+              </Badge>
+            </div>
+          )}
         </div>
       </Card>
 

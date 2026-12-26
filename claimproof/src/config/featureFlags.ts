@@ -99,6 +99,8 @@ export interface FeatureFlags {
   rtoPincodeWatchlist: boolean;
   /** Return condition grading summary (Restock vs Quarantine vs Dispute) + Restock CSV. */
   returnRestockQueue: boolean;
+  /** Interactive Free-tier ClaimRadar preview (up to 2 active claims + 1-Click Kit trial + sample dispute). */
+  claimRadarFreePreview: boolean;
 }
 
 export const DEFAULT_FEATURE_FLAGS: FeatureFlags = {
@@ -147,7 +149,8 @@ export const DEFAULT_FEATURE_FLAGS: FeatureFlags = {
   weightDisputePack: true,
   orderPackedCard: true,
   rtoPincodeWatchlist: true,
-  returnRestockQueue: true
+  returnRestockQueue: true,
+  claimRadarFreePreview: true
 };
 
 const STORAGE_PREFIX = 'saboot_flag_';

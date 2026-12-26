@@ -5,6 +5,7 @@ import { db } from '../../db/schema';
 import { isFeatureEnabled } from '../../config/featureFlags';
 import {
   computeVolumetricAudit,
+  DEFAULT_BILLING_SLAB_GRAMS,
   DEFAULT_VOLUMETRIC_DIVISOR,
   VOLUMETRIC_STATUS_LABEL
 } from '../../config/volumetricDivisors';
@@ -39,9 +40,15 @@ export function SkuPnlPanel() {
   const [actualG, setActualG] = useState('450');
   const [billedG, setBilledG] = useState('1200');
   const [divisor, setDivisor] = useState(String(DEFAULT_VOLUMETRIC_DIVISOR));
-  const [slabRateRs, setSlabRateRs] = useState('40');
+  const [billingSlabG, setBillingSlabG] = useState(String(DEFAULT_BILLING_SLAB_GRAMS));
+  const [slabRateRs, setSlabRateRs] = useState('');
 
   const pnl = useMemo(() => computeSkuPnl(skuCosts, orders, claims), [skuCosts, orders, claims]);
+
+  const parsedRatePerSlabPaise = useMemo(() => {
+    const num = Number(slabRateRs);
+    return Number.isFinite(num) && num > 0 ? Math.round(num * 100) : 0;
+  }, [slabRateRs]);
 
   const volAudit = useMemo(
     () =>
@@ -52,9 +59,10 @@ export function SkuPnlPanel() {
         actualGrams: Number(actualG),
         billedGrams: Number(billedG),
         divisor: Number(divisor),
-        ratePer500gPaise: Math.max(0, Math.round((Number(slabRateRs) || 0) * 100))
+        billingSlabGrams: Number(billingSlabG),
+        ratePerSlabPaise: parsedRatePerSlabPaise
       }),
-    [lenCm, widCm, heiCm, actualG, billedG, divisor, slabRateRs]
+    [lenCm, widCm, heiCm, actualG, billedG, divisor, billingSlabG, parsedRatePerSlabPaise]
   );
 
   if (!canPnl && !canVol) return null;
@@ -99,7 +107,7 @@ export function SkuPnlPanel() {
               type="text"
               value={sku}
               onChange={(e) => setSku(e.target.value.toUpperCase())}
-              placeholder="SKU"
+              placeholder={t('pnl.skuPlaceholder')}
               className="rounded-lg border border-line bg-ink-900 px-2.5 py-1.5 font-mono text-xs text-slate-100"
             />
             <input
@@ -107,7 +115,7 @@ export function SkuPnlPanel() {
               min={0}
               value={cogsRs}
               onChange={(e) => setCogsRs(e.target.value)}
-              placeholder="COGS ₹"
+              placeholder={t('pnl.cogsPlaceholder')}
               className="rounded-lg border border-line bg-ink-900 px-2.5 py-1.5 text-xs text-slate-100"
             />
             <input
@@ -115,7 +123,7 @@ export function SkuPnlPanel() {
               min={0}
               value={packRs}
               onChange={(e) => setPackRs(e.target.value)}
-              placeholder="Pack ₹"
+              placeholder={t('pnl.packPlaceholder')}
               className="rounded-lg border border-line bg-ink-900 px-2.5 py-1.5 text-xs text-slate-100"
             />
             <input
@@ -123,7 +131,7 @@ export function SkuPnlPanel() {
               min={0}
               value={adsRs}
               onChange={(e) => setAdsRs(e.target.value)}
-              placeholder="Ads ₹"
+              placeholder={t('pnl.adsPlaceholder')}
               className="rounded-lg border border-line bg-ink-900 px-2.5 py-1.5 text-xs text-slate-100"
             />
             <Button
@@ -142,11 +150,11 @@ export function SkuPnlPanel() {
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-line text-slate-500">
-                    <th className="py-1.5">SKU</th>
-                    <th className="py-1.5 text-right">Units</th>
-                    <th className="py-1.5 text-right">Rev</th>
-                    <th className="py-1.5 text-right">Net</th>
-                    <th className="py-1.5 text-right">Margin</th>
+                    <th className="py-1.5">{t('pnl.colSku')}</th>
+                    <th className="py-1.5 text-right">{t('pnl.colUnits')}</th>
+                    <th className="py-1.5 text-right">{t('pnl.colRev')}</th>
+                    <th className="py-1.5 text-right">{t('pnl.colNet')}</th>
+                    <th className="py-1.5 text-right">{t('pnl.colMargin')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line/60 text-slate-200">
@@ -184,7 +192,7 @@ export function SkuPnlPanel() {
 
           <div className="grid grid-cols-3 gap-2 text-[11px]">
             <label className="text-slate-400">
-              L (cm)
+              {t('volumetric.lenLabel')}
               <input
                 type="number"
                 value={lenCm}
@@ -193,7 +201,7 @@ export function SkuPnlPanel() {
               />
             </label>
             <label className="text-slate-400">
-              W (cm)
+              {t('volumetric.widLabel')}
               <input
                 type="number"
                 value={widCm}
@@ -202,7 +210,7 @@ export function SkuPnlPanel() {
               />
             </label>
             <label className="text-slate-400">
-              H (cm)
+              {t('volumetric.heiLabel')}
               <input
                 type="number"
                 value={heiCm}
@@ -211,7 +219,7 @@ export function SkuPnlPanel() {
               />
             </label>
             <label className="text-slate-400">
-              Actual (g)
+              {t('volumetric.actualLabel')}
               <input
                 type="number"
                 value={actualG}
@@ -220,7 +228,7 @@ export function SkuPnlPanel() {
               />
             </label>
             <label className="text-slate-400">
-              Billed (g)
+              {t('volumetric.billedLabel')}
               <input
                 type="number"
                 value={billedG}
@@ -229,21 +237,38 @@ export function SkuPnlPanel() {
               />
             </label>
             <label className="text-slate-400">
-              Divisor / Slab ₹
-              <div className="mt-1 flex gap-1">
-                <input
-                  type="number"
-                  value={divisor}
-                  onChange={(e) => setDivisor(e.target.value)}
-                  className="w-1/2 rounded-lg border border-line bg-ink-900 px-1.5 py-1 text-xs text-slate-100"
-                />
-                <input
-                  type="number"
-                  value={slabRateRs}
-                  onChange={(e) => setSlabRateRs(e.target.value)}
-                  className="w-1/2 rounded-lg border border-line bg-ink-900 px-1.5 py-1 text-xs text-slate-100"
-                />
-              </div>
+              {t('volumetric.divisorLabel')}
+              <input
+                type="number"
+                min={1}
+                value={divisor}
+                onChange={(e) => setDivisor(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-line bg-ink-900 px-2 py-1 text-xs text-slate-100"
+              />
+            </label>
+            <label className="text-slate-400">
+              {t('volumetric.slabGramsLabel')}
+              <input
+                type="number"
+                min={1}
+                value={billingSlabG}
+                onChange={(e) => setBillingSlabG(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-line bg-ink-900 px-2 py-1 text-xs text-slate-100"
+                data-testid="volumetric-slab-grams"
+              />
+            </label>
+            <label className="col-span-2 text-slate-400">
+              {t('volumetric.ratePerSlabLabel')}
+              <input
+                type="number"
+                min={0}
+                step="0.01"
+                value={slabRateRs}
+                onChange={(e) => setSlabRateRs(e.target.value)}
+                placeholder={t('volumetric.ratePlaceholder')}
+                className="mt-1 w-full rounded-lg border border-line bg-ink-900 px-2 py-1 text-xs text-slate-100"
+                data-testid="volumetric-slab-rate"
+              />
             </label>
           </div>
 
@@ -251,16 +276,40 @@ export function SkuPnlPanel() {
             <Calculator className="mt-0.5 h-4 w-4 shrink-0 text-proof-400" />
             <div className="space-y-1">
               <div>
-                Volumetric: <strong>{volAudit.volumetricGrams}g</strong> · Chargeable:{' '}
-                <strong>{volAudit.chargeableGrams}g</strong>
+                {t('volumetric.breakdown', {
+                  volumetric: volAudit.volumetricGrams,
+                  raw: volAudit.rawChargeableGrams,
+                  expectedSlab: volAudit.expectedBilledSlabGrams,
+                  actualSlab: volAudit.actualBilledSlabGrams,
+                  slabs: volAudit.overchargedSlabs
+                })}
               </div>
-              <div className={volAudit.isOvercharged ? 'text-danger-300' : 'text-success-400'}>
+              <div
+                className={
+                  volAudit.isOvercharged
+                    ? 'text-danger-300'
+                    : volAudit.sameSlabDifference
+                      ? 'text-warn-300'
+                      : 'text-success-400'
+                }
+                data-testid="volumetric-summary"
+              >
                 {volAudit.summary}
               </div>
-              {volAudit.estimatedOverchargePaise > 0 && (
-                <div className="font-mono font-semibold text-warn-300">
-                  Est. overcharge: {formatPaise(volAudit.estimatedOverchargePaise)}
+              {volAudit.sameSlabDifference && (
+                <div className="font-mono font-semibold text-success-400">
+                  {t('volumetric.sameSlabZero', { slab: volAudit.billingSlabGrams })}
                 </div>
+              )}
+              {volAudit.isOvercharged && volAudit.ratePerSlabPaise > 0 && (
+                <div className="font-mono font-semibold text-warn-300">
+                  {t('volumetric.estimatedOvercharge', {
+                    amount: formatPaise(volAudit.estimatedOverchargePaise)
+                  })}
+                </div>
+              )}
+              {volAudit.isOvercharged && volAudit.ratePerSlabPaise === 0 && (
+                <div className="text-[11px] text-slate-400">{t('volumetric.enterRateHint')}</div>
               )}
             </div>
           </div>
@@ -280,7 +329,8 @@ export function SkuPnlPanel() {
                   actualGrams: Number(actualG),
                   billedGrams: Number(billedG),
                   divisor: Number(divisor),
-                  ratePer500gPaise: Math.max(0, Math.round((Number(slabRateRs) || 0) * 100))
+                  billingSlabGrams: Number(billingSlabG),
+                  ratePerSlabPaise: parsedRatePerSlabPaise
                 }).then((bytes) => {
                   downloadBlob(
                     new Blob([bytes as BlobPart], { type: 'application/pdf' }),

@@ -60,7 +60,7 @@ async function mintToken(
 
   if (!devKeys) {
     throw new Error(
-      'Missing scripts/.license-dev-keys.json. Run "node scripts/gen_license_keys.mjs" inside claimproof/ to generate local dev keys.'
+      'Missing scripts/.license-dev-keys.json. Run "node scripts/gen_license_keys.mjs" inside the app directory to generate local dev keys.'
     );
   }
   const privateKey = await crypto.subtle.importKey(

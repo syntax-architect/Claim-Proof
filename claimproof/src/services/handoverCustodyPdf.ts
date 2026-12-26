@@ -4,7 +4,6 @@
  * pickup agent details, embedded digital signature PNG, and optional agent photo.
  */
 
-import { PDFDocument, rgb, StandardFonts } from 'pdf-lib';
 import { BRAND } from '../config/brand';
 import { formatIST } from '../lib/dateUtils';
 import type { ExtractedLabel } from '../types';
@@ -40,6 +39,7 @@ export async function generateHandoverCustodyPdf(
     notes = ''
   } = input;
 
+  const { PDFDocument, rgb, StandardFonts } = await import('pdf-lib');
   const pdfDoc = await PDFDocument.create();
   const helv = await pdfDoc.embedFont(StandardFonts.Helvetica);
   const helvBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);

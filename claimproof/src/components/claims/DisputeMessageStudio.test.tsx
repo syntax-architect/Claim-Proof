@@ -125,7 +125,7 @@ describe('DisputeMessageStudio Component', () => {
     const textarea = screen.getByTestId('dispute-textarea');
     fireEvent.change(textarea, { target: { value: 'Text to copy' } });
 
-    const copyBtn = screen.getByRole('button', { name: /copy/i });
+    const copyBtn = screen.getByRole('button', { name: /^copy$/i });
     fireEvent.click(copyBtn);
 
     expect(writeTextMock).toHaveBeenCalledWith('Text to copy');

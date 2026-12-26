@@ -154,7 +154,7 @@ describe('MoneyPage Component', () => {
       expect(screen.getAllByText('Not filed').length).toBeGreaterThan(0);
 
       // Check Recovered amount in summary (₹800 + ₹600 = ₹1,400)
-      expect(screen.getByText(/₹1,400/)).toBeDefined();
+      expect(screen.getAllByText(/₹1,400/).length).toBeGreaterThan(0);
 
       // Axe check
       const results = await axe(container);

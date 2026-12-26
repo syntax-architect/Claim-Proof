@@ -10,7 +10,7 @@ import {
   Video
 } from 'lucide-react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import type { LucideIcon } from 'lucide-react';
 import { db } from '../../db/schema';
 import { cn } from '../../lib/utils';
@@ -63,8 +63,9 @@ function NavItem({
       )}
     >
       {active && (
-        <motion.span
-          layoutId="sidebar-active-gold-indicator"
+        <m.span
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
           className="absolute inset-0 rounded-xl border border-proof-400/40 bg-proof-500/10 shadow-[0_0_14px_rgba(201,164,92,0.15)]"
           transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
         />
@@ -243,8 +244,9 @@ export function MobileNav({ route, navigate }: { route: Route; navigate: (r: Rou
             )}
           >
             {route === r && (
-              <motion.span
-                layoutId="mobile-sidebar-active-gold-indicator"
+              <m.span
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
                 className="absolute inset-0 rounded-lg border border-proof-400/40 bg-proof-500/10 shadow-[0_0_10px_rgba(201,164,92,0.15)]"
                 transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
               />

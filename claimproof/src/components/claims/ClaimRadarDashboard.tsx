@@ -49,6 +49,12 @@ import {
   getNotificationPermission,
   requestClaimNotificationPermission
 } from '../../lib/claimNotifications';
+import {
+  FREE_ACTIVE_CLAIMS_LIMIT,
+  FREE_CLAIM_KIT_TRIAL_LIMIT,
+  consumeClaimKitTrial,
+  getClaimKitTrialUsed
+} from '../../lib/quota';
 import { formatPaise } from '../../lib/money';
 import { navigateTo } from '../../lib/router';
 import { planHasFeature, useLicense } from '../../services/licenseService';
@@ -566,14 +572,78 @@ export function ClaimRadarDashboard({ className }: { className?: string }) {
   const [editingDateClaim, setEditingDateClaim] = useState<ClaimItem | null>(null);
   const [showWindowsModal, setShowWindowsModal] = useState(false);
   const [showNotificationsModal, setShowNotificationsModal] = useState(false);
+  const [sampleClaim, setSampleClaim] = useState<ClaimItem | null>(null);
+  const [kitTrialUsed, setKitTrialUsed] = useState(0);
+
+  const hasPaidClaimRadar = planHasFeature(license.plan, 'claimRadar');
+  const freePreviewEnabled = isFeatureEnabled('claimRadarFreePreview');
+
+  useEffect(() => {
+    if (!hasPaidClaimRadar && freePreviewEnabled) {
+      void getClaimKitTrialUsed().then(setKitTrialUsed);
+    }
+  }, [hasPaidClaimRadar, freePreviewEnabled]);
+
+  const loadSampleDispute = () => {
+    const now = Date.now();
+    const hours = getClaimWindowHours('Meesho');
+    setSampleClaim({
+      awb: 'SAMPLE-MEESHO-0001',
+      orderId: 'ORD-SAMPLE-42',
+      sku: 'KURTA-NAVY-M',
+      qty: 1,
+      courier: 'Valmo',
+      marketplace: 'Meesho',
+      status: 'pending',
+      flagReason: 'Wrong/Swapped item',
+      notes: 'Sample interactive preview — nothing is saved to your local database or vault.',
+      disputeText: '',
+      returnScanAt: now - 4 * 3_600_000,
+      deadlineAt: now + Math.max(1, hours - 4) * 3_600_000
+    });
+    toast.info(
+      'Sample dispute loaded',
+      'Try Prepare Claim (side-by-side matcher + message studio) or 1-Click Kit preflight audit.'
+    );
+  };
 
   const pending = claims.filter((c) => c.status === 'pending' || c.status === 'prepared');
   const expiring24h = pending.filter((c) => c.deadlineAt - Date.now() <= 24 * 3_600_000);
   const submitted = claims.filter((c) => c.status === 'submitted');
   const won = claims.filter((c) => c.status === 'won');
-  const nearest = pending[0];
 
-  if (!planHasFeature(license.plan, 'claimRadar')) {
+  const isFreePreview = !hasPaidClaimRadar && freePreviewEnabled;
+  const visibleClaims: ClaimItem[] = isFreePreview
+    ? claims.slice(0, FREE_ACTIVE_CLAIMS_LIMIT)
+    : claims;
+  const displayClaims: ClaimItem[] = sampleClaim ? [sampleClaim, ...visibleClaims] : visibleClaims;
+  const lockedClaimsCount = isFreePreview
+    ? Math.max(0, claims.length - FREE_ACTIVE_CLAIMS_LIMIT)
+    : 0;
+  const nearest =
+    pending[0] ?? (sampleClaim && isFreePreview ? sampleClaim : undefined);
+
+  const handleOpenClaimKit = async (claim: ClaimItem) => {
+    if (isFreePreview && claim.awb !== 'SAMPLE-MEESHO-0001') {
+      const check = await consumeClaimKitTrial();
+      setKitTrialUsed(Math.min(FREE_CLAIM_KIT_TRIAL_LIMIT, check.used + (check.allowed ? 1 : 0)));
+      if (!check.allowed) {
+        toast.warn(
+          'Free 1-Click Claim Kit trial used',
+          'Upgrade to ClaimRadar Pro for unlimited Claim Kit exports and automation.'
+        );
+        openPaywall({
+          scope: 'claimRadar',
+          plan: 'claimradar',
+          reason: 'Free 1-Click Claim Kit trial (1/1) used. Upgrade for unlimited Claim Kits.'
+        });
+        return;
+      }
+    }
+    setKitClaim(claim);
+  };
+
+  if (!hasPaidClaimRadar && !freePreviewEnabled) {
     return (
       <div className={cn('space-y-6', className)}>
         <PageHeader
@@ -667,6 +737,59 @@ export function ClaimRadarDashboard({ className }: { className?: string }) {
         }
       />
 
+      {isFreePreview && (
+        <Card
+          className="flex flex-col gap-3 border-proof-500/40 bg-proof-500/10 p-4 sm:flex-row sm:items-center sm:justify-between"
+          data-testid="claimradar-free-preview-banner"
+        >
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone="proof">FREE PREVIEW</Badge>
+              <span className="font-mono text-xs text-slate-200">
+                {Math.min(pending.length, FREE_ACTIVE_CLAIMS_LIMIT)}/{FREE_ACTIVE_CLAIMS_LIMIT} free
+                active claims · Claim Kit trial:{' '}
+                {Math.max(0, FREE_CLAIM_KIT_TRIAL_LIMIT - kitTrialUsed)}/
+                {FREE_CLAIM_KIT_TRIAL_LIMIT} left
+              </span>
+            </div>
+            <p className="text-xs text-slate-300">
+              Try the live countdown, side-by-side matcher, dispute message studio, and Claim Kit
+              preflight audit right now — upgrade for unlimited claims &amp; automation.
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            {sampleClaim ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setSampleClaim(null)}
+                data-testid="dismiss-sample-dispute-btn"
+              >
+                Hide Sample Dispute
+              </Button>
+            ) : (
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={Radar}
+                onClick={loadSampleDispute}
+                data-testid="load-sample-dispute-btn"
+              >
+                Load Sample Dispute
+              </Button>
+            )}
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => openPaywall({ scope: 'claimRadar', plan: 'claimradar' })}
+              data-testid="free-preview-upgrade-btn"
+            >
+              Upgrade to Pro
+            </Button>
+          </div>
+        </Card>
+      )}
+
       {nearest && (
         <Card className="flex items-center gap-3 border-warn-500/40 p-4">
           <AlarmClock className="h-5 w-5 shrink-0 animate-rec-pulse text-warn-400" />
@@ -707,19 +830,27 @@ export function ClaimRadarDashboard({ className }: { className?: string }) {
         <StatCard icon={Trophy} label="Won" value={won.length} tone="proof" />
       </div>
 
-      {claims.length === 0 ? (
+      {displayClaims.length === 0 ? (
         <Card className="p-6">
           <EmptyState
             icon={Radar}
             title="No return claims in your radar"
             description="You haven't flagged any bad or damaged returns yet. When customer returns arrive, record their unboxing with Return Unboxing Mode turned on in the AWB Recorder. Press F2 (or click Flag Bad Return) on any damaged, swapped, or missing item to start tracking its deadline here."
-            primaryAction={{
-              label: 'Open AWB Recorder',
-              onClick: () => {
-                window.location.hash = '#recorder';
-              },
-              icon: Video
-            }}
+            primaryAction={
+              isFreePreview
+                ? {
+                    label: 'Load Sample Dispute',
+                    onClick: loadSampleDispute,
+                    icon: Radar
+                  }
+                : {
+                    label: 'Open AWB Recorder',
+                    onClick: () => {
+                      window.location.hash = '#recorder';
+                    },
+                    icon: Video
+                  }
+            }
           >
             <div className="mt-4 rounded-xl border border-line bg-ink-900/60 p-4 text-left text-xs text-slate-300">
               <div className="flex items-center justify-between">
@@ -753,28 +884,68 @@ export function ClaimRadarDashboard({ className }: { className?: string }) {
         </Card>
       ) : (
         <Stagger className="space-y-4">
-          {claims.map((claim) => (
-            <StaggerItem key={claim.id}>
-              <ClaimRow
-                claim={claim}
-                onPrepare={() => setSelected(claim)}
-                onClaimKit={() => setKitClaim(claim)}
-                onEditDate={() => setEditingDateClaim(claim)}
-                onStatus={(status) => {
-                  if (claim.id !== undefined) void updateClaimStatus(claim.id, status);
-                  toast.success(`Claim marked ${status}`);
-                }}
-                onDelete={() => {
-                  if (
-                    claim.id !== undefined &&
-                    window.confirm(`Delete the claim for ${claim.awb}?`)
-                  ) {
-                    void deleteClaim(claim.id);
-                  }
-                }}
-              />
-            </StaggerItem>
-          ))}
+          {displayClaims.map((claim) => {
+            const isSample = claim.id === undefined && claim.awb === 'SAMPLE-MEESHO-0001';
+            return (
+              <StaggerItem key={isSample ? 'sample-preview-claim' : claim.id}>
+                <ClaimRow
+                  claim={claim}
+                  onPrepare={() => setSelected(claim)}
+                  onClaimKit={() => void handleOpenClaimKit(claim)}
+                  onEditDate={() => {
+                    if (isSample) {
+                      toast.info(
+                        'Sample preview',
+                        'Flag a real return in the AWB Recorder to edit its IST delivery date.'
+                      );
+                      return;
+                    }
+                    setEditingDateClaim(claim);
+                  }}
+                  onStatus={(status) => {
+                    if (isSample) {
+                      setSampleClaim((prev) => (prev ? { ...prev, status } : null));
+                      toast.info(`Sample marked ${status}`);
+                      return;
+                    }
+                    if (claim.id !== undefined) void updateClaimStatus(claim.id, status);
+                    toast.success(`Claim marked ${status}`);
+                  }}
+                  onDelete={() => {
+                    if (isSample) {
+                      setSampleClaim(null);
+                      return;
+                    }
+                    if (
+                      claim.id !== undefined &&
+                      window.confirm(`Delete the claim for ${claim.awb}?`)
+                    ) {
+                      void deleteClaim(claim.id);
+                    }
+                  }}
+                />
+              </StaggerItem>
+            );
+          })}
+          {lockedClaimsCount > 0 && (
+            <Card className="flex flex-col items-start justify-between gap-3 border-warn-500/40 bg-warn-500/10 p-4 sm:flex-row sm:items-center">
+              <div className="text-xs text-warn-200">
+                <strong>
+                  +{lockedClaimsCount} additional claim{lockedClaimsCount > 1 ? 's' : ''} paused on
+                  Free Preview.
+                </strong>{' '}
+                Upgrade to ClaimRadar Pro for unlimited active claims, deadline alerts, and 1-Click
+                Claim Kits.
+              </div>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => openPaywall({ scope: 'claimRadar', plan: 'claimradar' })}
+              >
+                Unlock Unlimited Claims
+              </Button>
+            </Card>
+          )}
         </Stagger>
       )}
 

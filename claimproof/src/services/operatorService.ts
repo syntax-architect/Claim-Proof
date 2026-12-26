@@ -93,7 +93,11 @@ export function computeOperatorKpis(
   recordings: RecordingMeta[],
   claims: ClaimItem[] = []
 ): OperatorKpiRow[] {
-  const claimAwbs = new Set(claims.map((c) => c.awb.toUpperCase()));
+  const safeRecordings = Array.isArray(recordings) ? recordings : [];
+  const safeClaims = Array.isArray(claims) ? claims : [];
+  const claimAwbs = new Set(
+    safeClaims.map((c) => String(c?.awb ?? '').toUpperCase()).filter(Boolean)
+  );
   const buckets = new Map<
     string,
     {
@@ -109,7 +113,8 @@ export function computeOperatorKpis(
     }
   >();
 
-  for (const rec of recordings) {
+  for (const rec of safeRecordings) {
+    if (!rec) continue;
     const key = rec.operatorId !== undefined ? `id:${rec.operatorId}` : 'unassigned';
     const name = rec.operatorName?.trim() || 'Unassigned';
     const b = buckets.get(key) ?? {
@@ -126,9 +131,11 @@ export function computeOperatorKpis(
     b.total += 1;
     if (rec.type === 'dispatch') b.dispatch += 1;
     else b.ret += 1;
-    b.durSum += rec.durationSec || 0;
+    b.durSum += Number(rec.durationSec) || 0;
     if (rec.flagged) b.flagged += 1;
-    if (rec.type === 'dispatch' && claimAwbs.has(rec.awb.toUpperCase())) b.claims += 1;
+    if (rec.type === 'dispatch' && claimAwbs.has(String(rec.awb ?? '').toUpperCase())) {
+      b.claims += 1;
+    }
     if (!rec.supervisorStatus || rec.supervisorStatus === 'pending') b.supPending += 1;
     if (rec.supervisorStatus === 'flagged') b.supFlagged += 1;
     buckets.set(key, b);

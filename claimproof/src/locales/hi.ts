@@ -396,6 +396,12 @@ export const hi: Record<I18nKey, string> = {
   'errors.genericActionFailed': 'इस कार्रवाई को पूरा करते समय एक अप्रत्याशित त्रुटि हुई।',
   'errors.genericActionFailedNextStep':
     'कृपया पृष्ठ को रीफ़्रेश करें और पुनः प्रयास करें। यदि यह दोबारा होता है, तो सहायता पृष्ठ पर डायग्नोस्टिक जानकारी कॉपी करें।',
+  'errors.unexpectedTitle': 'कुछ गलत हो गया',
+  'errors.unexpectedViewMessage':
+    'यह दृश्य लोड करने में कुछ समस्या आई। स्टेशन रीफ़्रेश करें या सेटिंग्स में डायग्नोस्टिक्स खोलें।',
+  'errors.unhandledPromiseTitle': 'बैकग्राउंड कार्य बाधित हुआ',
+  'errors.unhandledPromiseMessage':
+    'यह दृश्य लोड करने में कुछ समस्या आई। स्टेशन रीफ़्रेश करें या सेटिंग्स में डायग्नोस्टिक्स खोलें।',
 
   // ==========================================
   // Legal & Support Pages
@@ -649,6 +655,7 @@ export const hi: Record<I18nKey, string> = {
   'storage.protectUnsupportedToast':
     'आपका ब्राउज़र मैनुअल स्टोरेज लॉक का समर्थन नहीं करता। वीडियो को डिस्क वॉल्ट फ़ोल्डर में सहेजें।',
   'storage.usageLabel': '{quota} में से {used} उपयोग हुआ',
+  'storage.usageCompact': '{used} / {quota}',
   'storage.usageUnknown': 'इस ब्राउज़र में डिस्क अनुमान उपलब्ध नहीं है',
   'storage.offlineReady': 'ऑफ़लाइन ऐप तैयार है',
   'storage.offlinePending': 'ऑनलाइन मोड (ऑफ़लाइन उपयोग के लिए ऐप इंस्टॉल करें)',
@@ -657,6 +664,10 @@ export const hi: Record<I18nKey, string> = {
     'रीस्टार्ट के बाद ब्राउज़र ने सीधा लिखना रोक दिया है। डिस्क पर सहेजने के लिए वॉल्ट फ़ोल्डर दोबारा जोड़ें।',
   'storage.reconnectButton': 'फ़ोल्डर दोबारा जोड़ें',
   'storage.refreshButton': 'जांच ताज़ा करें',
+  'recorder.camera.noWebcamBanner': 'कोई वेबकैम नहीं मिला — डेमो कैमरा मोड में चल रहा है',
+  'recorder.camera.fixStepsToggle': 'वेबकैम ठीक करने के चरण',
+  'recorder.camera.hideStepsToggle': 'चरण छुपाएं',
+  'recorder.camera.stepsHeading': 'Windows पर Chrome के लिए समाधान चरण:',
   'footer.moneyLedger': 'मनी लेजर',
   'footer.verifyProof': 'सबूत जांचें',
   'footer.takeTour': '1-मिनट टूर देखें',
@@ -781,6 +792,16 @@ export const hi: Record<I18nKey, string> = {
   'volumetric.title': 'वॉल्यूमेट्रिक वजन ओवरचार्ज जाँच',
   'volumetric.exportButton': 'वेट डिस्प्यूट PDF डाउनलोड करें',
   'volumetric.exported': 'वेट डिस्प्यूट साक्ष्य PDF सेव हो गई',
+  'volumetric.divisorLabel': 'डिवाइज़र',
+  'volumetric.slabGramsLabel': 'बिलिंग स्लैब (g)',
+  'volumetric.ratePerSlabLabel': 'दर / स्लैब (₹, वैकल्पिक)',
+  'volumetric.ratePlaceholder': 'कैरियर रेट कार्ड से',
+  'volumetric.breakdown':
+    'वॉल्यूम: {volumetric}g · कच्चा वजन: {raw}g · अपेक्षित स्लैब: {expectedSlab}g · बिल किया स्लैब: {actualSlab}g · अतिरिक्त स्लैब: {slabs}',
+  'volumetric.sameSlabZero':
+    'एक ही {slab}g बिलिंग स्लैब — ₹0 स्लैब ओवरचार्ज (विवाद की आवश्यकता नहीं)',
+  'volumetric.estimatedOvercharge': 'अनुमानित ओवरचार्ज: {amount}',
+  'volumetric.enterRateHint': '₹ ओवरचार्ज जानने के लिए ऊपर अपने कैरियर रेट कार्ड से स्लैब दर दर्ज करें।',
   'portalStepper.label': 'पोर्टल क्विक कॉपी',
 
   // ==========================================
@@ -796,5 +817,216 @@ export const hi: Record<I18nKey, string> = {
   'vaultOps.binsSaved': 'SKU बिन लोकेशन अपडेट हुई',
   'vaultOps.rtoTitle': 'हाई-RTO पिनकोड वॉचलिस्ट',
   'vaultOps.rtoEmpty': 'कम से कम एक सही 6-अंक का भारतीय पिनकोड दर्ज करें।',
-  'vaultOps.rtoSaved': 'RTO पिनकोड वॉचलिस्ट अपडेट हुई'
+  'vaultOps.rtoSaved': 'RTO पिनकोड वॉचलिस्ट अपडेट हुई',
+  'vaultOps.statusRestock': 'रीस्टॉक',
+  'vaultOps.statusQuarantine': 'क्वारंटाइन',
+  'vaultOps.statusDispute': 'विवाद',
+  'vaultOps.rtoPlaceholder': 'उदा. 110001, 400001',
+  'vaultOps.skuCount': '{count} SKU',
+  'vaultOps.pincodeCount': '{count} पिनकोड',
+
+  // ==========================================
+  // Complete i18n: SkuPnlPanel & CommandCenterPanel
+  // ==========================================
+  'pnl.skuPlaceholder': 'SKU',
+  'pnl.cogsPlaceholder': 'लागत (COGS) ₹',
+  'pnl.packPlaceholder': 'पैकिंग ₹',
+  'pnl.adsPlaceholder': 'विज्ञापन ₹',
+  'pnl.colSku': 'SKU',
+  'pnl.colUnits': 'इकाइयाँ',
+  'pnl.colRev': 'बिक्री',
+  'pnl.colNet': 'शुद्ध',
+  'pnl.colMargin': 'मार्जिन',
+  'volumetric.lenLabel': 'लंबाई (cm)',
+  'volumetric.widLabel': 'चौड़ाई (cm)',
+  'volumetric.heiLabel': 'ऊँचाई (cm)',
+  'volumetric.actualLabel': 'असली वजन (g)',
+  'volumetric.billedLabel': 'बिल किया वजन (g)',
+  'phase3.reconcile.discrepancyCount': '{count} अंतर मिले',
+  'phase3.reconcile.rowsParsed': 'पढ़ी गई पंक्तियाँ',
+  'phase3.reconcile.matchedOrders': 'मैच हुए ऑर्डर',
+  'phase3.reconcile.totalSettled': 'कुल सेटल राशि',
+  'phase3.reconcile.flaggedGap': 'फ़्लैग किया अंतर',
+  'phase3.reconcile.colAwb': 'AWB',
+  'phase3.reconcile.colType': 'प्रकार',
+  'phase3.reconcile.colDetail': 'विवरण',
+  'phase3.reconcile.colGap': 'अंतर',
+  'phase3.reconcile.colAction': 'कार्रवाई',
+  'phase3.reconcile.claimButton': 'क्लेम',
+  'phase3.risk.colSku': 'SKU',
+  'phase3.risk.colClaims': 'क्लेम',
+  'phase3.risk.colRate': 'दर',
+  'phase3.risk.colClaimed': 'दावा राशि',
+  'phase3.risk.colCourier': 'कूरियर',
+  'phase3.risk.colDispatches': 'डिस्पैच',
+  'phase3.risk.colWeightDiff': 'वजन Δ',
+  'phase3.risk.colSealDiff': 'सील Δ',
+  'phase3.import.ordersLoaded': '{count} ऑर्डर लोड हुए',
+  'phase3.import.summary': 'स्थानीय मेमोरी में {count} ऑर्डर इम्पोर्ट हुए',
+  'phase3.import.summarySkipped': 'स्थानीय मेमोरी में {count} ऑर्डर इम्पोर्ट हुए ({skipped} छोड़े गए)।',
+
+  // ==========================================
+  // Complete i18n: Settings Page
+  // ==========================================
+  'settings.kicker': 'वर्कस्टेशन',
+  'settings.title': 'सेटिंग्स',
+  'settings.subtitle': 'वॉल्ट, पेयरिंग, डेटा और जानकारी — सब कुछ इसी कंप्यूटर पर रहता है',
+  'settings.lang.enSub': 'डिफ़ॉल्ट इंटरफ़ेस भाषा',
+  'settings.lang.hiSub': 'भारतीय विक्रेताओं के लिए',
+  'settings.lang.savedEn': 'भाषा अंग्रेज़ी में बदली गई',
+  'settings.lang.savedHi': 'भाषा हिन्दी में बदली गई',
+  'settings.pseudo.enabled': 'स्यूडो-लोकलाइज़ेशन चालू किया गया',
+  'settings.pseudo.disabled': 'स्यूडो-लोकलाइज़ेशन बंद किया गया',
+  'settings.pseudo.desc':
+    '360px चौड़ाई जाँचने के लिए टेक्स्ट को अतिरिक्त अक्षरों से बढ़ाया जाता है।',
+  'settings.pseudo.label': 'स्यूडो-लोकलाइज़ेशन (360px टेक्स्ट ओवरफ़्लो जाँच)',
+  'settings.pseudo.hint':
+    'कटते या बिगड़ते लेआउट को पकड़ने के लिए सभी लेबल को बढ़ाकर दिखाता है।',
+  'settings.vault.title': 'सबूत वॉल्ट',
+  'settings.vault.sub': 'जहाँ {AWB}_Video.mp4 और फोटो कोलाज सहेजे जाते हैं',
+  'settings.vault.connected': 'कनेक्टेड — सीधे डिस्क पर सेव हो रहा है',
+  'settings.vault.permission': 'दोबारा अनुमति की आवश्यकता है',
+  'settings.vault.downloads': 'डाउनलोड फ़ॉलबैक सक्रिय है',
+  'settings.vault.unset': 'अभी सेट नहीं है',
+  'settings.vault.reconnect': 'दोबारा जोड़ें',
+  'settings.vault.connect': 'फ़ोल्डर जोड़ें',
+  'settings.vault.folderHintPrefix': 'अपना',
+  'settings.vault.folderHintSuffix':
+    'फ़ोल्डर एक बार चुनें — इसके बाद फ़ाइलें बिना अपलोड सीधे डिस्क पर सेव होंगी।',
+  'settings.vault.toastConnected': 'वॉल्ट कनेक्ट हो गया',
+  'settings.vault.toastConnectedBody': 'वीडियो और कोलाज अब सीधे डिस्क पर सेव होंगे।',
+  'settings.vault.toastDownloads': 'डाउनलोड फ़ॉलबैक उपयोग हो रहा है',
+  'settings.vault.toastDownloadsBody': 'इस ब्राउज़र में सीधा फ़ोल्डर एक्सेस उपलब्ध नहीं है।',
+  'settings.vault.toastCancelled': 'वॉल्ट कनेक्शन रद्द किया गया',
+  'settings.phone.title': 'फ़ोन-एज़-स्कैनर साथी',
+  'settings.phone.sub': 'इस पैकिंग टेबल पर बारकोड स्कैन करने के लिए फ़ोन कैमरा जोड़ें',
+  'settings.phone.ready':
+    'वायरलेस फ़ोन पेयरिंग तैयार है — पेयरिंग सत्र शुरू करने के लिए रिकॉर्डर खोलें।',
+  'settings.phone.previewQr': 'पेयरिंग QR प्रारूप देखें',
+  'settings.phone.sampleQrAlt': 'नमूना पेयरिंग QR',
+  'settings.phone.sampleQrNote':
+    'नमूना — रिकॉर्डर हर सत्र के लिए नया 6-अंक का रूम कोड बनाता है।',
+  'settings.phone.notConfigured': 'सक्रिय नहीं है',
+  'settings.phone.notConfiguredBody':
+    'इस बिल्ड में वायरलेस फ़ोन पेयरिंग सक्रिय नहीं है। USB बारकोड गन या वेबकैम का उपयोग करें।',
+  'settings.phone.usbHint': 'USB / ब्लूटूथ HID गन: प्लग एंड प्ले, कोई सेटअप नहीं।',
+  'settings.scanner.title': 'बारकोड और USB स्कैनर',
+  'settings.scanner.sub':
+    'कीबोर्ड-वेज गन, सफ़िक्स टर्मिनेटर और डुप्लीकेट डिबाउंस सेट करें',
+  'settings.scanner.desc':
+    'तेज़ USB लेज़र गन, ब्लूटूथ स्कैनर और फ़ोन/वेबकैम स्कैनिंग समर्थित है।',
+  'settings.scanner.openWorkbench': 'स्कैनर टेस्ट वर्कबेंच',
+  'settings.scanner.suffixLabel': 'सफ़िक्स टर्मिनेटर',
+  'settings.scanner.suffixEnterOrTab': 'Enter या Tab (सामान्य डिफ़ॉल्ट)',
+  'settings.scanner.suffixEnter': 'केवल Enter',
+  'settings.scanner.suffixTab': 'केवल Tab',
+  'settings.scanner.suffixNone': 'कोई नहीं (टाइमआउट बर्स्ट)',
+  'settings.scanner.minLenLabel': 'न्यूनतम बारकोड लंबाई',
+  'settings.scanner.debounceLabel': 'डुप्लीकेट डिबाउंस (ms)',
+  'settings.scanner.caseLabel': 'अक्षर केस नियम',
+  'settings.scanner.caseUpper': 'UPPERCASE (AWB के लिए मानक)',
+  'settings.scanner.caseLower': 'lowercase (छोटे अक्षर)',
+  'settings.scanner.casePreserve': 'मूल केस बनाए रखें',
+  'settings.scanner.stripNoiseLabel': 'AIM सिम्बोलॉजी और कंट्रोल नॉइज़ हटाएं',
+  'settings.scanner.stripNoiseHint':
+    ']C1 हेडर, अदृश्य कंट्रोल बाइट्स और खाली जगह साफ़ करता है',
+  'settings.sound.title': 'स्कैनर ध्वनि',
+  'settings.sound.sub': 'स्कैन · शुरू · सेव · फ़्लैग पर बीप',
+  'settings.sound.enableLabel': 'ऑडियो फ़ीडबैक चालू करें',
+  'settings.sound.enableHint':
+    'स्पष्ट बीप ताकि पैकर को बार-बार स्क्रीन देखने की ज़रूरत न पड़े',
+  'settings.recorder.title': 'रिकॉर्डर सीमाएँ और प्राथमिकताएँ',
+  'settings.recorder.sub': 'लक्षित आकार और अवधि सुरक्षा (उपयोगकर्ता-सेट पैकेजिंग सीमाएँ)',
+  'settings.recorder.targetSizeLabel': 'लक्षित वीडियो आकार (MB)',
+  'settings.recorder.targetSizeUnit': 'MB पसंदीदा लक्ष्य',
+  'settings.recorder.targetSizeHint':
+    'पैकेजिंग आकार प्राथमिकता। किसी मार्केटप्लेस की आकार सीमा का दावा नहीं किया जाता।',
+  'settings.recorder.maxDurationLabel': 'अधिकतम रिकॉर्डिंग अवधि सुरक्षा',
+  'settings.recorder.maxDurationUnit': 'मिनट (अकेली छोड़ी रिकॉर्डिंग स्वतः रोकता है)',
+  'settings.recorder.maxDurationHint':
+    'यदि पैकिंग स्टेशन खुला रह जाए तो रिकॉर्डिंग को सुरक्षित रोककर सेव करता है।',
+  'settings.claimWindows.title': 'मार्केटप्लेस क्लेम दाखिल करने की समय-सीमा',
+  'settings.claimWindows.sub':
+    'प्रत्येक मार्केटप्लेस के विवाद घंटे। सभी डिफ़ॉल्ट मानों की पुष्टि ज़रूरी है।',
+  'settings.claimWindows.note':
+    'खराब/क्षतिग्रस्त रिटर्न के लिए विवाद समय-सीमा। कस्टम घंटे तुरंत ClaimRadar काउंटडाउन अपडेट करते हैं।',
+  'settings.claimWindows.customBadge': 'कस्टम',
+  'settings.claimWindows.officialHelp': 'आधिकारिक सेलर सहायता',
+  'settings.claimWindows.noOfficialLink': 'कोई आधिकारिक लिंक नहीं',
+  'settings.claimWindows.defaultHours': 'डिफ़ॉल्ट: {hours} घंटे',
+  'settings.claimWindows.hoursLabel': '{name} क्लेम समय-सीमा (घंटे)',
+  'settings.claimWindows.hoursUnit': 'घंटे',
+  'settings.claimWindows.resetOneAria': '{name} को डिफ़ॉल्ट पर रीसेट करें',
+  'settings.claimWindows.resetOneTitle': 'डिफ़ॉल्ट पर रीसेट करें',
+  'settings.claimWindows.resetAll': 'सभी क्लेम समय-सीमाएँ डिफ़ॉल्ट पर रीसेट करें',
+  'settings.claimWindows.toastUpdated': 'क्लेम समय-सीमा अपडेट हुई',
+  'settings.claimWindows.toastUpdatedBody':
+    '{name} को {hours} घंटे पर सेट किया गया। मौजूदा क्लेम फिर से गणना किए गए।',
+  'settings.claimWindows.toastResetOne': 'क्लेम समय-सीमा रीसेट हुई',
+  'settings.claimWindows.toastResetOneBody':
+    '{name} डिफ़ॉल्ट पर वापस आया। मौजूदा क्लेम फिर से गणना किए गए।',
+  'settings.claimWindows.toastResetAll': 'सभी क्लेम समय-सीमाएँ डिफ़ॉल्ट पर रीसेट की गईं',
+  'settings.data.title': 'डेटा और बैकअप',
+  'settings.data.sub': 'स्थानीय रिकॉर्ड — मीडिया डिस्क पर ही रहता है',
+  'settings.data.exportJson': 'JSON बैकअप डाउनलोड करें',
+  'settings.data.wipeDb': 'डेटाबेस साफ़ करें',
+  'settings.data.wipeConfirm':
+    'क्या इस कंप्यूटर से सारा {brand} डेटा (लेबल, रिकॉर्डिंग इंडेक्स, क्लेम, लाइसेंस) हटाएँ? डिस्क पर सेव वीडियो फ़ाइलें सुरक्षित रहेंगी।',
+  'settings.data.wipeHint':
+    'साफ़ करने से लेबल मेमोरी और क्लेम सूची हट जाएगी — पहले बैकअप डाउनलोड करें।',
+  'settings.data.backupExported': 'बैकअप डाउनलोड हुआ',
+  'settings.data.backupExportedBody': 'सभी मेटाडेटा (बिना मीडिया) JSON के रूप में।',
+  'settings.tour.title': 'वॉकथ्रू और सेटअप गाइड',
+  'settings.tour.sub':
+    '1-मिनट का गाइडेड टूर दोबारा देखें या मार्केटप्लेस, वॉल्ट और स्कैनर सेट करें',
+  'settings.tour.body':
+    'इस स्टेशन को बाद में उपयोग करने वाला कोई भी व्यक्ति कभी भी टूर या 3-चरणीय सेटअप गाइड चला सकता है।',
+  'settings.tour.startButton': '1-मिनट टूर देखें',
+  'settings.tour.restartButton': 'ऑनबोर्डिंग फिर शुरू करें',
+  'settings.telemetry.title': 'गुमनाम उत्पाद विश्लेषण और त्रुटि रिपोर्टिंग',
+  'settings.telemetry.sub': 'पूरी तरह वैकल्पिक। शून्य व्यक्तिगत डेटा, शून्य AWB, शून्य ऑर्डर ID, शून्य SKU',
+  'settings.telemetry.toggleLabel':
+    'गुमनाम माइलस्टोन आँकड़े और साफ़ त्रुटि रिपोर्ट साझा करें',
+  'settings.telemetry.toggleHint':
+    '{brand} की विश्वसनीयता बढ़ाने में मदद करता है। डिफ़ॉल्ट रूप से बंद है।',
+  'settings.telemetry.enabledTitle': 'विश्लेषण और त्रुटि रिपोर्टिंग चालू हुई',
+  'settings.telemetry.disabledTitle': 'विश्लेषण और त्रुटि रिपोर्टिंग बंद हुई',
+  'settings.telemetry.enabledBody':
+    'केवल 5 माइलस्टोन इवेंट और साफ़ की गई त्रुटि जानकारी साझा की जाएगी।',
+  'settings.telemetry.disabledBody': 'निजी मोड सक्रिय। कोई टेलीमेट्री नहीं भेजी जाती।',
+  'settings.telemetry.collectedHeading': 'क्या एकत्र किया जाता है (केवल चालू होने पर):',
+  'settings.telemetry.collectedMilestonesLabel': 'केवल 5 माइलस्टोन इवेंट:',
+  'settings.telemetry.collectedMilestonesBody':
+    'ऑनबोर्डिंग पूर्ण, पहला लेबल एक्सपोर्ट, पहली रिकॉर्डिंग सेव, पेवॉल दृश्य, खरीद प्रारंभ।',
+  'settings.telemetry.collectedErrorsLabel': 'साफ़ की गई त्रुटि रिपोर्ट:',
+  'settings.telemetry.collectedErrorsBody':
+    'स्टैक ट्रेस जिनमें सभी ट्रैकिंग नंबर (AWB), ऑर्डर ID, SKU और फ़ाइल पथ पूरी तरह हटाए जाते हैं।',
+  'settings.telemetry.neverHeading': 'क्या कभी एकत्र या अपलोड नहीं किया जाता:',
+  'settings.telemetry.neverLabels': 'कोई शिपिंग लेबल, PDF या ग्राहक पता नहीं।',
+  'settings.telemetry.neverMedia':
+    'कोई पैकिंग या अनबॉक्सिंग वीडियो या फोटो नहीं (फ़ाइलें सीधे आपकी हार्ड ड्राइव पर सेव होती हैं)।',
+  'settings.telemetry.neverPii': 'कोई व्यक्तिगत नाम, फ़ोन नंबर या ईमेल पता नहीं।',
+  'settings.legal.title': 'कानूनी और सहायता',
+  'settings.legal.sub': 'गोपनीयता, शर्तें, रिफंड और तकनीकी सहायता — पूरी पारदर्शिता',
+  'settings.legal.privacy': 'गोपनीयता नीति (ज़ीरो-क्लाउड)',
+  'settings.legal.terms': 'सेवा की शर्तें',
+  'settings.legal.refund': 'रिफंड और रद्दीकरण',
+  'settings.legal.support': 'सहायता और डायग्नोस्टिक्स',
+  'settings.legal.hint':
+    'तुरंत सेटअप मदद या समस्या समाधान चाहिए? सीधे WhatsApp और निजी डायग्नोस्टिक रिपोर्ट के लिए सहायता खोलें।',
+  'settings.about.title': 'ऐप के बारे में',
+  'settings.about.summary':
+    'भारतीय ई-कॉमर्स विक्रेताओं के लिए लोकल-फ़र्स्ट डेस्कटॉप ऐप। लेबल क्रॉप करें, अनकट बारकोड-सत्यापित पैकिंग वीडियो रिकॉर्ड करें और रिटर्न क्लेम समय-सीमा ट्रैक करें — सब कुछ इसी कंप्यूटर पर।',
+  'settings.about.installPrefix': 'ऐप के रूप में इंस्टॉल करें:',
+  'settings.about.installSteps': 'Chrome → ⋮ → Install {brand}…',
+  'settings.about.installSuffix': 'पहली बार लोड होने के बाद पूरी तरह ऑफ़लाइन काम करता है।',
+  'settings.about.storageLine': 'संग्रहण: स्थानीय डिस्क वॉल्ट और ब्राउज़र डेटाबेस',
+  'settings.about.zeroServer': '₹0 सर्वर लागत',
+  'settings.about.techDisclosure': 'तकनीकी डायग्नोस्टिक्स',
+  'settings.about.techStack':
+    'इंजन स्टैक: PDF प्रोसेसिंग pdfjs + pdf-lib से, बारकोड स्कैनिंग नेटिव BarcodeDetector व ZXing फ़ॉलबैक से, वीडियो रिकॉर्डिंग कैनवास कम्पोज़िटिंग + MediaRecorder (~1.2 Mbps) से, संग्रहण IndexedDB + File System Access API से।',
+  'settings.about.techPairingEnv':
+    'वैकल्पिक फ़ोन पेयरिंग बिल्ड फ़्लैग: VITE_SUPABASE_URL और VITE_SUPABASE_ANON_KEY (Supabase Realtime broadcast)। स्थिति: {status}।',
+  'settings.about.techPairingConfigured': 'कॉन्फ़िगर है',
+  'settings.about.techPairingUnset': 'सेट नहीं है'
 };

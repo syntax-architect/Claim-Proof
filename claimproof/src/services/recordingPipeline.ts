@@ -331,7 +331,11 @@ export class RecordingPipeline {
       const done = () => {
         if (!resolved) {
           resolved = true;
-          resolve(new Blob(chunks, { type: mime }));
+          const finalBlob = new Blob(chunks, { type: mime });
+          // Immediately release raw chunk references to free RAM on 4-8 GB warehouse PCs
+          chunks.length = 0;
+          this.chunks = [];
+          resolve(finalBlob);
         }
       };
       recorder.onstop = done;
@@ -403,6 +407,8 @@ export class RecordingPipeline {
     }
     this.photoTimers.forEach(clearTimeout);
     this.photoTimers = [];
+    this.chunks.length = 0;
+    this.chunks = [];
     this.detachSecondaryCamera();
     this.stream?.getTracks().forEach((t) => t.stop());
     this.stream = null;
@@ -623,6 +629,7 @@ export class RecordingPipeline {
   private drawDemoScene(ctx: CanvasRenderingContext2D): void {
     const t = (performance.now() - this.demoT0) / 1000;
     const awb = this.meta?.awb ?? 'DEMO-0000000000';
+    const isIdle = !this.meta;
 
     const bg = ctx.createLinearGradient(0, 0, 0, HEIGHT);
     bg.addColorStop(0, '#0B0C0E');
@@ -639,13 +646,18 @@ export class RecordingPipeline {
     ctx.fillStyle = 'rgba(232, 226, 212, 0.10)';
     ctx.fillRect(0, 468, WIDTH, 3);
 
-    /* Cardboard box with a gentle "breathing" wobble. */
+    /* Cardboard box with a gentle "breathing" wobble.
+       In idle/waiting state, rest the parcel cleanly lower and dimmed so
+       the WAITING FOR SCAN overlay prompt stays 100% legible. */
     const wobble = Math.sin(t * 1.4) * 6;
     const boxX = 400 + wobble;
-    const boxY = 210 + Math.cos(t * 1.1) * 4;
+    const boxY = (isIdle ? 380 : 210) + Math.cos(t * 1.1) * 4;
     const boxW = 460;
     const boxH = 280;
     ctx.save();
+    if (isIdle) {
+      ctx.globalAlpha = 0.45;
+    }
     ctx.translate(boxX + boxW / 2, boxY + boxH / 2);
     ctx.rotate(Math.sin(t * 0.5) * 0.012);
     ctx.translate(-(boxX + boxW / 2), -(boxY + boxH / 2));

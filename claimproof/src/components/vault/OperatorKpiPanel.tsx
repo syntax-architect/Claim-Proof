@@ -10,16 +10,29 @@ export function OperatorKpiPanel() {
   const { t } = useI18n();
   const toast = useToast();
 
-  const operators = useLiveQuery(() => db.operators.toArray(), []) ?? [];
-  const recordings = useLiveQuery(() => db.recordings.toArray(), []) ?? [];
-  const claims = useLiveQuery(() => db.claims.toArray(), []) ?? [];
+  const rawOperators = useLiveQuery(() => db.operators.toArray(), [], []);
+  const rawRecordings = useLiveQuery(() => db.recordings.toArray(), [], []);
+  const rawClaims = useLiveQuery(() => db.claims.toArray(), [], []);
+
+  const operators = useMemo(
+    () => (Array.isArray(rawOperators) ? rawOperators : []),
+    [rawOperators]
+  );
+  const recordings = useMemo(
+    () => (Array.isArray(rawRecordings) ? rawRecordings : []),
+    [rawRecordings]
+  );
+  const claims = useMemo(() => (Array.isArray(rawClaims) ? rawClaims : []), [rawClaims]);
 
   const [name, setName] = useState('');
   const [role, setRole] = useState<'operator' | 'supervisor'>('operator');
   const [pin, setPin] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const kpis = useMemo(() => computeOperatorKpis(recordings, claims), [recordings, claims]);
+  const kpis = useMemo(() => {
+    const result = computeOperatorKpis(recordings, claims);
+    return Array.isArray(result) ? result : [];
+  }, [recordings, claims]);
 
   const handleAdd = async () => {
     setBusy(true);
@@ -51,6 +64,9 @@ export function OperatorKpiPanel() {
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-4">
         <input
           type="text"
+          name="operator_display_label"
+          autoComplete="off"
+          data-lpignore="true"
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder={t('operators.namePlaceholder')}
@@ -66,6 +82,9 @@ export function OperatorKpiPanel() {
         </select>
         <input
           type="password"
+          name="operator_pin_code"
+          autoComplete="new-password"
+          data-lpignore="true"
           inputMode="numeric"
           maxLength={6}
           value={pin}

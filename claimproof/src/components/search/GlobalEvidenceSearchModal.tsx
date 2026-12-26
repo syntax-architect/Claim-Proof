@@ -3,7 +3,7 @@
  * Universal search for AWBs, Order IDs, and SKUs via keyboard or laser barcode scanner.
  */
 
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, m } from 'framer-motion';
 import {
   AlertCircle,
   ArrowLeft,
@@ -160,7 +160,7 @@ export function GlobalEvidenceSearchModal({
     <>
       <AnimatePresence>
         {open && (
-          <motion.div
+          <m.div
             className="fixed inset-0 z-[70] flex items-start justify-center p-3 pt-[6vh] sm:p-6 sm:pt-[8vh]"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -177,7 +177,7 @@ export function GlobalEvidenceSearchModal({
             />
 
             {/* Modal Dialog */}
-            <motion.div
+            <m.div
               className="glass relative flex max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border-line-bright shadow-2xl"
               initial={{ opacity: 0, scale: 0.98, y: -6 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -304,8 +304,8 @@ export function GlobalEvidenceSearchModal({
                   </Button>
                 </div>
               )}
-            </motion.div>
-          </motion.div>
+            </m.div>
+          </m.div>
         )}
       </AnimatePresence>
 

@@ -390,8 +390,14 @@ The product mark is the **SABOOT Seal**: a champagne-gold postage-stamp silhouet
 * **DataChannel Bounds Guard (`src/services/dataChannelTransfer.ts`):** Enforces `MAX_TRANSFER_BYTES = 500 MB`, `MAX_TRANSFER_CHUNKS = 10,000`, integer chunk index range checks, base64 chunk length caps, and buffer-overflow bounds checks before reassembly.
 * **CSV Formula Injection Defense (`src/services/ledgerService.ts`, `src/pages/VaultPage.tsx`):** All CSV exports neutralize cells starting with `=`, `+`, `-`, `@`, `\t`, or `\r`.
 * **Webhook Fail-Closed & Deterministic Idempotency (`supabase/functions/razorpay-webhook/index.ts`):** Throws on manual-sales count DB errors instead of failing open (`return 20`), derives a deterministic SHA-256 fallback `eventId` when `x-razorpay-event-id` is missing, and sends `X-Content-Type-Options: nosniff` + `Cache-Control: no-store`.
-* **HTTP Security Headers (`vercel.json`):** Adds `Cross-Origin-Opener-Policy: same-origin`, `X-Permitted-Cross-Domain-Policies: none`, and `X-DNS-Prefetch-Control: off`.
+* **HTTP Security Headers (`vercel.json`, `claimproof/vercel.json`, `claimproof/_headers`, `claimproof/public/_headers`):** Syncs `Cross-Origin-Opener-Policy: same-origin`, `X-Permitted-Cross-Domain-Policies: none`, and `X-DNS-Prefetch-Control: off` consistently across Vercel and Cloudflare Pages configs.
 * **HTML Escaping (`src/components/recorder/CommandBarcodesModal.tsx`):** Escapes all translated text and codes interpolated into the printable barcode sheet popup.
+* **Launch Polish & Compliance Hardening:**
+  * Full bilingual (`en`/`hi`) i18n coverage across `SettingsPage.tsx`, `VaultOpsPanel.tsx`, `SkuPnlPanel.tsx`, and `CommandCenterPanel.tsx` (`OperatorKpiPanel.tsx` and `StorageProtectionCard.tsx` already fully routed through `useI18n()`), synced with `translation-metadata.json` (`status: "needs-review"`).
+  * Replaced developer env-var leaks (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `Supabase Realtime broadcast`) in the Settings Phone Companion card with plain-language seller copy and placed technical build details and library stack (`pdfjs + pdf-lib`, `BarcodeDetector`, `ZXing`, `MediaRecorder`) inside a collapsed `<details>` **Technical diagnostics** disclosure in Settings → About.
+  * Gated `"18% GST Input Credit Available"` / `"18% GST ITC Available"` badges in `PricingPage.tsx` and `PaywallModal.tsx` behind `isGstInvoicingEnabled()` (`VITE_GST_INVOICING_ENABLED`, defaults strictly to `false`).
+  * Updated `claimproof/public/landing.html` header brand from `Claim<span>Proof</span>` to `SABOOT<span>.in</span>` and replaced unloaded `'Space Grotesk'` font rules with `'Fraunces Variable', 'Fraunces-fallback', Georgia, serif`.
+  * Added automated launch-readiness invariants suite (`src/test/launchReadiness.test.ts`) verifying security header parity across all 4 Vercel/Cloudflare configs, GST flag gating, zero stale brands/fonts, zero raw `v7` tags, complete `en`/`hi` parity for literal `t('...')` calls, safe CSV formula-injection neutralization with UTF-8 BOM + IST formatting, and zero forbidden strings in `dist/`.
 
 ---
 
@@ -525,4 +531,59 @@ All Phase 5 capabilities are zero-new-dependency, 100% local-first, and individu
 ### 10.4 SKU Rack/Bin Map, High-RTO Pincodes & Return Restock Queue (`skuBinLocations`, `rtoPincodeWatchlist`, `returnRestockQueue`)
 * **Services:** `skuLocationService.ts`, `rtoWatchlist.ts`, `restockQueueService.ts`, unified inside `VaultOpsPanel.tsx` (`VaultPage`).
 * **Dexie v8 (`DB_STORES_V8`):** Adds `skuLocations` (`sku, rackBin, updatedAt`) and `rtoPincodes` (`pincode, addedAt`) object stores additively.
+
+---
+
+## 11. Business-Logic Accuracy & Free-Tier Conversion Updates
+
+### 11.1 Volumetric Weight Courier Slab Rounding (`src/config/volumetricDivisors.ts`, `SkuPnlPanel.tsx`, `weightDisputePdf.ts`)
+* **Configurable Slab & Rate Inputs:** Added editable `billingSlabGrams` (default `500`g, explicitly marked **`UNVERIFIED - check your carrier rate card`** per Rule 9) and editable `ratePerSlabPaise` (integer paise per Rule 8; no magic hardcoded ₹40 default).
+* **Exact Rounding Formula:**
+  * `volumetricGrams = Math.ceil((L * W * H / divisor) * 1000)`
+  * `rawChargeableGrams = Math.max(actualGrams, volumetricGrams)`
+  * `expectedBilledSlabGrams = Math.ceil(rawChargeableGrams / billingSlabGrams) * billingSlabGrams`
+  * `actualBilledSlabGrams = Math.ceil(billedGrams / billingSlabGrams) * billingSlabGrams`
+  * `overchargedSlabs = Math.max(0, (actualBilledSlabGrams - expectedBilledSlabGrams) / billingSlabGrams)`
+  * `estimatedOverchargePaise = overchargedSlabs * ratePerSlabPaise`
+* **Same-Slab Guard:** Clearly surfaces when a raw gram difference falls inside the *same* billing slab (`₹0` slab overcharge) so sellers never file false weight disputes.
+
+### 11.2 ClaimRadar Free-Tier Interactive Preview (`claimRadarFreePreview`)
+* **Feature Flag:** Controlled via `claimRadarFreePreview` in `src/config/featureFlags.ts` (default `true`).
+* **Quota Limits (`src/lib/quota.ts`):** Free-tier sellers can track up to **2 free active claims** (`FREE_ACTIVE_CLAIMS_LIMIT = 2`) and run **1 free 1-Click Claim Kit trial** (`FREE_CLAIM_KIT_TRIAL_LIMIT = 1`), tracked locally in IndexedDB settings.
+* **1-Click Sample Dispute (`ClaimRadarDashboard.tsx`):** Free users on `/#claims` see a calm Free Preview banner with a **"Load Sample Dispute"** button loading an in-memory `SAMPLE-MEESHO-0001` preview row (never saved to Dexie or the vault) showcasing the live deadline countdown, side-by-side matcher, dispute message studio, and Claim Kit preflight audit.
+
+### 11.3 Single Source of Truth Docs
+* Replaced duplicate `claimproof/SPEC.md` and `claimproof/AGENTS.md` with pointer files referencing the root `SPEC.md` and `AGENTS.md`.
+
+---
+
+## 12. Low-End Warehouse PC Performance Optimization
+
+Targeted for smooth 60fps UI / 30fps recording on 4–8 GB RAM Intel i3 PCs with 10,000+ local IndexedDB records (zero new dependencies, Rule 11 vault safety preserved):
+
+### 12.1 Recorder Station Component Isolation
+* Refactored `VideoRecorderStation.tsx` by extracting isolated, memoized components:
+  * `RecordingTimerHud.tsx` (`RecordingTimerHud` & `RecordingStepsHud`): owns its own 1s timer interval so elapsed ticks no longer re-render the forensics form, photo slots, recent recordings list, or toolbar.
+  * `NoCameraBanner.tsx` (`React.memo`)
+  * `ForensicsPanel.tsx` (`React.memo`)
+  * `PhotoSlotsPanel.tsx` (`React.memo`)
+  * `RecentRecordingsPanel.tsx` (`React.memo`)
+* Removed `elapsed` React state from `VideoRecorderStation` (replaced with `recordingStartedAt` + `elapsedRef`) and stabilized callbacks via `useCallback`.
+
+### 12.2 Bundle Size & Lazy Loading
+* Removed unused `@supabase/ssr` dependency from `claimproof/package.json`.
+* Split locale chunks in `vite.config.ts` and `src/lib/i18n.tsx`: `en.ts` is the default upfront chunk while `hi.ts` (`locale-hi`) and `regional.ts` (`locale-regional`) are dynamically imported on demand.
+* Migrated `framer-motion` from full `motion.*` imports to `<LazyMotion features={domAnimation} strict>` with `m.*` components across `App.tsx`, `Sidebar.tsx`, `TopBar.tsx`, `ui/index.tsx`, `OverviewPage.tsx`, and modal components.
+* Converted static `pdf-lib` imports in `bsaSection63Pdf.ts`, `handoverCustodyPdf.ts`, `weightDisputePdf.ts`, and `claimSummaryPdf.ts` to dynamic `await import('pdf-lib')`.
+
+### 12.3 Video, Scanner, Object URL & Cache Bottlenecks
+* `cameraScanner.ts`: Added `setThrottled`, `setPaused`, and `isRecording` predicate; automatically caps webcam barcode decoding to <= 4 fps (250ms minimum gap) while recording so CPU goes to smooth video encoding.
+* `SixAngleCaptureModal.tsx`: Revokes all preview `URL.createObjectURL(...)` handles on modal close and component unmount.
+* `recordingPipeline.ts`: Clears in-memory `chunks` arrays immediately after `Blob` creation and on `release()`.
+* `mediaLibrary.ts`: Enforced bounded LRU eviction on IndexedDB `db.media_cache` **only** (cap: 10 items or 50 MB total preview blobs), never touching `db.recordings` metadata or local Vault files (Rule 11). Covered by `src/services/mediaLibrary.test.ts`.
+
+### 12.4 Bounded & Paginated IndexedDB Queries
+* `VaultPage.tsx`: Replaced large upfront fetches with indexed `.count()` + paginated `.offset(page * 25).limit(25).toArray()` queries and Previous/Next controls; switched storage stats aggregation from `.toArray()` to streaming `.each()`.
+* `MoneyPage.tsx`: Replaced unbounded `db.claims.toArray()` with indexed `.orderBy('returnScanAt').reverse().limit(500).toArray()`.
+* `OverviewPage.tsx`: Replaced `db.claims.toArray()` with indexed `count()` and `where('status')` queries.
 

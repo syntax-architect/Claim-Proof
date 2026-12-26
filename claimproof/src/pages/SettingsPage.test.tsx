@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { axe, toHaveNoViolations } from 'jest-axe';
 import SettingsPage from './SettingsPage';
 import { ToastProvider } from '../components/ui';
+import { I18nProvider, STORAGE_KEY } from '../lib/i18n';
 import { isTelemetryEnabled, setTelemetryEnabled } from '../services/telemetry';
 import {
   getCustomClaimWindows,
@@ -21,9 +22,11 @@ const axeOptions = {
 
 function renderSettingsPage() {
   return render(
-    <ToastProvider>
-      <SettingsPage />
-    </ToastProvider>
+    <I18nProvider>
+      <ToastProvider>
+        <SettingsPage />
+      </ToastProvider>
+    </I18nProvider>
   );
 }
 
@@ -207,5 +210,47 @@ describe('SettingsPage - Marketplace Claim Windows Customization', () => {
       expect(getCustomClaimWindows().Meesho).toBeUndefined();
       expect(getCustomClaimWindows().Flipkart).toBeUndefined();
     });
+  });
+});
+
+describe('SettingsPage - Hindi Localization & Clean Seller Copy', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    resetCustomClaimWindows();
+    vi.restoreAllMocks();
+  });
+
+  it('renders localized Hindi labels when locale is set to hi', async () => {
+    localStorage.setItem(STORAGE_KEY, 'hi');
+    renderSettingsPage();
+
+    await waitFor(() => {
+      expect(screen.getByText('सेटिंग्स')).toBeInTheDocument();
+      expect(screen.getByText('सबूत वॉल्ट')).toBeInTheDocument();
+      expect(screen.getByText('बारकोड और USB स्कैनर')).toBeInTheDocument();
+      expect(screen.getByText('डेटा और बैकअप')).toBeInTheDocument();
+      expect(screen.getByText('वॉकथ्रू और सेटअप गाइड')).toBeInTheDocument();
+      expect(screen.getByText('ऐप के बारे में')).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          'इस बिल्ड में वायरलेस फ़ोन पेयरिंग सक्रिय नहीं है। USB बारकोड गन या वेबकैम का उपयोग करें।'
+        )
+      ).toBeInTheDocument();
+    });
+  });
+
+  it('keeps technical diagnostics collapsed inside About and avoids env var leaks in phone pairing card', () => {
+    renderSettingsPage();
+
+    expect(
+      screen.getByText(
+        'Wireless phone pairing is not enabled on this build. Use a USB barcode gun or webcam.'
+      )
+    ).toBeInTheDocument();
+
+    const disclosure = screen.getByTestId('settings-technical-diagnostics') as HTMLDetailsElement;
+    expect(disclosure.open).toBe(false);
+    expect(disclosure.textContent).toContain('Technical diagnostics');
+    expect(disclosure.textContent).toContain('pdfjs + pdf-lib');
   });
 });

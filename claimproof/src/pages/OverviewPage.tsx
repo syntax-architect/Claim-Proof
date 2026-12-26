@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import { BRAND } from '../config/brand';
 import {
   AlertTriangle,
@@ -129,14 +129,14 @@ function WeekChart({ data }: { data: { key: string; labels: number; recordings: 
       {data.map((d, i) => (
         <div key={d.key} className="flex min-w-0 flex-1 flex-col items-center gap-2">
           <div className="flex h-24 w-full items-end justify-center gap-1">
-            <motion.div
+            <m.div
               className="w-2 rounded-t-[4px] bg-proof-500 sm:w-3"
               initial={{ height: 0 }}
               animate={{ height: `${Math.max(4, (d.labels / max) * 100)}%` }}
               transition={{ delay: i * 0.05, duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
               title={`${d.labels} labels cropped`}
             />
-            <motion.div
+            <m.div
               className="w-2 rounded-t-[4px] bg-info-500 sm:w-3"
               initial={{ height: 0 }}
               animate={{ height: `${Math.max(4, (d.recordings / max) * 100)}%` }}
@@ -318,17 +318,17 @@ export default function OverviewPage({ navigate }: { navigate: (r: Route) => voi
     [todayStartKey]
   );
 
-  // Single reactive scan for claims instead of 3 separate table scans
+  // Indexed counts + bounded pending list (zero full-table .toArray() scan)
   const claimsSummary = useLiveQuery(async () => {
-    const all = await db.claims.toArray();
-    const pending = all
-      .filter((c) => c.status === 'pending' || c.status === 'prepared')
-      .sort((a, b) => a.deadlineAt - b.deadlineAt);
-    const won = all.filter((c) => c.status === 'won').length;
-    const lost = all.filter((c) => c.status === 'lost').length;
+    const [total, pending, won, lost] = await Promise.all([
+      db.claims.count(),
+      db.claims.where('status').anyOf('pending', 'prepared').sortBy('deadlineAt'),
+      db.claims.where('status').equals('won').count(),
+      db.claims.where('status').equals('lost').count()
+    ]);
     const resolved = won + lost;
     return {
-      total: all.length,
+      total,
       pending,
       stats: {
         won,

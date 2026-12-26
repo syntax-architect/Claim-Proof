@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Camera, FileDown, Grid3x3, Upload } from 'lucide-react';
 import { useI18n } from '../../lib/i18n';
 import { downloadBlob } from '../../lib/utils';
@@ -24,6 +24,28 @@ export function SixAngleCaptureModal({
   const [photos, setPhotos] = useState<Partial<Record<AngleSlotId, Blob>>>({});
   const [previews, setPreviews] = useState<Partial<Record<AngleSlotId, string>>>({});
   const [busy, setBusy] = useState(false);
+  const previewsRef = useRef<Partial<Record<AngleSlotId, string>>>({});
+  previewsRef.current = previews;
+
+  // Guarantee all created object URLs are revoked when modal closes or unmounts
+  useEffect(() => {
+    if (open) return;
+    const current = previewsRef.current;
+    Object.values(current).forEach((url) => {
+      if (url) URL.revokeObjectURL(url);
+    });
+    if (Object.keys(current).length > 0) {
+      setPreviews({});
+    }
+  }, [open]);
+
+  useEffect(() => {
+    return () => {
+      Object.values(previewsRef.current).forEach((url) => {
+        if (url) URL.revokeObjectURL(url);
+      });
+    };
+  }, []);
 
   const count = Object.keys(photos).length;
 

@@ -125,10 +125,10 @@ export function StorageProtectionCard({ compact = false }: { compact?: boolean }
 
       {/* Quota bar & offline readiness */}
       <div className="mt-3 space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
-          <span className="font-mono mono-tabular">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-slate-400">
+          <span className="break-words font-mono mono-tabular">
             {health && health.usageBytes !== null && health.quotaBytes !== null
-              ? t('storage.usageLabel', {
+              ? t('storage.usageCompact', {
                   used: formatBytes(health.usageBytes),
                   quota: formatBytes(health.quotaBytes)
                 })

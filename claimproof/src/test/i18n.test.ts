@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { en, type I18nKey } from '../locales/en';
 import { hi } from '../locales/hi';
-import { t, formatNumberIN, formatPaiseIN, pseudoLocalize } from '../lib/i18n';
+import { loadHindiCatalog, t, formatNumberIN, formatPaiseIN, pseudoLocalize } from '../lib/i18n';
 import metadata from '../locales/translation-metadata.json';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -55,6 +55,10 @@ describe('i18n Core Layer & Key Parity', () => {
     }
 
     expect(mismatches, `Placeholder mismatches found:\n${mismatches.join('\n')}`).toEqual([]);
+  });
+
+  beforeAll(async () => {
+    await loadHindiCatalog();
   });
 
   it('correctly interpolates parameters in t() for both languages', () => {

@@ -40,7 +40,7 @@ export function istDateKey(d: Date = new Date()): string {
   return `${p.year}-${p.month}-${p.day}`;
 }
 
-/** `31-Oct-2026 16:35:12 IST` — the live overlay timestamp format. */
+/** `31-Oct-2026 04:35:12 PM IST` — the live overlay timestamp format. */
 export function formatIST(ms: number): string {
   const d = new Date(ms);
   const p = istParts(d);
@@ -48,6 +48,15 @@ export function formatIST(ms: number): string {
   const h12 = String(Number(p.hour) % 12 === 0 ? 12 : Number(p.hour) % 12).padStart(2, '0');
   const ampm = Number(p.hour) < 12 ? 'AM' : 'PM';
   return `${p.day}-${month}-${p.year} ${h12}:${p.minute}:${p.second} ${ampm} IST`;
+}
+
+/** `04:35:12 PM IST` — compact clock format for narrower desktop viewports (<1440px). */
+export function formatISTTime(ms: number): string {
+  const d = new Date(ms);
+  const p = istParts(d);
+  const h12 = String(Number(p.hour) % 12 === 0 ? 12 : Number(p.hour) % 12).padStart(2, '0');
+  const ampm = Number(p.hour) < 12 ? 'AM' : 'PM';
+  return `${h12}:${p.minute}:${p.second} ${ampm} IST`;
 }
 
 /** `31 Oct, 4:35 pm IST`. */

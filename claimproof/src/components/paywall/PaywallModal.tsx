@@ -6,7 +6,7 @@
  * 4. Verified on-device by licenseService (ES256, offline) with soft device binding.
  */
 
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import { BRAND } from '../../config/brand';
 import {
   AlertTriangle,
@@ -224,9 +224,11 @@ export function PaywallModal(): JSX.Element {
           Recovering just one ₹500–₹1,200 wrongful return on Meesho, Flipkart, or Amazon pays for
           months of {BRAND.name}!
         </div>
-        <Badge tone="proof" className="shrink-0 text-[10px]">
-          18% GST ITC Available
-        </Badge>
+        {import.meta.env.VITE_GST_INVOICING_ENABLED === 'true' && (
+          <Badge tone="proof" className="shrink-0 text-[10px]">
+            18% GST ITC Available
+          </Badge>
+        )}
       </div>
 
       {/* ── Plan cards ── */}
@@ -336,7 +338,7 @@ export function PaywallModal(): JSX.Element {
       </div>
 
       {/* ── Buy via Razorpay + Activation panel ── */}
-      <motion.div
+      <m.div
         key={`${selected}-${interval}`}
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
@@ -434,7 +436,7 @@ export function PaywallModal(): JSX.Element {
             )}
           </div>
         </div>
-      </motion.div>
+      </m.div>
     </Modal>
   );
 }

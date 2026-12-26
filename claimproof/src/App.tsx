@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { motion, MotionConfig } from 'framer-motion';
+import { domAnimation, LazyMotion, m, MotionConfig } from 'framer-motion';
 import { LoadingSkeleton, ToastProvider } from './components/ui';
 import { I18nProvider, useI18n } from './lib/i18n';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
@@ -33,7 +33,7 @@ const VerifyProofPage = lazy(() => import('./pages/VerifyProofPage'));
 const PricingPage = lazy(() => import('./pages/PricingPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 const ScannerTestPage = lazy(() => import('./pages/ScannerTestPage'));
-const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
+import NotFoundPage from './pages/NotFoundPage';
 const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage'));
 const TermsPage = lazy(() => import('./pages/TermsPage'));
 const RefundPolicyPage = lazy(() => import('./pages/RefundPolicyPage'));
@@ -302,20 +302,23 @@ export default function App() {
 
   if (route === 'pair') {
     return (
-      <MotionConfig reducedMotion="user">
-        <I18nProvider>
-          <ToastProvider>
-            <Suspense fallback={null}>
-              <PhoneCompanionPage onBackToApp={() => navigate('overview')} />
-            </Suspense>
-          </ToastProvider>
-        </I18nProvider>
-      </MotionConfig>
+      <LazyMotion features={domAnimation} strict>
+        <MotionConfig reducedMotion="user">
+          <I18nProvider>
+            <ToastProvider>
+              <Suspense fallback={null}>
+                <PhoneCompanionPage onBackToApp={() => navigate('overview')} />
+              </Suspense>
+            </ToastProvider>
+          </I18nProvider>
+        </MotionConfig>
+      </LazyMotion>
     );
   }
 
   return (
-    <MotionConfig reducedMotion="user">
+    <LazyMotion features={domAnimation} strict>
+      <MotionConfig reducedMotion="user">
       <I18nProvider>
         <ToastProvider>
           <PaywallProvider>
@@ -336,14 +339,14 @@ export default function App() {
                   className="mx-auto w-full max-w-7xl flex-1 px-4 pb-16 pt-6 focus:outline-none sm:px-6 lg:px-8"
                 >
                   <ErrorBoundary level="page" resetKey={route}>
-                    <motion.div
+                    <m.div
                       key={route}
                       variants={fadeUp}
                       initial="hidden"
                       animate="visible"
                     >
                       <CurrentPage route={route} navigate={navigate} />
-                    </motion.div>
+                    </m.div>
                   </ErrorBoundary>
                 </main>
                 <Footer navigate={navigate} />
@@ -400,5 +403,6 @@ export default function App() {
         </ToastProvider>
       </I18nProvider>
     </MotionConfig>
+  </LazyMotion>
   );
 }

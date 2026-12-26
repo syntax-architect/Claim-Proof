@@ -397,6 +397,12 @@ export const en = {
   'errors.genericActionFailed': 'An unexpected error occurred while completing this action.',
   'errors.genericActionFailedNextStep':
     'Please refresh the page and try again. If this repeats, copy diagnostic info on the Support page.',
+  'errors.unexpectedTitle': 'Something went wrong',
+  'errors.unexpectedViewMessage':
+    'Something went wrong loading this view. Refresh the station or open Diagnostics in Settings.',
+  'errors.unhandledPromiseTitle': 'Background task interrupted',
+  'errors.unhandledPromiseMessage':
+    'Something went wrong loading this view. Refresh the station or open Diagnostics in Settings.',
 
   // ==========================================
   // Legal & Support Pages
@@ -649,6 +655,7 @@ export const en = {
   'storage.protectUnsupportedToast':
     'Your browser does not expose manual storage locking. Keep videos inside your disk Vault folder.',
   'storage.usageLabel': '{used} used of {quota}',
+  'storage.usageCompact': '{used} / {quota}',
   'storage.usageUnknown': 'Disk estimate unavailable in this browser',
   'storage.offlineReady': 'Offline app ready',
   'storage.offlinePending': 'Online mode (install app for offline launch)',
@@ -657,6 +664,10 @@ export const en = {
     'Your browser paused direct writes after a restart. Reconnect your Vault folder to continue saving straight to disk.',
   'storage.reconnectButton': 'Reconnect folder',
   'storage.refreshButton': 'Refresh check',
+  'recorder.camera.noWebcamBanner': 'No webcam detected — running in Demo Camera mode',
+  'recorder.camera.fixStepsToggle': 'Fix webcam steps',
+  'recorder.camera.hideStepsToggle': 'Hide steps',
+  'recorder.camera.stepsHeading': 'Fix steps for Chrome on Windows:',
   'footer.moneyLedger': 'Money Ledger',
   'footer.verifyProof': 'Verify Proof',
   'footer.takeTour': 'Take 1-min tour',
@@ -781,6 +792,16 @@ export const en = {
   'volumetric.title': 'Volumetric Weight Overcharge Guard',
   'volumetric.exportButton': 'Export Weight Dispute PDF',
   'volumetric.exported': 'Weight dispute evidence PDF saved',
+  'volumetric.divisorLabel': 'Divisor',
+  'volumetric.slabGramsLabel': 'Billing slab (g)',
+  'volumetric.ratePerSlabLabel': 'Rate / slab (₹, optional)',
+  'volumetric.ratePlaceholder': 'From carrier rate card',
+  'volumetric.breakdown':
+    'Vol: {volumetric}g · Raw: {raw}g · Expected slab: {expectedSlab}g · Billed slab: {actualSlab}g · Overcharged slabs: {slabs}',
+  'volumetric.sameSlabZero':
+    'Same {slab}g billing slab — ₹0 slab overcharge (no dispute needed)',
+  'volumetric.estimatedOvercharge': 'Est. overcharge: {amount}',
+  'volumetric.enterRateHint': 'Enter your carrier rate per slab above to estimate ₹ overcharge.',
   'portalStepper.label': 'Quick Portal Copy',
 
   // ==========================================
@@ -796,7 +817,217 @@ export const en = {
   'vaultOps.binsSaved': 'SKU bin locations updated',
   'vaultOps.rtoTitle': 'High-RTO Pincode Watchlist',
   'vaultOps.rtoEmpty': 'Enter at least one valid 6-digit Indian pincode.',
-  'vaultOps.rtoSaved': 'RTO pincode watchlist updated'
+  'vaultOps.rtoSaved': 'RTO pincode watchlist updated',
+  'vaultOps.statusRestock': 'Restock',
+  'vaultOps.statusQuarantine': 'Quarantine',
+  'vaultOps.statusDispute': 'Dispute',
+  'vaultOps.rtoPlaceholder': 'e.g. 110001, 400001',
+  'vaultOps.skuCount': '{count} SKU(s)',
+  'vaultOps.pincodeCount': '{count} pincode(s)',
+
+  // ==========================================
+  // Complete i18n: SkuPnlPanel & CommandCenterPanel
+  // ==========================================
+  'pnl.skuPlaceholder': 'SKU',
+  'pnl.cogsPlaceholder': 'COGS ₹',
+  'pnl.packPlaceholder': 'Pack ₹',
+  'pnl.adsPlaceholder': 'Ads ₹',
+  'pnl.colSku': 'SKU',
+  'pnl.colUnits': 'Units',
+  'pnl.colRev': 'Rev',
+  'pnl.colNet': 'Net',
+  'pnl.colMargin': 'Margin',
+  'volumetric.lenLabel': 'L (cm)',
+  'volumetric.widLabel': 'W (cm)',
+  'volumetric.heiLabel': 'H (cm)',
+  'volumetric.actualLabel': 'Actual (g)',
+  'volumetric.billedLabel': 'Billed (g)',
+  'phase3.reconcile.discrepancyCount': '{count} discrepancy item(s) flagged',
+  'phase3.reconcile.rowsParsed': 'Rows Parsed',
+  'phase3.reconcile.matchedOrders': 'Matched Orders',
+  'phase3.reconcile.totalSettled': 'Total Settled',
+  'phase3.reconcile.flaggedGap': 'Flagged Gap',
+  'phase3.reconcile.colAwb': 'AWB',
+  'phase3.reconcile.colType': 'Type',
+  'phase3.reconcile.colDetail': 'Detail',
+  'phase3.reconcile.colGap': 'Gap',
+  'phase3.reconcile.colAction': 'Action',
+  'phase3.reconcile.claimButton': 'Claim',
+  'phase3.risk.colSku': 'SKU',
+  'phase3.risk.colClaims': 'Claims',
+  'phase3.risk.colRate': 'Rate',
+  'phase3.risk.colClaimed': 'Claimed',
+  'phase3.risk.colCourier': 'Courier',
+  'phase3.risk.colDispatches': 'Dispatches',
+  'phase3.risk.colWeightDiff': 'Wt Δ',
+  'phase3.risk.colSealDiff': 'Seal Δ',
+  'phase3.import.ordersLoaded': '{count} order(s) loaded',
+  'phase3.import.summary': 'Imported {count} order(s) into local memory',
+  'phase3.import.summarySkipped': 'Imported {count} order(s) into local memory ({skipped} skipped).',
+
+  // ==========================================
+  // Complete i18n: Settings Page
+  // ==========================================
+  'settings.kicker': 'WORKSTATION',
+  'settings.title': 'Settings',
+  'settings.subtitle': 'Vault, pairing, data & about — everything stays on this PC',
+  'settings.lang.enSub': 'Default interface language',
+  'settings.lang.hiSub': 'For Indian marketplace sellers',
+  'settings.lang.savedEn': 'Language set to English',
+  'settings.lang.savedHi': 'Language set to Hindi',
+  'settings.pseudo.enabled': 'Pseudo-localization enabled',
+  'settings.pseudo.disabled': 'Pseudo-localization disabled',
+  'settings.pseudo.desc':
+    'Strings are expanded with accented characters to verify 360px width bounds.',
+  'settings.pseudo.label': 'Pseudo-localization (Stress test 360px text overflow)',
+  'settings.pseudo.hint':
+    'Expands all labels with accented characters to catch clipping and layout breakage.',
+  'settings.vault.title': 'Evidence vault',
+  'settings.vault.sub': 'Where {AWB}_Video.mp4 and photo collages are written',
+  'settings.vault.connected': 'Connected — direct disk writes',
+  'settings.vault.permission': 'Needs permission re-grant',
+  'settings.vault.downloads': 'Downloads fallback active',
+  'settings.vault.unset': 'Not set up yet',
+  'settings.vault.reconnect': 'Reconnect',
+  'settings.vault.connect': 'Connect folder',
+  'settings.vault.folderHintPrefix': 'Pick your',
+  'settings.vault.folderHintSuffix':
+    'folder once — files then write directly to disk with zero uploads.',
+  'settings.vault.toastConnected': 'Vault connected',
+  'settings.vault.toastConnectedBody': 'Videos & collages now write straight to disk.',
+  'settings.vault.toastDownloads': 'Using Downloads fallback',
+  'settings.vault.toastDownloadsBody': 'This browser has no direct folder access.',
+  'settings.vault.toastCancelled': 'Vault connection cancelled',
+  'settings.phone.title': 'Phone-as-scanner companion',
+  'settings.phone.sub': 'Pair a phone camera to scan barcodes at this packing table',
+  'settings.phone.ready':
+    'Wireless phone pairing is ready — open the Recorder to start a pairing session.',
+  'settings.phone.previewQr': 'Preview pairing QR format',
+  'settings.phone.sampleQrAlt': 'Sample pairing QR',
+  'settings.phone.sampleQrNote':
+    'Sample — the Recorder generates a live 6-digit room code per session.',
+  'settings.phone.notConfigured': 'Not enabled',
+  'settings.phone.notConfiguredBody':
+    'Wireless phone pairing is not enabled on this build. Use a USB barcode gun or webcam.',
+  'settings.phone.usbHint': 'USB / Bluetooth HID guns: plug & play, no setup.',
+  'settings.scanner.title': 'Barcode & USB Scanner',
+  'settings.scanner.sub':
+    'Configure keyboard-wedge guns, suffix terminators, and duplicate debounce',
+  'settings.scanner.desc':
+    'Supports rapid USB laser guns, Bluetooth wedges, and phone/webcam scanning.',
+  'settings.scanner.openWorkbench': 'Scanner Test Workbench',
+  'settings.scanner.suffixLabel': 'Suffix Terminator',
+  'settings.scanner.suffixEnterOrTab': 'Enter or Tab (Universal Default)',
+  'settings.scanner.suffixEnter': 'Enter Only',
+  'settings.scanner.suffixTab': 'Tab Only',
+  'settings.scanner.suffixNone': 'None (Timeout Burst)',
+  'settings.scanner.minLenLabel': 'Min Barcode Length',
+  'settings.scanner.debounceLabel': 'Duplicate Debounce (ms)',
+  'settings.scanner.caseLabel': 'Case Normalization',
+  'settings.scanner.caseUpper': 'UPPERCASE (Standard for AWBs)',
+  'settings.scanner.caseLower': 'lowercase',
+  'settings.scanner.casePreserve': 'Preserve Original Case',
+  'settings.scanner.stripNoiseLabel': 'Strip AIM Symbology & Control Noise',
+  'settings.scanner.stripNoiseHint':
+    'Cleans ]C1 headers, invisible control bytes, and whitespace',
+  'settings.sound.title': 'Scanner sounds',
+  'settings.sound.sub': 'Beeps for scan · start · saved · flag',
+  'settings.sound.enableLabel': 'Enable audio feedback',
+  'settings.sound.enableHint':
+    'Loud, distinct beeps so packers never have to look at the screen',
+  'settings.recorder.title': 'Recorder limits & preferences',
+  'settings.recorder.sub': 'Target size and duration safeguard (user-configured packaging limits)',
+  'settings.recorder.targetSizeLabel': 'Target video size (MB)',
+  'settings.recorder.targetSizeUnit': 'MB preferred target',
+  'settings.recorder.targetSizeHint':
+    'Packaging target size preference. No marketplace size limits are claimed.',
+  'settings.recorder.maxDurationLabel': 'Max recording duration safeguard',
+  'settings.recorder.maxDurationUnit': 'minutes (auto-stops unattended recordings)',
+  'settings.recorder.maxDurationHint':
+    'Automatically stops and preserves recording if a parcel station is left open.',
+  'settings.claimWindows.title': 'Marketplace claim filing windows',
+  'settings.claimWindows.sub':
+    'Dispute deadline hours per marketplace. All default values require verification.',
+  'settings.claimWindows.note':
+    'Dispute filing windows for bad/damaged returns. Custom hours override defaults in ClaimRadar countdown timers immediately.',
+  'settings.claimWindows.customBadge': 'Custom',
+  'settings.claimWindows.officialHelp': 'Official seller help',
+  'settings.claimWindows.noOfficialLink': 'No official link',
+  'settings.claimWindows.defaultHours': 'Default: {hours}h',
+  'settings.claimWindows.hoursLabel': '{name} claim window hours',
+  'settings.claimWindows.hoursUnit': 'hours',
+  'settings.claimWindows.resetOneAria': 'Reset {name} to default',
+  'settings.claimWindows.resetOneTitle': 'Reset to default',
+  'settings.claimWindows.resetAll': 'Reset all claim windows to default',
+  'settings.claimWindows.toastUpdated': 'Claim window updated',
+  'settings.claimWindows.toastUpdatedBody':
+    '{name} set to {hours} hours. Existing claims recalculated.',
+  'settings.claimWindows.toastResetOne': 'Claim window reset',
+  'settings.claimWindows.toastResetOneBody':
+    '{name} restored to default. Existing claims recalculated.',
+  'settings.claimWindows.toastResetAll': 'All claim windows reset to defaults',
+  'settings.data.title': 'Data & backups',
+  'settings.data.sub': 'Local records — media stays on disk',
+  'settings.data.exportJson': 'Export JSON backup',
+  'settings.data.wipeDb': 'Wipe database',
+  'settings.data.wipeConfirm':
+    'Wipe ALL {brand} data on this PC (labels, recordings index, claims, license)? Media files on disk are kept.',
+  'settings.data.wipeHint':
+    'Wiping clears the label memory and claim queue — export a backup first.',
+  'settings.data.backupExported': 'Backup exported',
+  'settings.data.backupExportedBody': 'All metadata (no media) as JSON.',
+  'settings.tour.title': 'Walkthrough & setup guide',
+  'settings.tour.sub':
+    'Replay the 1-minute guided tour or reconfigure marketplaces, vault, and scanner',
+  'settings.tour.body':
+    'Anyone using this station later can take the quick tour or run the 3-step setup guide anytime.',
+  'settings.tour.startButton': 'Take 1-min tour',
+  'settings.tour.restartButton': 'Restart onboarding',
+  'settings.telemetry.title': 'Anonymous product analytics & error reporting',
+  'settings.telemetry.sub': 'Strictly opt-in. Zero personal data, zero AWBs, zero order IDs, zero SKUs',
+  'settings.telemetry.toggleLabel':
+    'Share anonymous milestone statistics & scrubbed error reports',
+  'settings.telemetry.toggleHint': 'Helps improve {brand} reliability. Disabled by default.',
+  'settings.telemetry.enabledTitle': 'Analytics & error reporting enabled',
+  'settings.telemetry.disabledTitle': 'Analytics & error reporting disabled',
+  'settings.telemetry.enabledBody':
+    'Only 5 milestone events and scrubbed error messages will be shared.',
+  'settings.telemetry.disabledBody': 'Private mode active. Zero telemetry is transmitted.',
+  'settings.telemetry.collectedHeading': 'What is collected (only when enabled):',
+  'settings.telemetry.collectedMilestonesLabel': 'Only 5 milestone events:',
+  'settings.telemetry.collectedMilestonesBody':
+    'Onboarding completed, first label export, first recording saved, paywall viewed, purchase started.',
+  'settings.telemetry.collectedErrorsLabel': 'Scrubbed error reports:',
+  'settings.telemetry.collectedErrorsBody':
+    'Stack traces with all tracking numbers (AWBs), order IDs, SKUs, and file paths completely redacted.',
+  'settings.telemetry.neverHeading': 'What is NEVER collected or uploaded:',
+  'settings.telemetry.neverLabels': 'No shipping labels, PDFs, or customer addresses.',
+  'settings.telemetry.neverMedia':
+    'No packing or unboxing videos or photos (files write strictly to your hard drive).',
+  'settings.telemetry.neverPii': 'No personal names, phone numbers, or email addresses.',
+  'settings.legal.title': 'Legal & Support',
+  'settings.legal.sub': 'Privacy, terms, refunds & technical help — strictly transparent',
+  'settings.legal.privacy': 'Privacy Policy (Zero-Cloud)',
+  'settings.legal.terms': 'Terms of Service',
+  'settings.legal.refund': 'Refund & Cancellation',
+  'settings.legal.support': 'Support & Diagnostics',
+  'settings.legal.hint':
+    'Need urgent setup help or troubleshooting? Open Support for direct WhatsApp and zero-PII diagnostic reports.',
+  'settings.about.title': 'About',
+  'settings.about.summary':
+    'Local-first desktop app built for Indian e-commerce sellers. Crop labels, record uncut barcode-verified packing videos, and track return claim deadlines — all on this PC.',
+  'settings.about.installPrefix': 'Install as an app:',
+  'settings.about.installSteps': 'Chrome → ⋮ → Install {brand}…',
+  'settings.about.installSuffix': 'Works fully offline after the first load.',
+  'settings.about.storageLine': 'Storage: Local disk vault & browser database',
+  'settings.about.zeroServer': '₹0 server cost',
+  'settings.about.techDisclosure': 'Technical diagnostics',
+  'settings.about.techStack':
+    'Engine stack: PDF processing via pdfjs + pdf-lib, barcode scanning via native BarcodeDetector with ZXing fallback, video recording via canvas compositing + MediaRecorder (~1.2 Mbps), storage via IndexedDB + File System Access API.',
+  'settings.about.techPairingEnv':
+    'Optional phone pairing build flags: VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY (Supabase Realtime broadcast). Status: {status}.',
+  'settings.about.techPairingConfigured': 'configured',
+  'settings.about.techPairingUnset': 'not set'
 };
 
 export type I18nKey = keyof typeof en;

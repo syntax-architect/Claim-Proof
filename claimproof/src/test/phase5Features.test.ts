@@ -39,7 +39,8 @@ describe('weightDisputePdf generator', () => {
       actualGrams: 400,
       billedGrams: 1500,
       divisor: 5000,
-      ratePer500gPaise: 4000,
+      billingSlabGrams: 500,
+      ratePerSlabPaise: 4000,
       sha256: 'b'.repeat(64)
     });
     expect(bytes.byteLength).toBeGreaterThan(800);

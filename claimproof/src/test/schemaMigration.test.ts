@@ -64,8 +64,8 @@ describe('Dexie Schema V3 -> V4 Migration for Claim Kit Fields', () => {
     const currentDb = new SabootDB(TEST_DB_NAME);
     await currentDb.open();
 
-    // 4. Verify that schema version is 4 and data was migrated without loss
-    expect(currentDb.verno).toBe(4);
+    // 4. Verify that schema version is at least 4 and data was migrated without loss
+    expect(currentDb.verno).toBeGreaterThanOrEqual(4);
 
     const migratedClaim = await currentDb.claims.get(Number(insertedId));
     expect(migratedClaim).toBeDefined();

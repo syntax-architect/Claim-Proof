@@ -214,3 +214,16 @@ export function hasPaymentLink(
 ): boolean {
   return Boolean(getPaymentUrl(planId, interval, env));
 }
+
+/**
+ * Returns true only when GST invoicing / input tax credit claims are explicitly
+ * enabled via `VITE_GST_INVOICING_ENABLED=true` (after a live GSTIN is configured).
+ * Defaults strictly to `false`.
+ */
+export function isGstInvoicingEnabled(
+  env: Record<string, string | undefined> = (typeof import.meta !== 'undefined' &&
+    (import.meta.env as unknown as Record<string, string | undefined>)) ||
+    {}
+): boolean {
+  return String(env.VITE_GST_INVOICING_ENABLED ?? '').trim().toLowerCase() === 'true';
+}

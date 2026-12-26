@@ -296,7 +296,7 @@ export default function SettingsPage() {
           sub="Where {AWB}_Video.mp4 and photo collages are written"
         >
           <div className="glass-soft flex flex-col gap-3 p-4">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-2 text-sm text-slate-300">
                 <StatusDot tone={vaultStatus === 'connected' ? 'proof' : 'warn'} />
                 {vaultStatus === 'connected'
@@ -310,6 +310,7 @@ export default function SettingsPage() {
               <Button
                 variant={vaultStatus === 'connected' ? 'secondary' : 'primary'}
                 size="sm"
+                className="w-full whitespace-nowrap sm:w-auto"
                 icon={FolderCheck}
                 loading={connecting}
                 onClick={() => void onConnectVault()}
@@ -389,13 +390,14 @@ export default function SettingsPage() {
           sub="Configure keyboard-wedge guns, suffix terminators, and duplicate debounce"
         >
           <div className="glass-soft flex flex-col gap-3 p-4">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="text-xs text-slate-300">
                 Supports rapid USB laser guns, Bluetooth wedges, and phone/webcam scanning.
               </div>
               <Button
                 variant="secondary"
                 size="sm"
+                className="w-full whitespace-nowrap sm:w-auto"
                 icon={ScanBarcode}
                 onClick={() => navigateTo('scanner-test')}
               >

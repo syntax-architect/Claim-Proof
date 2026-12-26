@@ -424,8 +424,8 @@ export default function VaultPage() {
           </Stagger>
 
           <Card className="overflow-hidden">
-            <div className="flex flex-wrap items-center gap-3 border-b border-line p-4">
-              <div className="glass-soft flex min-w-0 flex-1 items-center gap-2 px-3 py-2">
+            <div className="flex flex-col gap-3 border-b border-line p-4 sm:flex-row sm:flex-wrap sm:items-center">
+              <div className="glass-soft flex w-full min-w-0 items-center gap-2 px-3 py-2 sm:w-auto sm:flex-1">
                 <Search className="h-3.5 w-3.5 shrink-0 text-slate-500" />
                 <input
                   value={search}

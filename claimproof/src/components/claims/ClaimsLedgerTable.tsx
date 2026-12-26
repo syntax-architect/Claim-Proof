@@ -224,7 +224,7 @@ export function ClaimsLedgerTable({ claims, onRefresh, className }: ClaimsLedger
         </div>
 
         {/* Buttons */}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <input
             type="file"
             ref={fileInputRef}
@@ -236,6 +236,7 @@ export function ClaimsLedgerTable({ claims, onRefresh, className }: ClaimsLedger
           <Button
             variant="secondary"
             size="sm"
+            className="flex-1 whitespace-nowrap sm:flex-initial"
             icon={Upload}
             onClick={() => fileInputRef.current?.click()}
             aria-label="Import CSV"
@@ -245,6 +246,7 @@ export function ClaimsLedgerTable({ claims, onRefresh, className }: ClaimsLedger
           <Button
             variant="secondary"
             size="sm"
+            className="flex-1 whitespace-nowrap sm:flex-initial"
             icon={Download}
             onClick={handleExportCSV}
             aria-label="Export CSV"
@@ -254,6 +256,7 @@ export function ClaimsLedgerTable({ claims, onRefresh, className }: ClaimsLedger
           <Button
             variant="primary"
             size="sm"
+            className="w-full whitespace-nowrap sm:w-auto"
             icon={Plus}
             onClick={() => {
               setEditClaim(null);

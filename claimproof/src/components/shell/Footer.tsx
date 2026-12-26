@@ -18,42 +18,42 @@ export default function Footer({ navigate }: { navigate?: (r: Route) => void }) 
 
   return (
     <footer className="mt-auto border-t border-line bg-ink-950/80 backdrop-blur-xl">
-      <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
+      <div className="mx-auto w-full max-w-7xl px-4 py-5 sm:px-6 sm:py-8 lg:px-8">
+        <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between md:gap-6">
           {/* Brand & Architecture */}
           <div className="space-y-2">
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
               <Logo />
-              <span className="rounded-full border border-proof-500/30 bg-proof-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-proof-300">
+              <span className="rounded-full border border-proof-500/30 bg-proof-500/10 px-2.5 py-0.5 text-[10px] font-semibold text-proof-300 sm:text-[11px]">
                 Local-First Storage
               </span>
             </div>
-            <p className="text-xs text-slate-400 max-w-md leading-relaxed">
+            <p className="max-w-md text-xs leading-relaxed text-slate-400">
               Zero-cloud shipping label cropper &amp; barcode-verified packing proof studio for
               Indian e-commerce merchants. Videos and labels stay on your computer.
             </p>
-            <div className="flex items-center gap-3 text-[11px] text-slate-500">
-              <span className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-slate-500 sm:gap-3">
+              <span className="flex items-center gap-1 whitespace-nowrap">
                 <StatusDot tone="proof" /> Offline-Ready
               </span>
-              <span>·</span>
-              <span className="flex items-center gap-1">
+              <span className="hidden sm:inline">·</span>
+              <span className="flex items-center gap-1 whitespace-nowrap">
                 <HardDrive className="h-3 w-3 text-slate-400" /> Direct Disk Vault
               </span>
-              <span>·</span>
-              <span className="flex items-center gap-1">
+              <span className="hidden sm:inline">·</span>
+              <span className="flex items-center gap-1 whitespace-nowrap">
                 <Lock className="h-3 w-3 text-slate-400" /> ₹0 Server Cost
               </span>
             </div>
           </div>
 
           {/* Quick Links & Legal */}
-          <div className="flex flex-col gap-4 sm:flex-row sm:gap-8">
-            <div className="space-y-2">
+          <div className="grid grid-cols-2 gap-6 sm:flex sm:flex-row sm:gap-8">
+            <div className="space-y-1.5 sm:space-y-2">
               <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">
                 Studio
               </div>
-              <ul className="space-y-2 text-xs text-slate-400">
+              <ul className="space-y-1 text-xs text-slate-400 sm:space-y-2">
                 <li>
                   <a
                     href="#/labels"
@@ -147,11 +147,11 @@ export default function Footer({ navigate }: { navigate?: (r: Route) => void }) 
               </ul>
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-1.5 sm:space-y-2">
               <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">
                 Legal &amp; Trust
               </div>
-              <ul className="space-y-2 text-xs text-slate-400">
+              <ul className="space-y-1 text-xs text-slate-400 sm:space-y-2">
                 <li>
                   <a
                     href="#/privacy"
@@ -207,7 +207,7 @@ export default function Footer({ navigate }: { navigate?: (r: Route) => void }) 
           </div>
         </div>
 
-        <div className="mt-8 border-t border-line/60 pt-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-600">
+        <div className="mt-5 flex flex-col items-center justify-between gap-1.5 border-t border-line/60 pt-3.5 text-center text-[11px] text-slate-600 sm:mt-8 sm:flex-row sm:gap-2 sm:pt-4 sm:text-left">
           <div>
             © {new Date().getFullYear()} {BRAND.domain} · All rights reserved. Indian E-Commerce
             Packing Proof Suite.

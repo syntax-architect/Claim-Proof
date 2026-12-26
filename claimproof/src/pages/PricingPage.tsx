@@ -332,12 +332,12 @@ export default function PricingPage() {
 
       {/* Billing Interval Switcher */}
       <div className="flex flex-col items-center justify-center gap-2 pt-2">
-        <div className="inline-flex rounded-xl border border-line bg-ink-900/90 p-1">
+        <div className="inline-flex w-full max-w-md flex-col rounded-xl border border-line bg-ink-900/90 p-1 sm:w-auto sm:max-w-none sm:flex-row">
           <button
             type="button"
             onClick={() => setInterval('monthly')}
             className={cn(
-              'rounded-lg px-5 py-2 text-xs font-semibold transition-all',
+              'whitespace-nowrap rounded-lg px-5 py-2 text-xs font-semibold transition-all',
               interval === 'monthly'
                 ? 'bg-ink-800 text-white shadow-sm ring-1 ring-line-bright'
                 : 'text-slate-400 hover:text-slate-200'
@@ -349,16 +349,16 @@ export default function PricingPage() {
             type="button"
             onClick={() => setInterval('annual')}
             className={cn(
-              'relative flex items-center gap-2 rounded-lg px-5 py-2 text-xs font-semibold transition-all',
+              'relative flex flex-wrap items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-all sm:flex-nowrap sm:px-5',
               interval === 'annual'
                 ? 'bg-proof-500/25 text-proof-700 dark:text-white shadow-sm ring-1 ring-proof-400/60'
                 : 'text-slate-400 hover:text-slate-200'
             )}
           >
-            <Sparkles className="h-3.5 w-3.5 text-proof-400" />
-            <span>Annual Pass</span>
-            <span className="rounded bg-proof-600 text-on-accent px-1.5 py-0.5 text-[10px] font-bold shadow-xs">
-              SAVE UP TO 40% (4 MONTHS FREE)
+            <Sparkles className="h-3.5 w-3.5 shrink-0 text-proof-400" />
+            <span className="whitespace-nowrap">Annual Pass</span>
+            <span className="whitespace-nowrap rounded bg-proof-600 px-1.5 py-0.5 text-[10px] font-bold text-on-accent shadow-xs">
+              SAVE UP TO 40%
             </span>
           </button>
         </div>

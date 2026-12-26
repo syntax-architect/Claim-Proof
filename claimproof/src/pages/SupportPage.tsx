@@ -185,11 +185,12 @@ export default function SupportPage({ navigate }: { navigate: (r: Route) => void
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center">
             <Badge tone="proof">Zero Personal Data Collected</Badge>
             <Button
               variant="primary"
               size="sm"
+              className="w-full whitespace-nowrap sm:w-auto"
               icon={copied ? Check : Copy}
               loading={copying}
               onClick={() => void handleCopyDiagnostics()}

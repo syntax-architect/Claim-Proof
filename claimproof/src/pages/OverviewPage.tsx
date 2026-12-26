@@ -79,13 +79,28 @@ function PipelineCard({
       : accent === 'danger'
         ? 'border-danger-500/25 bg-danger-500/12 text-danger-300'
         : 'border-info-500/25 bg-info-500/12 text-info-300';
+  const topBar =
+    accent === 'proof'
+      ? 'via-proof-400/50'
+      : accent === 'danger'
+        ? 'via-danger-400/50'
+        : 'via-info-400/50';
   return (
-    <Card hover className="group relative flex flex-col p-5">
+    <Card hover className="group relative flex h-full flex-col overflow-hidden p-5">
+      <div
+        aria-hidden="true"
+        className={cn(
+          'pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent to-transparent opacity-60 transition-opacity duration-300 group-hover:opacity-100',
+          topBar
+        )}
+      />
       <div className="flex items-start justify-between">
-        <div className={`flex h-10 w-10 items-center justify-center rounded-xl border ${chip}`}>
+        <div
+          className={`flex h-10 w-10 items-center justify-center rounded-xl border shadow-inner transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-105 ${chip}`}
+        >
           <Icon className="h-5 w-5" />
         </div>
-        <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-600">
+        <span className="rounded-md border border-line bg-ink-800/70 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">
           {step}
         </span>
       </div>
@@ -374,30 +389,32 @@ export default function OverviewPage({ navigate }: { navigate: (r: Route) => voi
       />
 
       {/* ── Hero ─────────────────────────────────────────────────── */}
-      <Card className="relative overflow-hidden">
-        <div className="grid-bg absolute inset-0 opacity-70" />
+      <Card className="card-specular relative overflow-hidden border-line-bright/70">
+        <div className="grid-bg absolute inset-0 opacity-60" />
         {/* Brand seal watermark — replaces the generic drifting gradient blob */}
         <LogoMark
-          size={340}
-          className="pointer-events-none absolute -right-16 -top-20 opacity-[0.07] sm:-right-10"
+          size={360}
+          className="pointer-events-none absolute -right-16 -top-20 opacity-[0.075] sm:-right-10"
         />
-        <div className="relative p-7 sm:p-9">
+        <div className="relative p-5 sm:p-10">
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone="proof">LOCAL-FIRST · ₹0 SERVER</Badge>
             <Badge tone="outline">Meesho, Flipkart, Amazon &amp; AJIO</Badge>
           </div>
-          <h1 className="mt-4 font-display text-3xl font-bold tracking-tight text-white sm:text-[2.6rem] sm:leading-[1.1]">
-            {greeting()}, seller. <span className="text-proof-300">Every parcel, proven.</span>
+          <h1 className="mt-4 font-display text-3xl font-bold tracking-tight text-white sm:text-[2.7rem] sm:leading-[1.08]">
+            {greeting()}, seller.{' '}
+            <span className="text-gradient-gold">Every parcel, proven.</span>
           </h1>
           <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-slate-400">
             Crop labels to thermal size, record uncut barcode-verified packing videos, and beat
             every 72-hour and 14-day claim window. All on this PC, free to start.
           </p>
-          <div className="mt-6 flex flex-wrap gap-3">
+          <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             <Button
               variant="primary"
               size="lg"
               icon={ScanBarcode}
+              className="w-full sm:w-auto"
               onClick={() => navigate('labels')}
               onMouseEnter={() => prefetchRoute('labels')}
               onFocus={() => prefetchRoute('labels')}
@@ -408,12 +425,27 @@ export default function OverviewPage({ navigate }: { navigate: (r: Route) => voi
               variant="outline"
               size="lg"
               icon={Video}
+              className="w-full sm:w-auto"
               onClick={() => navigate('recorder')}
               onMouseEnter={() => prefetchRoute('recorder')}
               onFocus={() => prefetchRoute('recorder')}
             >
               Open AWB Recorder
             </Button>
+          </div>
+          <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line/70 pt-4 text-xs text-slate-500">
+            <span className="inline-flex items-center gap-1.5">
+              <CheckCircle2 className="h-3.5 w-3.5 text-proof-400" />
+              100% on-device vault
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <CheckCircle2 className="h-3.5 w-3.5 text-proof-400" />
+              Burnt-in IST timestamps
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <CheckCircle2 className="h-3.5 w-3.5 text-proof-400" />
+              Works completely offline
+            </span>
           </div>
         </div>
       </Card>

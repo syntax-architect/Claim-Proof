@@ -72,7 +72,7 @@ function NavItem({
       {active && (
         <span className="absolute left-0 top-1/2 h-5 w-0.5 -translate-y-1/2 rounded-full bg-proof-400 shadow-[0_0_8px_rgba(201,164,92,0.45)]" />
       )}
-      <Icon className="relative z-10 h-4.5 w-4.5 shrink-0" />
+      <Icon className="relative z-10 h-4.5 w-4.5 shrink-0 transition-colors duration-150 group-hover:text-proof-300" />
       <span className="relative z-10 flex-1 truncate text-left">{entry.label}</span>
       {entry.badge !== undefined && entry.badge > 0 && (
         <span className="relative z-10">
@@ -141,7 +141,7 @@ export default function Sidebar({
 
   return (
     <aside className="hidden w-60 shrink-0 flex-col border-r border-line bg-ink-900/60 px-3 py-5 backdrop-blur-xl md:flex">
-      <div className="px-3 pb-6">
+      <div className="mb-5 border-b border-line/70 px-3 pb-5">
         <Logo />
       </div>
 
@@ -222,35 +222,42 @@ export function MobileNav({ route, navigate }: { route: Route; navigate: (r: Rou
     { route: 'claims', label: getLabel('claims'), icon: Radar },
     { route: 'money', label: ROUTE_LABELS.money, icon: IndianRupee },
     { route: 'vault', label: getLabel('vault'), icon: FolderArchive },
+    { route: 'verify', label: getLabel('verify'), icon: ShieldCheck },
     { route: 'pricing', label: getLabel('pricing'), icon: IndianRupee },
     { route: 'settings', label: getLabel('settings'), icon: Settings }
   ];
   return (
-    <div className="no-scrollbar flex gap-1 overflow-x-auto border-b border-line bg-ink-900 px-3 py-2 md:hidden">
-      {entries.map(({ route: r, label, icon: Icon }) => (
-        <button
-          key={r}
-          type="button"
-          onClick={() => navigate(r)}
-          onMouseEnter={() => prefetchRoute(r)}
-          onFocus={() => prefetchRoute(r)}
-          aria-current={route === r ? 'page' : undefined}
-          className={cn(
-            'relative flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors',
-            route === r ? 'text-proof-300' : 'text-slate-400'
-          )}
-        >
-          {route === r && (
-            <motion.span
-              layoutId="mobile-sidebar-active-gold-indicator"
-              className="absolute inset-0 rounded-lg border border-proof-400/40 bg-proof-500/10 shadow-[0_0_10px_rgba(201,164,92,0.15)]"
-              transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-            />
-          )}
-          <Icon className="relative z-10 h-3.5 w-3.5" />
-          <span className="relative z-10">{label}</span>
-        </button>
-      ))}
+    <div className="relative border-b border-line bg-ink-900 md:hidden">
+      <div className="no-scrollbar flex gap-1.5 overflow-x-auto px-3 py-2 pr-8">
+        {entries.map(({ route: r, label, icon: Icon }) => (
+          <button
+            key={r}
+            type="button"
+            onClick={() => navigate(r)}
+            onMouseEnter={() => prefetchRoute(r)}
+            onFocus={() => prefetchRoute(r)}
+            aria-current={route === r ? 'page' : undefined}
+            className={cn(
+              'relative flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium transition-colors',
+              route === r ? 'text-proof-300' : 'text-slate-400 active:bg-ink-800/70'
+            )}
+          >
+            {route === r && (
+              <motion.span
+                layoutId="mobile-sidebar-active-gold-indicator"
+                className="absolute inset-0 rounded-lg border border-proof-400/40 bg-proof-500/10 shadow-[0_0_10px_rgba(201,164,92,0.15)]"
+                transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+              />
+            )}
+            <Icon className="relative z-10 h-3.5 w-3.5 shrink-0" />
+            <span className="relative z-10">{label}</span>
+          </button>
+        ))}
+      </div>
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-ink-900 to-transparent"
+      />
     </div>
   );
 }

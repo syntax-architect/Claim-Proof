@@ -1740,10 +1740,10 @@ export function VideoRecorderStation({ className }: { className?: string }) {
                 <div className="absolute bottom-16 left-4 h-7 w-7 border-b-2 border-l-2 border-proof-400/60" />
                 <div className="absolute bottom-16 right-4 h-7 w-7 border-b-2 border-r-2 border-proof-400/60" />
                 <ScanLine className="h-9 w-9 animate-rec-pulse text-success-300" />
-                <div className="mt-4 font-display text-xl font-bold tracking-[0.2em] text-slate-50">
+                <div className="mt-4 px-6 font-display text-lg font-bold tracking-[0.14em] text-slate-800 dark:text-slate-50 sm:px-0 sm:text-xl sm:tracking-[0.2em]">
                   {returnMode ? 'RETURN UNBOXING SCAN' : 'WAITING FOR SCAN'}
                 </div>
-                <div className="mt-2 font-mono text-xs text-slate-400">
+                <div className="mt-2 max-w-[260px] px-4 font-mono text-xs leading-relaxed text-slate-500 dark:text-slate-400 sm:max-w-none sm:px-0">
                   {returnMode
                     ? 'Scan returned parcel AWB barcode to start guided unboxing'
                     : 'Scan an AWB barcode — or type it below and press Enter'}
@@ -1865,7 +1865,7 @@ export function VideoRecorderStation({ className }: { className?: string }) {
                     data-scansink="true"
                     aria-label="Scan or type AWB barcode"
                     placeholder="Scan / type AWB then Enter"
-                    className="min-w-0 flex-1 bg-transparent font-mono text-sm uppercase tracking-wider text-white placeholder:normal-case placeholder:tracking-normal placeholder:text-slate-600 focus:outline-none"
+                    className="min-w-0 flex-1 bg-transparent font-mono text-sm uppercase tracking-wider text-white placeholder:normal-case placeholder:tracking-normal placeholder:text-slate-600 focus:outline-none focus-visible:outline-none"
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') {
                         const value = (e.target as HTMLInputElement).value;

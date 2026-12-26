@@ -363,13 +363,26 @@ export function StatCard({
       ? Math.min(100, Math.round((progress.value / progress.max) * 100))
       : null;
   return (
-    <Card hover className={cn('relative overflow-hidden p-5', className)}>
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+    <Card hover className={cn('group relative overflow-hidden p-4 sm:p-5', className)}>
+      <div
+        aria-hidden="true"
+        className={cn(
+          'pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full opacity-0 blur-2xl transition-opacity duration-300 group-hover:opacity-100',
+          tone === 'danger'
+            ? 'bg-danger-500/15'
+            : tone === 'warn'
+              ? 'bg-warn-500/15'
+              : tone === 'info'
+                ? 'bg-info-500/15'
+                : 'bg-proof-500/15'
+        )}
+      />
+      <div className="relative flex items-start justify-between gap-2 sm:gap-3">
+        <div className="min-w-0">
+          <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500 sm:text-[11px] sm:tracking-[0.14em]">
             {label}
           </div>
-          <div className="mt-2 font-display text-3xl font-bold tracking-tight text-white mono-tabular">
+          <div className="mt-1.5 font-display text-2xl font-bold tracking-tight text-white mono-tabular sm:mt-2 sm:text-3xl">
             {typeof value === 'number' ? <CountUp value={value} /> : value}
             {suffix && <span className="ml-1 text-lg font-semibold text-slate-400">{suffix}</span>}
           </div>
@@ -377,15 +390,15 @@ export function StatCard({
         </div>
         <div
           className={cn(
-            'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border',
+            'flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border shadow-inner transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-105 sm:h-10 sm:w-10',
             t.chip
           )}
         >
-          <Icon className="h-5 w-5" />
+          <Icon className="h-4 w-4 sm:h-5 sm:w-5" />
         </div>
       </div>
       {pct !== null && (
-        <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-ink-700">
+        <div className="relative mt-4 h-1.5 overflow-hidden rounded-full bg-ink-700">
           <div
             className={cn(
               'h-full rounded-full bg-gradient-to-r transition-all duration-700',
@@ -560,7 +573,12 @@ export function Segmented<T extends string>({
 }) {
   const segId = useId();
   return (
-    <div className={cn('glass-soft inline-flex items-center gap-1 p-1', className)}>
+    <div
+      className={cn(
+        'glass-soft no-scrollbar inline-flex max-w-full items-center gap-1 overflow-x-auto p-1',
+        className
+      )}
+    >
       {options.map((opt) => {
         const active = value === opt.value;
         return (
@@ -569,7 +587,7 @@ export function Segmented<T extends string>({
             type="button"
             onClick={() => onChange(opt.value)}
             className={cn(
-              'relative rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors duration-150',
+              'relative shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors duration-150',
               active ? 'text-white' : 'text-slate-400 hover:text-slate-200'
             )}
           >
@@ -1026,26 +1044,33 @@ export function PageHeader({
   className?: string;
 }) {
   return (
-    <div className={cn('flex flex-wrap items-center justify-between gap-4', className)}>
-      <div className="flex items-center gap-3.5">
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-proof-500/25 bg-proof-500/12 text-proof-300">
+    <div
+      className={cn(
+        'flex flex-col items-start gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4',
+        className
+      )}
+    >
+      <div className="flex min-w-0 items-center gap-3 sm:gap-3.5">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-proof-500/30 bg-proof-500/12 text-proof-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] sm:h-11 sm:w-11">
           <Icon className="h-5 w-5" />
         </div>
-        <div>
-          <h1 className="font-display text-[22px] font-bold leading-tight tracking-tight text-white">
+        <div className="min-w-0">
+          <h1 className="font-display text-xl font-bold leading-tight tracking-tight text-white sm:text-[23px]">
             {title}
           </h1>
-          {subtitle && <div className="mt-0.5 text-sm text-slate-400">{subtitle}</div>}
+          {subtitle && <div className="mt-0.5 text-sm leading-snug text-slate-400">{subtitle}</div>}
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {kicker && (
-          <span className="rounded-md border border-line bg-ink-800/60 px-2 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">
-            {kicker}
-          </span>
-        )}
-        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
-      </div>
+      {(kicker || actions) && (
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          {kicker && (
+            <span className="rounded-md border border-line bg-ink-800/60 px-2 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">
+              {kicker}
+            </span>
+          )}
+          {actions && <div className="flex max-w-full flex-wrap items-center gap-2">{actions}</div>}
+        </div>
+      )}
     </div>
   );
 }
@@ -1271,7 +1296,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 animate={{ opacity: 1, x: 0, scale: 1 }}
                 exit={{ opacity: 0, x: 24, scale: 0.98 }}
                 transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-                className="glass pointer-events-auto flex items-start gap-3 border-line-bright bg-ink-900/95 p-3.5 shadow-xl"
+                className={cn(
+                  'glass pointer-events-auto flex items-start gap-3 border-l-2 border-line-bright bg-ink-900/95 p-3.5 shadow-xl',
+                  t.tone === 'success'
+                    ? 'border-l-proof-400'
+                    : t.tone === 'error'
+                      ? 'border-l-danger-400'
+                      : t.tone === 'warn'
+                        ? 'border-l-warn-400'
+                        : 'border-l-info-400'
+                )}
               >
                 <Icon
                   className={cn('mt-0.5 h-4.5 w-4.5 shrink-0', TOAST_STYLES[t.tone].split(' ')[1])}

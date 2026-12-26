@@ -33,7 +33,7 @@ import {
   startWalkthroughTour
 } from '../../services/onboardingService';
 import { BRAND } from '../../config/brand';
-import { Badge, Logo, StatusDot } from '../ui';
+import { Badge, Kbd, Logo, LogoMark, StatusDot } from '../ui';
 import { useI18n, type I18nKey } from '../../lib/i18n';
 import { LiveClock } from './LiveClock';
 
@@ -131,10 +131,11 @@ export default function TopBar({ route }: { route: Route }) {
 
   return (
     <header className="border-b border-line bg-ink-950/95 backdrop-blur-xl">
-      <div className="mx-auto flex h-14 w-full max-w-7xl items-center gap-3 px-4 sm:px-6">
-        <div className="flex min-w-0 items-center gap-3">
+      <div className="mx-auto flex h-14 w-full max-w-7xl items-center gap-2 px-3 sm:gap-3 sm:px-6">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
           <div className="md:hidden">
-            <Logo />
+            <LogoMark size={30} className="sm:hidden" />
+            <Logo className="hidden sm:flex" />
           </div>
           <div className="hidden min-w-0 md:block">
             <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-proof-300">
@@ -144,16 +145,16 @@ export default function TopBar({ route }: { route: Route }) {
           </div>
         </div>
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={() => window.dispatchEvent(new CustomEvent('cp-open-search'))}
-            className="glass-soft hidden h-9 items-center gap-2 px-3 text-slate-400 transition-colors hover:text-slate-200 md:flex"
+            className="glass-soft hidden h-9 min-w-[190px] items-center gap-2 px-3 text-slate-400 transition-colors hover:border-line-bright hover:text-slate-200 md:flex"
             title={t('topbar.searchTooltip')}
           >
-            <Search className="h-3.5 w-3.5" />
-            <span className="text-xs">{t('topbar.search')}</span>
-            <span className="font-mono text-[10px] text-slate-500">⌃K</span>
+            <Search className="h-3.5 w-3.5 shrink-0" />
+            <span className="flex-1 text-left text-xs">{t('topbar.search')}</span>
+            <Kbd>⌃K</Kbd>
           </button>
           <button
             type="button"
@@ -350,7 +351,7 @@ export default function TopBar({ route }: { route: Route }) {
           <button
             type="button"
             onClick={() => navigateTo('pricing')}
-            className="glass-soft flex items-center gap-2 px-3 py-1.5 transition-colors hover:border-line-bright"
+            className="glass-soft flex h-9 shrink-0 items-center gap-1.5 px-2.5 transition-colors hover:border-line-bright sm:h-auto sm:gap-2 sm:px-3 sm:py-1.5"
             title="License"
           >
             <StatusDot tone={license.plan === 'free' ? 'warn' : 'proof'} />

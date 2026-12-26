@@ -98,11 +98,12 @@ export function StorageProtectionCard({ compact = false }: { compact?: boolean }
             </div>
           </div>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto">
           <Button
             variant="ghost"
             size="xs"
             icon={RefreshCw}
+            className="h-9 w-9 sm:h-7 sm:w-auto"
             onClick={() => void refresh()}
             aria-label={t('storage.refreshButton')}
           />
@@ -112,6 +113,7 @@ export function StorageProtectionCard({ compact = false }: { compact?: boolean }
               size="xs"
               icon={Lock}
               loading={requesting}
+              className="h-9 flex-1 sm:h-7 sm:flex-initial"
               onClick={() => void handleProtect()}
               data-testid="storage-protect-button"
             >

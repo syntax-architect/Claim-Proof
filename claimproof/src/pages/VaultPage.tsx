@@ -345,11 +345,12 @@ export default function VaultPage() {
                 evidence collages will be saved directly into dated subfolders on your hard drive.
               </div>
             </div>
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto">
               <Button
                 variant="primary"
                 size="sm"
                 icon={FolderArchive}
+                className="w-full sm:w-auto"
                 onClick={() => void handleConnectVault()}
               >
                 Connect vault folder
@@ -373,11 +374,12 @@ export default function VaultPage() {
                 {t('storage.permissionNeededBody')}
               </div>
             </div>
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto">
               <Button
                 variant="primary"
                 size="sm"
                 icon={FolderArchive}
+                className="w-full sm:w-auto"
                 onClick={() => void handleConnectVault()}
               >
                 {t('storage.reconnectButton')}

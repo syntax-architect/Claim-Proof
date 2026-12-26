@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { AlertCircle, CheckCircle2, HelpCircle, IndianRupee, Percent, Plus } from 'lucide-react';
 import { db, getSetting, setSetting } from '../db/schema';
@@ -40,7 +40,8 @@ export default function MoneyPage({ navigate: _navigate }: { navigate?: (route: 
   const [isNewClaimOpen, setIsNewClaimOpen] = useState(false);
 
   // Load claims live from Dexie
-  const claims = useLiveQuery(() => db.claims.toArray(), [], []) ?? [];
+  const claimsQuery = useLiveQuery(() => db.claims.toArray(), []);
+  const claims = useMemo(() => claimsQuery ?? [], [claimsQuery]);
 
   // Load user-entered plan cost
   useEffect(() => {
@@ -87,12 +88,18 @@ export default function MoneyPage({ navigate: _navigate }: { navigate?: (route: 
     }
   };
 
-  // Filter claims based on date filter
-  const filteredClaims = filterClaimsByDate(claims, dateFilter);
-  const totals = computeLedgerTotals(filteredClaims);
+  // Filter claims based on date filter (memoized for snappy tab/modal interactions)
+  const filteredClaims = useMemo(
+    () => filterClaimsByDate(claims, dateFilter),
+    [claims, dateFilter]
+  );
+  const totals = useMemo(() => computeLedgerTotals(filteredClaims), [filteredClaims]);
 
   // Meter comparing recovered amount to user plan cost
-  const planRoi = computePlanRoi(totals.totalRecoveredPaise, userPlanCostPaise);
+  const planRoi = useMemo(
+    () => computePlanRoi(totals.totalRecoveredPaise, userPlanCostPaise),
+    [totals.totalRecoveredPaise, userPlanCostPaise]
+  );
 
   return (
     <div className="space-y-6">
@@ -231,9 +238,10 @@ export default function MoneyPage({ navigate: _navigate }: { navigate?: (route: 
       )}
 
       {/* Key Metric Summary Cards */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
         {/* Total Recovered */}
         <StatCard
+          className="col-span-2 sm:col-span-1"
           icon={IndianRupee}
           label="Total Recovered"
           value={formatPaise(totals.totalRecoveredPaise)}

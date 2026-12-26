@@ -252,6 +252,34 @@ h2 {
   display: none;
 }
 
+/* Subtle top specular edge sheen for featured cards & hero surfaces */
+.card-specular {
+  position: relative;
+}
+.card-specular::after {
+  content: '';
+  position: absolute;
+  inset-inline: 12%;
+  top: 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--cp-accent) 42%, transparent),
+    transparent
+  );
+  pointer-events: none;
+}
+
+/* Soft champagne accent headline gradient (accessible fallback color) */
+.text-gradient-gold {
+  color: var(--cp-accent-text);
+  background: linear-gradient(120deg, var(--cp-accent-text) 0%, var(--cp-accent) 55%, var(--cp-accent-solid) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
 /* Soft ambient hero glow — calm in both themes */
 body::before {
   content: '';
@@ -409,4 +437,8 @@ html[data-recording-active='true'] .animate-rec-pulse {
 :focus-visible {
   outline: 2px solid var(--cp-accent-solid);
   outline-offset: 2px;
+}
+
+input[data-scansink='true']:focus-visible {
+  outline: none;
 }

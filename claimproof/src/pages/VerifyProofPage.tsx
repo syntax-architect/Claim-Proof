@@ -257,6 +257,7 @@ export default function VerifyProofPage() {
 
         <div className="mt-5 flex justify-end">
           <Button
+            className="w-full sm:w-auto"
             onClick={() => void handleVerify()}
             disabled={checking || !videoFile}
             data-testid="verify-run-btn"

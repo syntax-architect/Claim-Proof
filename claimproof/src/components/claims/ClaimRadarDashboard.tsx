@@ -613,11 +613,11 @@ export function ClaimRadarDashboard({ className }: { className?: string }) {
               variant="primary"
               size="xl"
               icon={Radar}
-              className="mt-8"
+              className="mt-8 h-auto min-h-14 w-full flex-wrap py-3 text-center leading-snug sm:w-auto sm:flex-nowrap sm:py-0"
               onClick={() => openPaywall({ scope: 'claimRadar', plan: 'claimradar' })}
             >
-              Unlock ClaimRadar Pro — ₹4,499/yr{' '}
-              <span className="ml-1 font-mono text-sm text-on-accent font-bold line-through">
+              <span>Unlock ClaimRadar Pro — ₹4,499/yr</span>
+              <span className="font-mono text-sm font-bold text-on-accent line-through">
                 ₹7,188
               </span>
             </Button>

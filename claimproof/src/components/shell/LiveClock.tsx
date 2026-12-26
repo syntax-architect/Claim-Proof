@@ -7,8 +7,17 @@ export const LiveClock = memo(function LiveClock() {
   const [clock, setClock] = useState(() => formatIST(Date.now()));
 
   useEffect(() => {
-    const id = window.setInterval(() => setClock(formatIST(Date.now())), 1000);
-    return () => window.clearInterval(id);
+    const id = window.setInterval(() => {
+      if (!document.hidden) setClock(formatIST(Date.now()));
+    }, 1000);
+    const onVisibility = () => {
+      if (!document.hidden) setClock(formatIST(Date.now()));
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, []);
 
   return (

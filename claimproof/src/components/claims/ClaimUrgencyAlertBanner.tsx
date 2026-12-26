@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AlarmClock, AlertTriangle, ArrowRight, X } from 'lucide-react';
 import { useClaims } from '../../services/claimEngine';
 import { formatCountdown } from '../../lib/dateUtils';
@@ -18,13 +18,34 @@ export function ClaimUrgencyAlertBanner({
   const [dismissedUntil, setDismissedUntil] = useState<number>(0);
   const claims = useClaims();
 
-  // Tick every second to ensure live countdown updates
+  const flagEnabled = isFeatureEnabled('claimRadarUrgencyBanner');
+
+  // Active claims pending submission (memoized to avoid re-filtering on unrelated renders)
+  const pending = useMemo(
+    () => claims.filter((c) => c.status === 'pending' || c.status === 'prepared'),
+    [claims]
+  );
+
+  // Only run the 1s tick interval when the banner can actually show an expiring claim
+  const hasExpiringCandidate = useMemo(() => {
+    if (!flagEnabled || pending.length === 0) return false;
+    const now = Date.now();
+    if (now < dismissedUntil) return false;
+    return pending.some((c) => {
+      const left = c.deadlineAt - now;
+      return left > 0 && left <= 24 * 3_600_000;
+    });
+  }, [flagEnabled, pending, dismissedUntil]);
+
   useEffect(() => {
+    if (!hasExpiringCandidate) return;
     const timer = setInterval(() => {
-      setTick((n) => n + 1);
+      if (!document.hidden) {
+        setTick((n) => n + 1);
+      }
     }, 1000);
     return () => clearInterval(timer);
-  }, []);
+  }, [hasExpiringCandidate]);
 
   // Check background notifications if enabled
   useEffect(() => {
@@ -33,18 +54,12 @@ export function ClaimUrgencyAlertBanner({
     }
   }, [claims]);
 
-  if (!isFeatureEnabled('claimRadarUrgencyBanner')) {
+  if (!flagEnabled) {
     return null;
   }
 
   const now = Date.now();
-  if (now < dismissedUntil) {
-    return null;
-  }
-
-  // Active claims pending submission
-  const pending = claims.filter((c) => c.status === 'pending' || c.status === 'prepared');
-  if (pending.length === 0) {
+  if (now < dismissedUntil || pending.length === 0) {
     return null;
   }
 

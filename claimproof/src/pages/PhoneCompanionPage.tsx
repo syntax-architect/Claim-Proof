@@ -5,6 +5,7 @@ import { useI18n } from '../lib/i18n';
 import {
   connectPhoneToStation,
   DEFAULT_ICE_SERVERS,
+  parsePairingParams,
   type PhoneConnectionSession
 } from '../services/phonePairing';
 import {
@@ -86,11 +87,18 @@ export default function PhoneCompanionPage({ onBackToApp }: PhoneCompanionProps)
       const hash = window.location.hash || '';
       const queryIdx = hash.indexOf('?');
       const search = queryIdx >= 0 ? hash.slice(queryIdx) : window.location.search;
-      const params = new URLSearchParams(search);
-      const roomParam = params.get('room') || '';
-      const tokenParam = params.get('token') || '';
-      setRoomCode(roomParam);
-      setToken(tokenParam);
+      const { room: roomParam, token: tokenParam, valid } = parsePairingParams(search);
+      if (roomParam) setRoomCode(roomParam);
+      if (tokenParam) {
+        setToken(tokenParam);
+        // Remove sensitive pairing token from address bar & history once read.
+        if (window.history && typeof window.history.replaceState === 'function') {
+          window.history.replaceState(null, '', '#/pair');
+        }
+      }
+      if (!valid) {
+        setWarningMessage('Invalid pairing link parameters ignored. Enter the 6-digit room code manually.');
+      }
     } catch {
       // Ignore
     }

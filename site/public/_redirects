@@ -1,0 +1,6 @@
+# Common marketing site redirects (Cloudflare Pages / Netlify parity)
+/home          /          301
+/docs          /guides    301
+/help          /contact   301
+/support       /contact   301
+/plans         /pricing   301

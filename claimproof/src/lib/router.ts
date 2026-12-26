@@ -59,21 +59,22 @@ export function parseHash(hash?: string): Route {
   return (ROUTES as readonly string[]).includes(raw) ? (raw as KnownRoute) : 'not-found';
 }
 
+const MAX_DISPLAY_PATH_LEN = 200;
+
 /**
- * Returns the raw hash or pathname for display in error/404 views.
+ * Returns the raw hash or pathname (length-capped) for display in error/404 views.
  */
 export function getRawPath(): string {
   if (typeof window === 'undefined') return '';
   const hash = window.location.hash;
-  if (hash && hash !== '#' && hash !== '#/') {
-    return hash;
-  }
-  return window.location.pathname || '';
+  const raw = hash && hash !== '#' && hash !== '#/' ? hash : window.location.pathname || '';
+  return raw.length > MAX_DISPLAY_PATH_LEN ? `${raw.slice(0, MAX_DISPLAY_PATH_LEN)}…` : raw;
 }
 
 export function navigateTo(route: Route): void {
   if (typeof window !== 'undefined') {
-    window.location.hash = `#/${route}`;
+    const safeRoute: Route = (ROUTES as readonly string[]).includes(route) ? route : 'not-found';
+    window.location.hash = `#/${safeRoute}`;
   }
 }
 

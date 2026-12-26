@@ -537,8 +537,8 @@ export function Toggle({
     >
       <span
         className={cn(
-          'absolute top-0.5 h-3.5 w-3.5 rounded-full bg-[#ffffff] shadow-sm ring-1 ring-black/10 transition-transform duration-200',
-          checked ? 'translate-x-[19px]' : 'translate-x-0.5'
+          'absolute left-0.5 top-0.5 h-3.5 w-3.5 rounded-full bg-[#ffffff] shadow-sm ring-1 ring-black/10 transition-transform duration-200',
+          checked ? 'translate-x-4' : 'translate-x-0'
         )}
       />
     </button>
@@ -1316,6 +1316,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                     <div className="mt-0.5 text-xs leading-relaxed text-slate-400">{t.message}</div>
                   )}
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setToasts((prev) => prev.filter((x) => x.id !== t.id))}
+                  aria-label="Dismiss notification"
+                  className="shrink-0 rounded-md p-1 text-slate-500 transition-colors hover:bg-ink-800 hover:text-slate-200"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
               </m.div>
             );
           })}

@@ -5461,8 +5461,8 @@
     },
     {
       "key": "settings.scanner.caseUpper",
-      "en": "UPPERCASE (Standard for AWBs)",
-      "hi": "UPPERCASE (AWB के लिए मानक)",
+      "en": "UPPERCASE (Standard)",
+      "hi": "UPPERCASE (मानक)",
       "status": "needs-review",
       "reviewedBy": null,
       "domain": "settings"
@@ -6122,6 +6122,14 @@
       "status": "needs-review",
       "reviewedBy": null,
       "domain": "settings"
+    },
+    {
+      "key": "nav.money",
+      "en": "Money Ledger",
+      "hi": "मनी लेजर",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "nav"
     }
   ]
 }

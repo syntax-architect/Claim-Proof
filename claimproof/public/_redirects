@@ -1,0 +1,20 @@
+# Canonical aliases & clean-path redirects (Cloudflare Pages / Netlify parity)
+# Truly unknown routes continue to fall through to /404.html with HTTP 404.
+/home          /                301
+/app           /                301
+/dashboard     /                301
+/overview      /#/overview      302
+/labels        /#/labels        302
+/recorder      /#/recorder      302
+/claims        /#/claims        302
+/money         /#/money         302
+/vault         /#/vault         302
+/verify        /#/verify        302
+/pricing       /#/pricing       302
+/settings      /#/settings      302
+/scanner-test  /#/scanner-test  302
+/privacy       /#/privacy       302
+/terms         /#/terms         302
+/refund        /#/refund        302
+/support       /#/support       302
+/pair          /#/pair          302

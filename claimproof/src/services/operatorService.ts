@@ -23,17 +23,48 @@ export interface OperatorKpiRow {
   supervisorFlagged: number;
 }
 
+const PBKDF2_PREFIX = 'pbkdf2-v1$';
+const PBKDF2_ITERATIONS = 100_000;
+
 export function generateSalt(): string {
-  const bytes = new Uint8Array(12);
+  const bytes = new Uint8Array(16);
   crypto.getRandomValues(bytes);
   return Array.from(bytes)
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
 }
 
+function bytesToHex(bytes: Uint8Array): string {
+  return Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+/**
+ * Hashes a 4–6 digit operator PIN with PBKDF2-SHA256 (100,000 iterations) so
+ * offline IndexedDB dumps cannot be rapidly brute-forced.
+ */
 export async function hashOperatorPin(pin: string, salt: string): Promise<string> {
-  const payload = new TextEncoder().encode(`${salt}:${pin.trim()}`);
-  return computeSha256(payload);
+  const cleanPin = pin.trim();
+  const encoder = new TextEncoder();
+  const keyMaterial = await crypto.subtle.importKey(
+    'raw',
+    encoder.encode(cleanPin),
+    { name: 'PBKDF2' },
+    false,
+    ['deriveBits']
+  );
+  const derived = await crypto.subtle.deriveBits(
+    {
+      name: 'PBKDF2',
+      salt: encoder.encode(salt),
+      iterations: PBKDF2_ITERATIONS,
+      hash: 'SHA-256'
+    },
+    keyMaterial,
+    256
+  );
+  return `${PBKDF2_PREFIX}${bytesToHex(new Uint8Array(derived))}`;
 }
 
 function timingSafeEqualHex(a: string, b: string): boolean {
@@ -46,8 +77,19 @@ function timingSafeEqualHex(a: string, b: string): boolean {
 }
 
 export async function verifyOperatorPin(profile: OperatorProfile, pin: string): Promise<boolean> {
-  const candidate = await hashOperatorPin(pin, profile.pinSalt);
-  return timingSafeEqualHex(candidate.toLowerCase(), profile.pinHash.toLowerCase());
+  if (!profile?.pinHash || !profile?.pinSalt || typeof pin !== 'string') return false;
+  const cleanPin = pin.trim();
+  if (!/^\d{4,6}$/.test(cleanPin)) return false;
+
+  if (profile.pinHash.startsWith(PBKDF2_PREFIX)) {
+    const candidate = await hashOperatorPin(cleanPin, profile.pinSalt);
+    return timingSafeEqualHex(candidate.toLowerCase(), profile.pinHash.toLowerCase());
+  }
+
+  // Backward-compatible verification for legacy single-round salted SHA-256 PIN hashes.
+  const legacyPayload = new TextEncoder().encode(`${profile.pinSalt}:${cleanPin}`);
+  const legacyCandidate = await computeSha256(legacyPayload);
+  return timingSafeEqualHex(legacyCandidate.toLowerCase(), profile.pinHash.toLowerCase());
 }
 
 export async function createOperatorProfile(input: {

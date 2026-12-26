@@ -82,9 +82,9 @@ export async function recalculateClaimsForMarketplace(
     .filter((c) => c.status === 'pending' || c.status === 'prepared' || c.status === 'submitted')
     .toArray();
 
-  let count = 0;
   const nowMs = Date.now();
   const istNow = formatIST(nowMs);
+  const updates: ClaimItem[] = [];
 
   for (const claim of activeClaims) {
     if (claim.id === undefined) continue;
@@ -93,13 +93,17 @@ export async function recalculateClaimsForMarketplace(
     const noteLine = `[Window updated from ${prevHours}h to ${newHours}h on ${istNow}]`;
     const updatedNotes = claim.notes ? `${claim.notes}\n${noteLine}` : noteLine;
 
-    await db.claims.update(claim.id, {
+    updates.push({
+      ...claim,
       deadlineAt: newDeadlineAt,
       notes: updatedNotes
     });
-    count++;
   }
-  return count;
+
+  if (updates.length > 0) {
+    await db.claims.bulkPut(updates);
+  }
+  return updates.length;
 }
 
 /**

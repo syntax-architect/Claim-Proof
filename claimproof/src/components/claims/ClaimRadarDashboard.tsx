@@ -423,7 +423,7 @@ function ClaimRow({
 
   return (
     <Card hover className="p-5">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-center">
         <div className="flex min-w-0 flex-1 items-center gap-4">
           <Ring progress={progress} size={64} stroke={6} tone={ringTone}>
             <span
@@ -441,7 +441,9 @@ function ClaimRow({
           </Ring>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-lg font-bold text-white">{claim.awb}</span>
+              <span className="whitespace-nowrap font-mono text-lg font-bold text-white">
+                {claim.awb}
+              </span>
               <Badge tone="info">{claimWindowLabel(claim.marketplace)}</Badge>
               {isClaimWindowUnverified(claim.marketplace) && (
                 <Badge tone="warn" title="Unconfirmed dispute deadline — check seller panel">

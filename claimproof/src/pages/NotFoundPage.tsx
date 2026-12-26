@@ -10,20 +10,24 @@ export interface NotFoundPageProps {
 }
 
 export default function NotFoundPage({ navigate, path }: NotFoundPageProps) {
-  const [displayPath, setDisplayPath] = useState(
-    () =>
+  const truncatePath = (value: string) => (value.length > 200 ? `${value.slice(0, 200)}…` : value);
+  const [displayPath, setDisplayPath] = useState(() =>
+    truncatePath(
       path ||
-      getRawPath() ||
-      (typeof window !== 'undefined' ? window.location.hash || window.location.pathname : '')
+        getRawPath() ||
+        (typeof window !== 'undefined' ? window.location.hash || window.location.pathname : '')
+    )
   );
 
   useEffect(() => {
     if (path) {
-      setDisplayPath(path);
+      setDisplayPath(truncatePath(path));
       return;
     }
     const updatePath = () => {
-      setDisplayPath(getRawPath() || window.location.hash || window.location.pathname);
+      setDisplayPath(
+        truncatePath(getRawPath() || window.location.hash || window.location.pathname)
+      );
     };
     window.addEventListener('hashchange', updatePath);
     return () => window.removeEventListener('hashchange', updatePath);

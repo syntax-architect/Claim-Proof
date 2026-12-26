@@ -24,9 +24,15 @@ export function SkuPnlPanel() {
   const canPnl = isFeatureEnabled('skuCogsPnl');
   const canVol = isFeatureEnabled('volumetricWeight');
 
-  const skuCosts = useLiveQuery(() => db.skuCosts.toArray(), [], []) ?? [];
-  const orders = useLiveQuery(() => db.orders.toArray(), [], []) ?? [];
-  const claims = useLiveQuery(() => db.claims.toArray(), [], []) ?? [];
+  const rawSkuCosts = useLiveQuery(() => db.skuCosts.toArray(), [], []);
+  const rawOrders = useLiveQuery(() => db.orders.toArray(), [], []);
+  const rawClaims = useLiveQuery(() => db.claims.toArray(), [], []);
+  const skuCosts = useMemo(
+    () => (Array.isArray(rawSkuCosts) ? rawSkuCosts : []),
+    [rawSkuCosts]
+  );
+  const orders = useMemo(() => (Array.isArray(rawOrders) ? rawOrders : []), [rawOrders]);
+  const claims = useMemo(() => (Array.isArray(rawClaims) ? rawClaims : []), [rawClaims]);
 
   const [sku, setSku] = useState('');
   const [cogsRs, setCogsRs] = useState('');

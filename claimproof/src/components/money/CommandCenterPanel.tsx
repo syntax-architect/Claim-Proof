@@ -33,9 +33,15 @@ export function CommandCenterPanel() {
   const canRisk = isFeatureEnabled('riskAnalytics');
   const canImport = isFeatureEnabled('csvOrderImport');
 
-  const orders = useLiveQuery(() => db.orders.toArray(), [], []) ?? [];
-  const recordings = useLiveQuery(() => db.recordings.toArray(), [], []) ?? [];
-  const claims = useLiveQuery(() => db.claims.toArray(), [], []) ?? [];
+  const rawOrders = useLiveQuery(() => db.orders.toArray(), [], []);
+  const rawRecordings = useLiveQuery(() => db.recordings.toArray(), [], []);
+  const rawClaims = useLiveQuery(() => db.claims.toArray(), [], []);
+  const orders = useMemo(() => (Array.isArray(rawOrders) ? rawOrders : []), [rawOrders]);
+  const recordings = useMemo(
+    () => (Array.isArray(rawRecordings) ? rawRecordings : []),
+    [rawRecordings]
+  );
+  const claims = useMemo(() => (Array.isArray(rawClaims) ? rawClaims : []), [rawClaims]);
 
   const availableTabs: { value: CenterTab; label: string }[] = [];
   if (canReconcile) availableTabs.push({ value: 'reconcile', label: t('phase3.tab.reconcile') });

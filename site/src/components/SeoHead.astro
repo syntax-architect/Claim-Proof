@@ -7,6 +7,7 @@ export interface Props {
   ogType?: 'website' | 'article';
   jsonLd?: Record<string, unknown> | Array<Record<string, unknown>>;
   lang?: string;
+  noindex?: boolean;
 }
 
 const {
@@ -15,7 +16,8 @@ const {
   canonicalUrl,
   ogImage = new URL('/images/og-image.webp', Astro.site).href,
   ogType = 'website',
-  jsonLd
+  jsonLd,
+  noindex = false
 } = Astro.props;
 
 const siteUrl = Astro.site ? Astro.site.href.replace(/\/$/, '') : 'https://saboot.in';
@@ -76,6 +78,7 @@ const schemas = [
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>{pageTitle}</title>
   <meta name="description" content={description} />
+  {noindex && <meta name="robots" content="noindex, nofollow" />}
   
   <!-- Canonical & Alternate Hreflang for en-IN and hi-IN -->
   <link rel="canonical" href={cleanCanonical} />

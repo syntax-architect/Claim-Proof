@@ -67,6 +67,24 @@ export function generatePairingToken(): string {
 }
 
 /**
+ * Validates and extracts pairing parameters from a URL query/hash string.
+ * Rejects malformed or oversized room codes and tokens to prevent URL injection.
+ */
+export function parsePairingParams(search: string): { room: string; token: string; valid: boolean } {
+  const params = new URLSearchParams(search);
+  const rawRoom = (params.get('room') || '').trim();
+  const rawToken = (params.get('token') || '').trim();
+  const validRoom = /^\d{6}$/.test(rawRoom) ? rawRoom : '';
+  const validToken = /^[a-fA-F0-9]{32,128}$/.test(rawToken) ? rawToken.toLowerCase() : '';
+  const hadUnexpected = (rawRoom !== '' && !validRoom) || (rawToken !== '' && !validToken);
+  return {
+    room: validRoom,
+    token: validToken,
+    valid: !hadUnexpected
+  };
+}
+
+/**
  * Constructs the QR code URL payload deep-linking to the phone companion route.
  */
 export function pairingQrPayload(code: string, token = ''): string {

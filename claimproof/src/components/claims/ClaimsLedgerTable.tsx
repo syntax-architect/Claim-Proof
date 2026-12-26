@@ -108,41 +108,87 @@ export function ClaimsLedgerTable({ claims, onRefresh, className }: ClaimsLedger
         return;
       }
 
+      // Pre-fetch existing claims in a single indexed query (avoids N+1 reads per CSV row).
+      const validItems = parsedClaims.filter((item): item is Partial<ClaimItem> & { awb: string } =>
+        Boolean(item.awb)
+      );
+      const uniqueAwbs = Array.from(new Set(validItems.map((item) => item.awb)));
+      const existingRows =
+        uniqueAwbs.length > 0 ? await db.claims.where('awb').anyOf(uniqueAwbs).toArray() : [];
+      const existingByAwb = new Map<string, ClaimItem>();
+      for (const row of existingRows) {
+        if (row.awb && !existingByAwb.has(row.awb)) {
+          existingByAwb.set(row.awb, row);
+        }
+      }
+
+      const toUpdate: ClaimItem[] = [];
+      const toAdd: Omit<ClaimItem, 'id'>[] = [];
+      const pendingAddByAwb = new Map<string, Omit<ClaimItem, 'id'>>();
+      const now = Date.now();
       let importedCount = 0;
       let updatedCount = 0;
 
-      for (const item of parsedClaims) {
-        if (!item.awb) continue;
-        const existing = await db.claims.where('awb').equals(item.awb).first();
-
+      for (const item of validItems) {
+        const existing = existingByAwb.get(item.awb);
         if (existing && existing.id !== undefined) {
           const mergedAudit = [...(existing.auditTrail || []), ...(item.auditTrail || [])];
-          await db.claims.update(existing.id, {
+          const updated: ClaimItem = {
+            ...existing,
             ...item,
+            id: existing.id,
             auditTrail: mergedAudit
+          };
+          existingByAwb.set(item.awb, updated);
+          toUpdate.push(updated);
+          updatedCount++;
+          continue;
+        }
+
+        const pendingNew = pendingAddByAwb.get(item.awb);
+        if (pendingNew) {
+          Object.assign(pendingNew, item, {
+            auditTrail: [...(pendingNew.auditTrail || []), ...(item.auditTrail || [])]
           });
           updatedCount++;
-        } else {
-          await db.claims.add({
-            awb: item.awb,
-            orderId: item.orderId || item.awb,
-            marketplace: item.marketplace || 'Meesho',
-            courier: item.courier || 'Delhivery',
-            sku: item.sku || 'UNKNOWN',
-            qty: item.qty ?? 1,
-            flagReason: item.flagReason || 'Damaged',
-            notes: item.notes || '',
-            returnScanAt: Date.now(),
-            deadlineAt: Date.now() + 72 * 3600 * 1000,
-            status: item.status || 'not_filed',
-            disputeText: '',
-            amountClaimedPaise: item.amountClaimedPaise || 0,
-            amountRecoveredPaise: item.amountRecoveredPaise || 0,
-            auditTrail: item.auditTrail || []
-          });
-          importedCount++;
+          continue;
         }
+
+        const newClaim: Omit<ClaimItem, 'id'> = {
+          awb: item.awb,
+          orderId: item.orderId || item.awb,
+          marketplace: item.marketplace || 'Meesho',
+          courier: item.courier || 'Delhivery',
+          sku: item.sku || 'UNKNOWN',
+          qty: item.qty ?? 1,
+          flagReason: item.flagReason || 'Damaged',
+          notes: item.notes || '',
+          returnScanAt: now,
+          deadlineAt: now + 72 * 3600 * 1000,
+          status: item.status || 'not_filed',
+          disputeText: '',
+          amountClaimedPaise: item.amountClaimedPaise || 0,
+          amountRecoveredPaise: item.amountRecoveredPaise || 0,
+          auditTrail: item.auditTrail || []
+        };
+        pendingAddByAwb.set(item.awb, newClaim);
+        toAdd.push(newClaim);
+        importedCount++;
       }
+
+      // Deduplicate updates by primary key (if the same AWB appeared multiple times).
+      const uniqueUpdates = Array.from(
+        new Map(toUpdate.map((row) => [row.id, row])).values()
+      );
+
+      await db.transaction('rw', db.claims, async () => {
+        if (uniqueUpdates.length > 0) {
+          await db.claims.bulkPut(uniqueUpdates);
+        }
+        if (toAdd.length > 0) {
+          await db.claims.bulkAdd(toAdd);
+        }
+      });
 
       toast.success(
         `CSV Import complete: ${importedCount} claims added, ${updatedCount} existing claims updated.`
@@ -252,19 +298,6 @@ export function ClaimsLedgerTable({ claims, onRefresh, className }: ClaimsLedger
             aria-label="Export CSV"
           >
             Export CSV
-          </Button>
-          <Button
-            variant="primary"
-            size="sm"
-            className="w-full whitespace-nowrap sm:w-auto"
-            icon={Plus}
-            onClick={() => {
-              setEditClaim(null);
-              setIsEditOpen(true);
-            }}
-            aria-label="Log new claim"
-          >
-            Log Claim
           </Button>
         </div>
       </div>

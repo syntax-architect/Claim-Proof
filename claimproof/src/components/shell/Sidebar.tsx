@@ -7,7 +7,8 @@ import {
   ScanBarcode,
   Settings,
   ShieldCheck,
-  Video
+  Video,
+  Wallet
 } from 'lucide-react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { m } from 'framer-motion';
@@ -34,7 +35,9 @@ const SHORTCUT_HINTS: Partial<Record<Route, string>> = {
   labels: 'G then L',
   recorder: 'G then R',
   claims: 'G then C',
+  money: 'Money & P&L',
   vault: 'G then V',
+  verify: 'Offline SHA-256 verifier',
   settings: 'G then S'
 };
 
@@ -93,7 +96,7 @@ export default function Sidebar({
 }) {
   const { t } = useI18n();
   const pendingClaims = useLiveQuery(
-    () => db.claims.filter((c) => c.status === 'pending' || c.status === 'prepared').count(),
+    () => db.claims.where('status').anyOf('pending', 'prepared').count(),
     []
   );
   const ordersInMemory = useLiveQuery(() => db.orders.count(), []);
@@ -128,8 +131,8 @@ export default function Sidebar({
     },
     {
       route: 'money',
-      label: ROUTE_LABELS.money,
-      icon: IndianRupee
+      label: getLabel('money'),
+      icon: Wallet
     }
   ];
 
@@ -221,7 +224,7 @@ export function MobileNav({ route, navigate }: { route: Route; navigate: (r: Rou
     { route: 'labels', label: getLabel('labels'), icon: ScanBarcode },
     { route: 'recorder', label: getLabel('recorder'), icon: Video },
     { route: 'claims', label: getLabel('claims'), icon: Radar },
-    { route: 'money', label: ROUTE_LABELS.money, icon: IndianRupee },
+    { route: 'money', label: getLabel('money'), icon: Wallet },
     { route: 'vault', label: getLabel('vault'), icon: FolderArchive },
     { route: 'verify', label: getLabel('verify'), icon: ShieldCheck },
     { route: 'pricing', label: getLabel('pricing'), icon: IndianRupee },

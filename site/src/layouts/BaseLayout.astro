@@ -11,6 +11,7 @@ export interface Props {
   ogImage?: string;
   ogType?: 'website' | 'article';
   jsonLd?: Record<string, unknown> | Array<Record<string, unknown>>;
+  noindex?: boolean;
 }
 
 const {
@@ -19,7 +20,8 @@ const {
   canonicalUrl,
   ogImage,
   ogType = 'website',
-  jsonLd
+  jsonLd,
+  noindex = false
 } = Astro.props;
 ---
 
@@ -32,6 +34,7 @@ const {
     ogImage={ogImage}
     ogType={ogType}
     jsonLd={jsonLd}
+    noindex={noindex}
   />
   <body>
     <Header />

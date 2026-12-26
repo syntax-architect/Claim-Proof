@@ -10,7 +10,9 @@ import {
   Search,
   Trash2,
   Undo2,
+  Users,
   Video,
+  Wrench,
   X
 } from 'lucide-react';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -45,6 +47,7 @@ import {
 import { isFeatureEnabled } from '../config/featureFlags';
 import { OperatorKpiPanel } from '../components/vault/OperatorKpiPanel';
 import { VaultOpsPanel } from '../components/vault/VaultOpsPanel';
+import { SectionGroup } from '../components/ui/SectionGroup';
 import { buildSessionAuditCsv, buildSessionAuditFileName } from '../services/sessionAuditLog';
 import type { RecordingMeta, StoredOrder } from '../types';
 import { cn } from '../lib/utils';
@@ -469,6 +472,32 @@ export default function VaultPage() {
 
       <StorageProtectionCard compact />
 
+      {/* Quick-Jump Section Bar */}
+      <nav
+        aria-label="Vault page sections"
+        className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5"
+      >
+        {[
+          { id: 'vault-library-section', label: tab === 'recordings' ? 'Recordings' : 'Label Memory' },
+          ...(isFeatureEnabled('operatorProfiles')
+            ? [{ id: 'vault-operators-section', label: 'Team & KPIs' }]
+            : []),
+          { id: 'vault-ops-section', label: 'Warehouse Ops' }
+        ].map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() =>
+              document.getElementById(item.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+            }
+            className="shrink-0 rounded-full border border-line bg-ink-900/70 px-3.5 py-1.5 text-xs font-medium text-slate-300 transition-colors hover:border-proof-500/40 hover:bg-proof-500/10 hover:text-proof-300"
+          >
+            {item.label}
+          </button>
+        ))}
+      </nav>
+
+      <div id="vault-library-section" className="scroll-mt-24 space-y-6">
       {tab === 'recordings' && (
         <>
           <Stagger className="grid grid-cols-2 gap-4 xl:grid-cols-4">
@@ -812,32 +841,50 @@ export default function VaultPage() {
           )}
         </Card>
       )}
+      </div>
 
-      {isFeatureEnabled('operatorProfiles') && <OperatorKpiPanel />}
-
-      <VaultOpsPanel />
-
-      {isFeatureEnabled('sessionAuditLog') && (
-        <div className="flex justify-end">
-          <Button
-            variant="secondary"
-            size="sm"
-            icon={Download}
-            onClick={() => {
-              const rows = safeRecordings;
-              const csv = buildSessionAuditCsv(rows);
-              downloadBlob(
-                new Blob([csv], { type: 'text/csv;charset=utf-8' }),
-                buildSessionAuditFileName()
-              );
-              toast.success('Audit CSV exported', `${rows.length} recording row(s)`);
-            }}
-            data-testid="export-session-csv-btn"
-          >
-            Export Session Audit CSV
-          </Button>
-        </div>
+      {isFeatureEnabled('operatorProfiles') && (
+        <SectionGroup
+          id="vault-operators-section"
+          icon={Users}
+          title="Packing Team & Shift KPIs"
+          subtitle="Manage local operator PIN profiles and review shift output, claim rate, and supervisor checks."
+          badge="LOCAL ONLY"
+          badgeTone="neutral"
+        >
+          <OperatorKpiPanel />
+        </SectionGroup>
       )}
+
+      <SectionGroup
+        id="vault-ops-section"
+        icon={Wrench}
+        title="Warehouse Ops & Audit Tools"
+        subtitle="Return restock queue, SKU rack/bin locations, high-RTO pincodes, and daily session audit CSV export."
+        actions={
+          isFeatureEnabled('sessionAuditLog') ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={Download}
+              onClick={() => {
+                const rows = safeRecordings;
+                const csv = buildSessionAuditCsv(rows);
+                downloadBlob(
+                  new Blob([csv], { type: 'text/csv;charset=utf-8' }),
+                  buildSessionAuditFileName()
+                );
+                toast.success('Audit CSV exported', `${rows.length} recording row(s)`);
+              }}
+              data-testid="export-session-csv-btn"
+            >
+              Export Session Audit CSV
+            </Button>
+          ) : undefined
+        }
+      >
+        <VaultOpsPanel />
+      </SectionGroup>
 
       <RecordingPlayer recording={selected} onClose={() => setSelected(null)} />
     </div>

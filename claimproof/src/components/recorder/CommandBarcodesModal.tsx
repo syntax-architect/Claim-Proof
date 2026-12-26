@@ -70,6 +70,7 @@ export function CommandBarcodesModal({ open, onClose }: CommandBarcodesModalProp
 
     const win = window.open('', '_blank', 'width=860,height=720');
     if (win) {
+      win.opener = null;
       win.document.write(html);
       win.document.close();
       win.focus();

@@ -587,3 +587,25 @@ Targeted for smooth 60fps UI / 30fps recording on 4–8 GB RAM Intel i3 PCs with
 * `MoneyPage.tsx`: Replaced unbounded `db.claims.toArray()` with indexed `.orderBy('returnScanAt').reverse().limit(500).toArray()`.
 * `OverviewPage.tsx`: Replaced `db.claims.toArray()` with indexed `count()` and `where('status')` queries.
 
+---
+
+## 13. Security Hardening, N+1 Query Elimination, Custom 404s & Redirects
+
+### 13.1 N+1 Dexie Query Elimination
+* `ClaimsLedgerTable.tsx`: CSV import now pre-fetches matching claims in a single indexed `db.claims.where('awb').anyOf(uniqueAwbs).toArray()` query, merges duplicates in memory, and commits atomically via `db.transaction('rw', db.claims, ...)` using `bulkPut` and `bulkAdd`.
+* `claimEngine.ts`: `recalculateClaimsForMarketplace()` now batches deadline and note updates into a single `db.claims.bulkPut(updates)` call.
+
+### 13.2 Auth, URL, DOM & Telemetry Hardening
+* `operatorService.ts`: New operator PIN hashes upgraded from single-round SHA-256 to **PBKDF2-SHA256** (`pbkdf2-v1$`, 100,000 iterations, 16-byte CSPRNG salt). `verifyOperatorPin()` remains backward-compatible with legacy salted SHA-256 hashes using constant-time hex comparison.
+* `phonePairing.ts` & `PhoneCompanionPage.tsx`: Added strict URL parameter validation (`parsePairingParams()`) enforcing 6-digit room codes and 32–128 hex pairing tokens; strips sensitive pairing tokens from the address bar via `history.replaceState` after reading.
+* `CommandBarcodesModal.tsx`: Sets `win.opener = null` on the print popup window to prevent reverse tabnabbing.
+* `telemetry.ts`: Replaced `Math.random()` event ID generation with CSPRNG `crypto.getRandomValues` (128-bit hex) and enforced `isSafeTelemetryEndpoint()` allowing only `https://` or same-origin relative `/` endpoints.
+* `router.ts`, `NotFoundPage.tsx`, `public/404.js`: Validates `navigateTo()` routes against the `ROUTES` allowlist (falling back to `'not-found'`) and truncates displayed path strings to 200 characters to guard against oversized URL payloads.
+
+### 13.3 Custom 404 Pages, Redirects & Header Parity
+* Added `<meta name="robots" content="noindex, nofollow" />` to `claimproof/public/404.html` and `site/src/pages/404.astro` (via optional `noindex` prop on `SeoHead.astro` / `BaseLayout.astro`).
+* Updated `claimproof/public/404.html` secondary action to canonical `/#/labels`.
+* Added clean-path redirects (no catch-all rewrite, preserving real HTTP 404 responses for unknown URLs) in `claimproof/vercel.json`, `claimproof/public/_redirects`, and `site/public/_redirects`.
+* Synced `Cross-Origin-Opener-Policy: same-origin`, `X-Permitted-Cross-Domain-Policies: none`, `X-DNS-Prefetch-Control: off`, and CSP `form-action 'self'` into `site/public/_headers`.
+* Covered by expanded regression tests in `claimproof/src/test/securityHardening.test.ts`.
+

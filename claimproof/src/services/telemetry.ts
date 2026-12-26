@@ -294,7 +294,7 @@ export async function trackEvent(
   __recordedAnalyticsEvents.push(payload);
 
   const endpoint = TELEMETRY_CONFIG.analyticsEndpoint;
-  if (!endpoint) {
+  if (!endpoint || !isSafeTelemetryEndpoint(endpoint)) {
     return true;
   }
 
@@ -373,13 +373,26 @@ export interface ErrorReportPayload {
 
 export const __recordedErrorReports: ErrorReportPayload[] = [];
 
-function generateEventId(): string {
-  const chars = '0123456789abcdef';
-  let id = '';
-  for (let i = 0; i < 32; i++) {
-    id += chars[Math.floor(Math.random() * chars.length)];
+function isSafeTelemetryEndpoint(url: string): boolean {
+  if (!url) return false;
+  if (url.startsWith('/') && !url.startsWith('//')) return true;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:';
+  } catch {
+    return false;
   }
-  return id;
+}
+
+function generateEventId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const bytes = new Uint8Array(16);
+    crypto.getRandomValues(bytes);
+    return Array.from(bytes)
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+  throw new Error('Secure random generator unavailable');
 }
 
 /**
@@ -432,7 +445,7 @@ export async function reportError(
   __recordedErrorReports.push(payload);
 
   const endpoint = TELEMETRY_CONFIG.errorMonitoringEndpoint;
-  if (!endpoint) {
+  if (!endpoint || !isSafeTelemetryEndpoint(endpoint)) {
     return true;
   }
 

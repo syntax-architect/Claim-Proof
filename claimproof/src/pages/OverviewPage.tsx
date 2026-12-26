@@ -51,6 +51,7 @@ import {
   Stagger,
   StaggerItem
 } from '../components/ui';
+import { SectionGroup } from '../components/ui/SectionGroup';
 import { useLicense } from '../services/licenseService';
 import { usePaywall } from '../providers/PaywallProvider';
 
@@ -565,33 +566,40 @@ export default function OverviewPage({ navigate }: { navigate: (r: Route) => voi
         </Stagger>
       </div>
 
-      {/* ── Consumables reorder widget ───────────────────────────── */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
-        <Card className="p-5 lg:col-span-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="font-display text-base font-bold text-white">Last 7 days</div>
-            <div className="flex items-center gap-3 text-[11px] text-slate-500">
-              <span className="flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-sm bg-proof-500" /> Labels
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-sm bg-info-500" /> Clips
-              </span>
+      {/* ── Weekly Trends & Station Setup (collapsible to reduce clutter) ── */}
+      <SectionGroup
+        id="overview-trends-section"
+        icon={TrendingUp}
+        title="Weekly Activity & Station Setup"
+        subtitle="7-day labels vs proof clips chart and quick station checklist."
+      >
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
+          <Card className="p-5 lg:col-span-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="font-display text-base font-bold text-white">Last 7 days</div>
+              <div className="flex items-center gap-3 text-[11px] text-slate-500">
+                <span className="flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-sm bg-proof-500" /> Labels
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-sm bg-info-500" /> Clips
+                </span>
+              </div>
             </div>
-          </div>
-          <WeekChart data={week ?? []} />
-        </Card>
-        <Card className="p-5 lg:col-span-2">
-          <SetupChecklist
-            navigate={navigate}
-            batches={batchesCount}
-            recordings={totalRecordings}
-            claimsTotal={claimsTotal}
-            vaultStatus={vaultStatus}
-            plan={license.plan}
-          />
-        </Card>
-      </div>
+            <WeekChart data={week ?? []} />
+          </Card>
+          <Card className="p-5 lg:col-span-2">
+            <SetupChecklist
+              navigate={navigate}
+              batches={batchesCount}
+              recordings={totalRecordings}
+              claimsTotal={claimsTotal}
+              vaultStatus={vaultStatus}
+              plan={license.plan}
+            />
+          </Card>
+        </div>
+      </SectionGroup>
 
       {showConsumables && (
         <Card className="flex flex-col gap-4 border-warn-500/30 p-5 sm:flex-row sm:items-center">
@@ -648,6 +656,12 @@ export default function OverviewPage({ navigate }: { navigate: (r: Route) => voi
       )}
 
       {/* ── Activity + deadlines ─────────────────────────────────── */}
+      <SectionGroup
+        id="overview-activity-section"
+        icon={Timer}
+        title="Recent Activity & Live Deadlines"
+        subtitle="Latest packing/return clips and upcoming marketplace dispute windows."
+      >
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
         <Card className="p-5 lg:col-span-3">
           <div className="flex items-center justify-between">
@@ -775,6 +789,7 @@ export default function OverviewPage({ navigate }: { navigate: (r: Route) => voi
           </div>
         </Card>
       </div>
+      </SectionGroup>
     </div>
   );
 }

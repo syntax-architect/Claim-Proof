@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../db/schema';
 import {
@@ -7,8 +9,17 @@ import {
   planHasFeature,
   verifyAndActivateToken
 } from './licenseService';
-import devKeys from '../../scripts/.license-dev-keys.json';
 import { PLANS } from '../config/plans';
+
+interface DevKeysFile {
+  pub: JsonWebKey;
+  priv: JsonWebKey;
+}
+
+const devKeysPath = fileURLToPath(new URL('../../scripts/.license-dev-keys.json', import.meta.url));
+const devKeys: DevKeysFile | null = existsSync(devKeysPath)
+  ? (JSON.parse(readFileSync(devKeysPath, 'utf8')) as DevKeysFile)
+  : null;
 
 function b64url(input: string | Uint8Array): string {
   let bin = '';
@@ -47,6 +58,11 @@ async function mintToken(
   const pB64 = b64url(JSON.stringify(payload));
   const signingInput = `${hB64}.${pB64}`;
 
+  if (!devKeys) {
+    throw new Error(
+      'Missing scripts/.license-dev-keys.json. Run "node scripts/gen_license_keys.mjs" inside claimproof/ to generate local dev keys.'
+    );
+  }
   const privateKey = await crypto.subtle.importKey(
     'jwk',
     devKeys.priv,

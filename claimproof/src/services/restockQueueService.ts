@@ -73,5 +73,5 @@ export function buildRestockQueueCsv(summary: RestockQueueSummary): string {
 }
 
 export function restockCsvFileName(now: number = Date.now()): string {
-  return `SABOOT_Restock_Queue_${istDateKey(now)}.csv`;
+  return `SABOOT_Restock_Queue_${istDateKey(new Date(now))}.csv`;
 }

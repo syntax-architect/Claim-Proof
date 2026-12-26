@@ -220,6 +220,59 @@ export const hi: Record<I18nKey, string> = {
   'vault.emptyTitle': 'आपका वॉल्ट खाली है',
   'vault.emptySub':
     'अपनी ऑफ़लाइन कानूनी साक्ष्य शृंखला बनाने के लिए पैकिंग या रिटर्न अनबॉक्सिंग वीडियो रिकॉर्ड करना शुरू करें।',
+  'vault.pageTitle': 'वॉल्ट',
+  'vault.pageSubtitle': 'इस वर्कस्टेशन पर प्रोसेस की गई हर रिकॉर्डिंग और लेबल',
+  'vault.tabRecordings': 'रिकॉर्डिंग्स ({count})',
+  'vault.tabOrders': 'लेबल मेमोरी ({count})',
+  'vault.noFolderTitle': 'कोई वॉल्ट फ़ोल्डर नहीं चुना गया',
+  'vault.noFolderBody':
+    'अपने कंप्यूटर पर एक समर्पित फ़ोल्डर चुनें (जैसे D:\\SABOOT_Vault)। वीडियो और साक्ष्य कोलाज सीधे दिनांकित उप-फ़ोल्डरों में सहेजे जाएंगे।',
+  'vault.connectFolderBtn': 'वॉल्ट फ़ोल्डर जोड़ें',
+  'vault.navLabel': 'वॉल्ट पेज अनुभाग',
+  'vault.jumpRecordings': 'रिकॉर्डिंग्स',
+  'vault.jumpLabelMemory': 'लेबल मेमोरी',
+  'vault.jumpTeamKpis': 'टीम और KPIs',
+  'vault.jumpWarehouseOps': 'वेयरहाउस ऑप्स',
+  'vault.kpiTotalRecordings': 'कुल रिकॉर्डिंग्स',
+  'vault.kpiDispatchReturn': 'डिस्पैच / रिटर्न',
+  'vault.kpiFlaggedReturns': 'फ़्लैग किए गए रिटर्न',
+  'vault.kpiEvidenceOnDisk': 'डिस्क पर साक्ष्य',
+  'vault.searchRecPlaceholder': 'AWB / ऑर्डर / SKU / कूरियर खोजें — IndexedDB के माध्यम से तेज़ खोज…',
+  'vault.searchOrdersPlaceholder': 'लेबल मेमोरी खोजें (AWB / ऑर्डर / SKU / मार्केटप्लेस)…',
+  'vault.filterPillAll': 'सभी',
+  'vault.filterPillDispatch': 'डिस्पैच',
+  'vault.filterPillReturn': 'रिटर्न',
+  'vault.emptySearchTitle': 'आपकी खोज से कोई रिकॉर्डिंग नहीं मिली',
+  'vault.emptySearchDesc':
+    '"{query}" से मेल खाने वाली कोई रिकॉर्डिंग नहीं मिली। AWB नंबर, ऑर्डर ID, SKU, या कूरियर से खोजें।',
+  'vault.clearSearch': 'खोज साफ़ करें',
+  'vault.emptyTypeTitle': 'कोई {type} रिकॉर्डिंग नहीं मिली',
+  'vault.emptyTypeDesc': '{type} श्रेणी में आपकी कोई रिकॉर्डिंग नहीं है।',
+  'vault.showAllRecordings': 'सभी रिकॉर्डिंग्स दिखाएं',
+  'vault.emptyVideosTitle': 'वॉल्ट में अभी कोई प्रमाण वीडियो नहीं है',
+  'vault.emptyVideosDesc':
+    'आपने अभी इस कंप्यूटर पर कोई पैकिंग या रिटर्न अनबॉक्सिंग वीडियो रिकॉर्ड नहीं किया है। अपना पहला वीडियो सहेजने के लिए AWB रिकॉर्डर खोलें और बारकोड स्कैन करें।',
+  'vault.openRecorderBtn': 'AWB रिकॉर्डर खोलें',
+  'vault.connectFolderFirst': 'पहले वॉल्ट फ़ोल्डर जोड़ें',
+  'vault.emptyOrdersSearchTitle': 'आपकी खोज से कोई ऑर्डर नहीं मिला',
+  'vault.emptyOrdersSearchDesc':
+    '"{query}" से मेल खाने वाला कोई ऑर्डर नहीं मिला। दूसरे AWB, ऑर्डर ID, SKU, या कूरियर से खोजें।',
+  'vault.emptyOrdersTitle': 'लेबल मेमोरी खाली है',
+  'vault.emptyOrdersDesc':
+    'SmartLabel Studio में शिपिंग लेबल क्रॉप करें। पैकिंग के दौरान ऑटो-मैच के लिए हर AWB, ऑर्डर ID और SKU यहाँ सहेजा जाता है।',
+  'vault.cropLabelsBtn': 'शिपिंग लेबल क्रॉप करें',
+  'vault.exportCsvBtn': 'CSV निर्यात करें',
+  'vault.clearMemoryBtn': 'मेमोरी साफ़ करें',
+  'vault.clearMemoryConfirm': 'पूरी लेबल मेमोरी साफ़ करें? रिकॉर्डिंग और दावे सुरक्षित रहेंगे।',
+  'vault.clearMemoryDone': 'लेबल मेमोरी साफ़ कर दी गई',
+  'vault.teamTitle': 'पैकिंग टीम और शिफ्ट KPIs',
+  'vault.teamSubtitle':
+    'लोकल ऑपरेटर PIN प्रोफ़ाइल प्रबंधित करें और शिफ्ट आउटपुट, क्लेम रेट व सुपरवाइज़र जांच देखें।',
+  'vault.teamBadge': 'केवल लोकल',
+  'vault.opsTitle': 'वेयरहाउस ऑप्स और ऑडिट टूल्स',
+  'vault.opsSubtitle':
+    'रिटर्न रीस्टॉक कतार, SKU रैक/बिन स्थान, हाई-RTO पिनकोड और दैनिक सेशन ऑडिट CSV निर्यात।',
+  'vault.exportAuditCsvBtn': 'सेशन ऑडिट CSV निर्यात करें',
 
   // ==========================================
   // Pricing Page
@@ -1029,5 +1082,7 @@ export const hi: Record<I18nKey, string> = {
   'settings.about.techPairingEnv':
     'वैकल्पिक फ़ोन पेयरिंग बिल्ड फ़्लैग: VITE_SUPABASE_URL और VITE_SUPABASE_ANON_KEY (Supabase Realtime broadcast)। स्थिति: {status}।',
   'settings.about.techPairingConfigured': 'कॉन्फ़िगर है',
-  'settings.about.techPairingUnset': 'सेट नहीं है'
+  'settings.about.techPairingUnset': 'सेट नहीं है',
+  'license.revokedNotice':
+    'आपका पेड लाइसेंस रिफंड या रद्द कर दिया गया है, इसलिए यह कंप्यूटर फ्री प्लान पर आ गया है। यदि यह गलती है तो सहायता से संपर्क करें।'
 };

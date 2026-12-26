@@ -5,13 +5,29 @@
  * until self-hosted analytics or Sentry/GlitchTip ingest relays are finalized.
  */
 
+const PLACEHOLDER_ENDPOINT_PATTERNS = [
+  'analytics.example.com',
+  'example.com',
+  '0000000',
+  'publickey@'
+] as const;
+
+export function sanitizeTelemetryEndpoint(url?: string | null): string {
+  if (!url || !url.trim()) return '';
+  const trimmed = url.trim();
+  const lower = trimmed.toLowerCase();
+  if (PLACEHOLDER_ENDPOINT_PATTERNS.some((p) => lower.includes(p))) return '';
+  return trimmed;
+}
+
 export const TELEMETRY_CONFIG = {
   // Self-hostable / Plausible-compatible analytics ingest endpoint (needs verification)
-  analyticsEndpoint: import.meta.env.VITE_ANALYTICS_ENDPOINT || '',
+  analyticsEndpoint: sanitizeTelemetryEndpoint(import.meta.env.VITE_ANALYTICS_ENDPOINT),
 
   // Sentry / GlitchTip compatible error reporting endpoint (needs verification)
-  errorMonitoringEndpoint:
-    import.meta.env.VITE_ERROR_MONITORING_ENDPOINT || import.meta.env.VITE_SENTRY_DSN || '',
+  errorMonitoringEndpoint: sanitizeTelemetryEndpoint(
+    import.meta.env.VITE_ERROR_MONITORING_ENDPOINT || import.meta.env.VITE_SENTRY_DSN
+  ),
 
   // Telemetry is strictly opt-in (default is false)
   defaultOptIn: false

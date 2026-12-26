@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BRAND } from '../../config/brand';
 import {
   Ban,
@@ -374,7 +374,11 @@ export function VideoRecorderStation({ className }: { className?: string }) {
   const [pipActive, setPipActive] = useState(false);
 
   // Phase 2 Capture Detail Controls (Weight Scale, Security Seal, Item/IMEI Scans, Active Operator)
-  const operators = useLiveQuery(() => db.operators.toArray(), []) ?? [];
+  const rawOperators = useLiveQuery(() => db.operators.toArray(), [], []);
+  const operators = useMemo(
+    () => (Array.isArray(rawOperators) ? rawOperators : []),
+    [rawOperators]
+  );
   const [weightGrams, setWeightGrams] = useState<string>('');
   const [scaleHandle, setScaleHandle] = useState<ScaleConnectionHandle | null>(null);
   const [sealId, setSealId] = useState<string>('');
@@ -1332,10 +1336,7 @@ export function VideoRecorderStation({ className }: { className?: string }) {
             'Camera access was blocked by your browser. Please allow camera permissions in site settings or the address bar, then click Retry.'
           );
         } else if (err === 'not_found') {
-          toast.warn(
-            'No camera found',
-            'No physical webcam detected. Switched to demo packing scene.'
-          );
+          // No floating toast on initial mount — inline NoCameraBanner / CameraDiagnostic already informs the user.
         } else if (err === 'in_use') {
           toast.warn(
             'Camera is in use',
@@ -1350,6 +1351,8 @@ export function VideoRecorderStation({ className }: { className?: string }) {
       cancelled = true;
       hid.stop();
       scannerRef.current?.stop();
+      // Clear lingering recorder-only toasts when leaving /#/recorder
+      window.dispatchEvent(new CustomEvent('cp-toast-clear', { detail: { match: 'No camera found' } }));
       if (unregisterCrashGuardRef.current) {
         unregisterCrashGuardRef.current();
         unregisterCrashGuardRef.current = null;

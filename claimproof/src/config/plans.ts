@@ -8,7 +8,110 @@
  * - Razorpay Subscriptions & Webhooks: https://razorpay.com/docs/api/payments/subscriptions/webhooks/
  */
 
-import type { BillingInterval, PlanId } from '../types';
+import type { BillingInterval, LicensePlan, PlanFeature, PlanId } from '../types';
+
+export const FREE_TIER_LIMITS = {
+  labelsPerDay: 15,
+  videosPerDay: 5,
+  sampleClaimPreviews: 1,
+  trialClaimKits: 1
+} as const;
+
+export const PLAN_RANK: Record<LicensePlan, number> = {
+  free: 0,
+  starter: 1,
+  claimradar: 2,
+  warehouse: 3
+};
+
+export const PLAN_DISPLAY_NAMES: Record<LicensePlan, string> = {
+  free: 'Free Forever',
+  starter: 'Starter Station',
+  claimradar: 'ClaimRadar Pro',
+  warehouse: 'Warehouse 3-Table Pack'
+};
+
+/** Single source of truth mapping every Phase 1–5 capability to its minimum required tier. */
+export const FEATURE_REQUIRED_PLAN: Record<PlanFeature, PlanId> = {
+  // Starter tier
+  unlimitedLabels: 'starter',
+  unlimitedRecording: 'starter',
+  smartLabelProPack: 'starter',
+  whiteLabelManifests: 'starter',
+  commandBarcodes: 'starter',
+  voiceCallouts: 'starter',
+  cancellationWatchlist: 'starter',
+  // ClaimRadar Pro tier
+  returnChecklist: 'claimradar',
+  collage: 'claimradar',
+  claimRadar: 'claimradar',
+  matcher: 'claimradar',
+  claimKitUnlimited: 'claimradar',
+  sideBySideComparison: 'claimradar',
+  sha256HashChain: 'claimradar',
+  bsaSection63Cert: 'claimradar',
+  sixAngleCapture: 'claimradar',
+  moneyLedger: 'claimradar',
+  settlementReconciliation: 'claimradar',
+  riskAnalytics: 'claimradar',
+  skuCogsPnl: 'claimradar',
+  volumetricWeight: 'claimradar',
+  grievanceEscalation: 'claimradar',
+  orderPackedCard: 'claimradar',
+  // Warehouse tier
+  dualCameraPip: 'warehouse',
+  weighingScale: 'warehouse',
+  itemSerialSealVerify: 'warehouse',
+  operatorProfiles: 'warehouse',
+  handoverCustodyPdf: 'warehouse',
+  skuBinLocations: 'warehouse',
+  rtoPincodeWatchlist: 'warehouse',
+  returnRestockQueue: 'warehouse',
+  sessionAuditLog: 'warehouse',
+  phoneCompanion: 'warehouse'
+};
+
+export const FEATURE_LABELS: Record<PlanFeature, string> = {
+  unlimitedLabels: 'Unlimited label cropping',
+  unlimitedRecording: 'Unlimited HD proof videos',
+  smartLabelProPack: 'SmartLabel Pro Pack (custom thermal size, invoice retention, duplicate guard)',
+  whiteLabelManifests: 'Clean white-label manifests',
+  commandBarcodes: 'Printable Command Barcodes Sheet',
+  voiceCallouts: 'Hands-free Voice Callouts',
+  cancellationWatchlist: 'Post-print Cancellation Watchlist',
+  returnChecklist: 'Guided Return Unboxing Checklist',
+  collage: 'Auto 4-Photo Evidence Collage',
+  claimRadar: 'Unlimited ClaimRadar',
+  matcher: 'Side-by-Side Evidence Matcher',
+  claimKitUnlimited: 'Unlimited 1-Click Claim Kits',
+  sideBySideComparison: 'Side-by-Side Comparison Exporter',
+  sha256HashChain: 'SHA-256 Hash Chain',
+  bsaSection63Cert: 'BSA Section 63 Draft PDF',
+  sixAngleCapture: '6-Angle Photo Capture',
+  moneyLedger: 'Money & Claims Ledger',
+  settlementReconciliation: 'Settlement CSV Reconciliation',
+  riskAnalytics: 'SKU & Courier Risk Analytics',
+  skuCogsPnl: 'SKU COGS & Net Profit P&L',
+  volumetricWeight: 'Volumetric Weight Overcharge Guard',
+  grievanceEscalation: 'Grievance Escalation Templates',
+  orderPackedCard: 'Order Packed Deterrent Card',
+  dualCameraPip: 'Dual-Camera PiP Recording',
+  weighingScale: 'Web Serial Weighing Scale',
+  itemSerialSealVerify: 'Item/IMEI & Security Seal Pairing',
+  operatorProfiles: 'Operator Profiles & Shift KPIs',
+  handoverCustodyPdf: 'Courier Handover Custody PDF',
+  skuBinLocations: 'SKU Rack/Bin Map',
+  rtoPincodeWatchlist: 'High-RTO Pincode Watchlist',
+  returnRestockQueue: 'Return Restock Queue',
+  sessionAuditLog: 'Daily Session Audit CSV',
+  phoneCompanion: 'WebRTC Phone Companion'
+};
+
+export function planMeetsFeatureTier(plan: LicensePlan, feature: PlanFeature): boolean {
+  const required = FEATURE_REQUIRED_PLAN[feature];
+  if (!required) return false;
+  return (PLAN_RANK[plan] ?? 0) >= PLAN_RANK[required];
+}
 
 export const RAZORPAY_DOCS = {
   paymentLinks: 'https://razorpay.com/docs/payments/payment-links/',
@@ -178,6 +281,21 @@ export function getPlan(id: PlanId): PlanConfig | undefined {
  * - https://razorpay.com/docs/payments/payment-links/
  * - https://razorpay.com/docs/api/payments/payment-links/
  */
+const PLACEHOLDER_PAYMENT_PATTERNS = [
+  'your_payment_link_placeholder',
+  'starter_plan_placeholder',
+  'claimradar_plan_placeholder',
+  'warehouse_plan_placeholder',
+  'placeholder',
+  'example.com'
+] as const;
+
+export function isPlaceholderPaymentUrl(url?: string | null): boolean {
+  if (!url || !url.trim()) return true;
+  const lower = url.trim().toLowerCase();
+  return PLACEHOLDER_PAYMENT_PATTERNS.some((p) => lower.includes(p));
+}
+
 export function getPaymentUrl(
   planId?: PlanId,
   _interval?: BillingInterval,
@@ -185,23 +303,30 @@ export function getPaymentUrl(
     (import.meta.env as unknown as Record<string, string | undefined>)) ||
     {}
 ): string | null {
+  const clean = (val?: string) => {
+    const trimmed = val?.trim();
+    if (!trimmed || isPlaceholderPaymentUrl(trimmed)) return null;
+    return trimmed;
+  };
+
   if (planId === 'starter') {
-    const specific = env.VITE_PAYMENT_LINK_STARTER || env.VITE_RAZORPAY_PAYMENT_URL_STARTER;
-    if (specific && specific.trim().length > 0) return specific.trim();
+    const specific = clean(env.VITE_PAYMENT_LINK_STARTER || env.VITE_RAZORPAY_PAYMENT_URL_STARTER);
+    if (specific) return specific;
   }
   if (planId === 'claimradar') {
-    const specific = env.VITE_PAYMENT_LINK_CLAIMRADAR || env.VITE_RAZORPAY_PAYMENT_URL_CLAIMRADAR;
-    if (specific && specific.trim().length > 0) return specific.trim();
+    const specific = clean(
+      env.VITE_PAYMENT_LINK_CLAIMRADAR || env.VITE_RAZORPAY_PAYMENT_URL_CLAIMRADAR
+    );
+    if (specific) return specific;
   }
   if (planId === 'warehouse') {
-    const specific = env.VITE_PAYMENT_LINK_WAREHOUSE || env.VITE_RAZORPAY_PAYMENT_URL_WAREHOUSE;
-    if (specific && specific.trim().length > 0) return specific.trim();
+    const specific = clean(
+      env.VITE_PAYMENT_LINK_WAREHOUSE || env.VITE_RAZORPAY_PAYMENT_URL_WAREHOUSE
+    );
+    if (specific) return specific;
   }
 
-  const generic = env.VITE_PAYMENT_LINK || env.VITE_RAZORPAY_PAYMENT_URL;
-  if (generic && generic.trim().length > 0) return generic.trim();
-
-  return null;
+  return clean(env.VITE_PAYMENT_LINK || env.VITE_RAZORPAY_PAYMENT_URL);
 }
 
 /**

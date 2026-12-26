@@ -101,6 +101,8 @@ export interface FeatureFlags {
   returnRestockQueue: boolean;
   /** Interactive Free-tier ClaimRadar preview (up to 2 active claims + 1-Click Kit trial + sample dispute). */
   claimRadarFreePreview: boolean;
+  /** Silent 24h privacy-preserving license status sync ({ jti, deviceFingerprintHash, appVersion } only). */
+  licenseSync: boolean;
 }
 
 export const DEFAULT_FEATURE_FLAGS: FeatureFlags = {
@@ -150,7 +152,8 @@ export const DEFAULT_FEATURE_FLAGS: FeatureFlags = {
   orderPackedCard: true,
   rtoPincodeWatchlist: true,
   returnRestockQueue: true,
-  claimRadarFreePreview: true
+  claimRadarFreePreview: true,
+  licenseSync: true
 };
 
 const STORAGE_PREFIX = 'saboot_flag_';

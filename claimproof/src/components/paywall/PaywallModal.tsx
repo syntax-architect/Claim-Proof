@@ -27,6 +27,7 @@ import { usePaywall } from '../../providers/PaywallProvider';
 import { activateDemoPlan, verifyAndActivateToken } from '../../services/licenseService';
 import { cn, formatRupees } from '../../lib/utils';
 import { getPaymentUrl, PLANS } from '../../config/plans';
+import { isSubscriptionsUnlocked } from '../../config/subscriptionConfig';
 import { getWhatsAppBuyUrl } from '../../config/support';
 import { trackEvent } from '../../services/telemetry';
 import { Badge, Button, Field, Modal, useToast } from '../ui';
@@ -75,6 +76,10 @@ export function PaywallModal(): JSX.Element {
 
   const paymentUrl = getPaymentUrl(selected, interval);
   const whatsappUrl = getWhatsAppBuyUrl(selectedPlan.name, interval);
+  const subscriptionsUnlocked = isSubscriptionsUnlocked(0);
+  const monthlyPassLabel = subscriptionsUnlocked
+    ? 'Recurring monthly billing · cancel anytime'
+    : '30-day pass · renew anytime';
 
   const handleBuy = () => {
     if (!paymentUrl) {
@@ -152,7 +157,11 @@ export function PaywallModal(): JSX.Element {
       onClose={ctx.closePaywall}
       icon={ShieldCheck}
       title={`Unlock ${BRAND.name} Suite`}
-      subtitle="Designed for Indian marketplace sellers · Direct Razorpay checkout · Verified offline with zero server downtime"
+      subtitle={
+        paymentUrl
+          ? 'Designed for Indian marketplace sellers · Direct Razorpay checkout · Verified offline with zero server downtime'
+          : 'Designed for Indian marketplace sellers · Verified WhatsApp checkout · Instant offline license key'
+      }
       width="xl"
       footer={
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
@@ -211,7 +220,7 @@ export function PaywallModal(): JSX.Element {
               Best value for Indian sellers: 4 months free + instant offline license key
             </span>
           ) : (
-            <span>Recurring monthly billing · cancel anytime</span>
+            <span>{monthlyPassLabel}</span>
           )}
         </div>
       </div>
@@ -305,7 +314,9 @@ export function PaywallModal(): JSX.Element {
                   </div>
                 ) : (
                   <div className="mt-1 text-[11px] text-slate-500">
-                    Billed monthly · cancel anytime
+                    {subscriptionsUnlocked
+                      ? 'Billed monthly · cancel anytime'
+                      : '30-day pass · renew anytime'}
                   </div>
                 )}
               </div>
@@ -355,7 +366,13 @@ export function PaywallModal(): JSX.Element {
                 {selectedPlan.name} · {formatRupees(payableAmount)}
               </span>
               <span className="text-xs text-slate-400">
-                ({interval === 'annual' ? 'Annual Pass — 12 Months' : 'Monthly Subscription'})
+                (
+                {interval === 'annual'
+                  ? 'Annual Pass — 12 Months'
+                  : subscriptionsUnlocked
+                    ? 'Monthly Subscription'
+                    : '30-Day Pass'}
+                )
               </span>
             </div>
           </div>

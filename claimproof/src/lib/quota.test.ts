@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../db/schema';
+import * as licenseService from '../services/licenseService';
 import {
   FREE_ACTIVE_CLAIMS_LIMIT,
   FREE_AWBS_PER_DAY,
@@ -20,9 +21,11 @@ import {
 
 describe('quota engine', () => {
   beforeEach(async () => {
+    localStorage.removeItem('saboot_monotonic_ts');
     await db.license_state.delete('active');
     await db.usage_counters.clear();
     await db.settings.clear();
+    vi.restoreAllMocks();
     vi.useFakeTimers({ toFake: ['Date'] });
     // Set to 2026-10-31 10:00:00 IST (UTC + 5:30)
     // 10:00 IST = 04:30 UTC
@@ -34,36 +37,38 @@ describe('quota engine', () => {
   });
 
   describe('Free tier daily limits', () => {
-    it('enforces free label cropping quota (40/day)', async () => {
+    it('enforces free label cropping quota (15/day)', async () => {
       // Initial state: 0 used
-      const initial = await checkLabelQuota(10);
+      const initial = await checkLabelQuota(5);
       expect(initial.allowed).toBe(true);
       expect(initial.used).toBe(0);
       expect(initial.limit).toBe(FREE_LABELS_PER_DAY);
+      expect(FREE_LABELS_PER_DAY).toBe(15);
 
-      // Crop 35 labels
-      await addLabelsCropped(35);
+      // Crop 12 labels
+      await addLabelsCropped(12);
       const usage1 = await getTodayUsage();
-      expect(usage1.labelsCropped).toBe(35);
+      expect(usage1.labelsCropped).toBe(12);
 
-      // 5 more allowed (35 + 5 = 40 <= 40)
-      const check1 = await checkLabelQuota(5);
+      // 3 more allowed (12 + 3 = 15 <= 15)
+      const check1 = await checkLabelQuota(3);
       expect(check1.allowed).toBe(true);
-      expect(check1.used).toBe(35);
+      expect(check1.used).toBe(12);
 
-      // 6 more denied (35 + 6 = 41 > 40)
-      const check2 = await checkLabelQuota(6);
+      // 4 more denied (12 + 4 = 16 > 15)
+      const check2 = await checkLabelQuota(4);
       expect(check2.allowed).toBe(false);
-      expect(check2.used).toBe(35);
+      expect(check2.used).toBe(12);
 
-      // Add 5 to hit exactly 40
-      await addLabelsCropped(5);
+      // Add 3 to hit exactly 15
+      await addLabelsCropped(3);
       const check3 = await checkLabelQuota(1);
       expect(check3.allowed).toBe(false);
-      expect(check3.used).toBe(40);
+      expect(check3.used).toBe(15);
     });
 
-    it('enforces free AWB video recording quota (10/day) and increments on consumption', async () => {
+    it('enforces free AWB video recording quota (5/day) and increments on consumption', async () => {
+      expect(FREE_AWBS_PER_DAY).toBe(5);
       for (let i = 0; i < FREE_AWBS_PER_DAY; i++) {
         const check = await consumeRecordingQuota();
         expect(check.allowed).toBe(true);
@@ -72,16 +77,16 @@ describe('quota engine', () => {
       }
 
       const usage = await getTodayUsage();
-      expect(usage.awbsRecorded).toBe(10);
+      expect(usage.awbsRecorded).toBe(5);
 
-      // 11th recording should be denied without incrementing
+      // 6th recording should be denied without incrementing
       const denied = await consumeRecordingQuota();
       expect(denied.allowed).toBe(false);
-      expect(denied.used).toBe(10);
+      expect(denied.used).toBe(5);
       expect(denied.limit).toBe(FREE_AWBS_PER_DAY);
 
       const usageAfter = await getTodayUsage();
-      expect(usageAfter.awbsRecorded).toBe(10);
+      expect(usageAfter.awbsRecorded).toBe(5);
     });
   });
 
@@ -111,7 +116,7 @@ describe('quota engine', () => {
       expect(usageDay2.awbsRecorded).toBe(0);
 
       // Quota is fresh on new IST day
-      const checkDay2 = await checkLabelQuota(40);
+      const checkDay2 = await checkLabelQuota(FREE_LABELS_PER_DAY);
       expect(checkDay2.allowed).toBe(true);
       expect(checkDay2.used).toBe(0);
 
@@ -123,16 +128,13 @@ describe('quota engine', () => {
 
   describe('Paid plan bypass', () => {
     it('bypasses label and recording limits when a paid plan is active', async () => {
-      await db.license_state.put({
-        key: 'active',
-        value: {
-          plan: 'claimradar',
-          seats: 1,
-          customerId: 'cust_paid_001',
-          deviceFingerprint: 'fp_test',
-          boundDevices: ['fp_test'],
-          token: 'valid_token'
-        }
+      vi.spyOn(licenseService, 'getLicenseState').mockResolvedValue({
+        plan: 'claimradar',
+        seats: 1,
+        customerId: 'cust_paid_001',
+        deviceFingerprint: 'fp_test',
+        boundDevices: ['fp_test'],
+        token: 'valid_token'
       });
 
       // Crop 500 labels (far exceeds 40)
@@ -153,16 +155,13 @@ describe('quota engine', () => {
     });
 
     it('bypasses limits for starter and warehouse plans', async () => {
-      await db.license_state.put({
-        key: 'active',
-        value: {
-          plan: 'starter',
-          seats: 1,
-          customerId: 'cust_starter',
-          deviceFingerprint: 'fp_test',
-          boundDevices: ['fp_test'],
-          token: 'valid_token'
-        }
+      vi.spyOn(licenseService, 'getLicenseState').mockResolvedValue({
+        plan: 'starter',
+        seats: 1,
+        customerId: 'cust_starter',
+        deviceFingerprint: 'fp_test',
+        boundDevices: ['fp_test'],
+        token: 'valid_token'
       });
 
       const labelCheck = await checkLabelQuota(1000);
@@ -198,12 +197,13 @@ describe('quota engine', () => {
   });
 
   describe('ClaimRadar free preview & Claim Kit trial quotas', () => {
-    it('enforces max 2 free active claims and 1 Claim Kit trial on Free tier', async () => {
+    it('enforces max 1 free active claim preview and 1 Claim Kit trial on Free tier', async () => {
       const c0 = await checkFreeClaimLimit(0);
       expect(c0).toEqual({ allowed: true, used: 0, limit: FREE_ACTIVE_CLAIMS_LIMIT });
+      expect(FREE_ACTIVE_CLAIMS_LIMIT).toBe(1);
 
-      const c2 = await checkFreeClaimLimit(2);
-      expect(c2).toEqual({ allowed: false, used: 2, limit: FREE_ACTIVE_CLAIMS_LIMIT });
+      const c1 = await checkFreeClaimLimit(1);
+      expect(c1).toEqual({ allowed: false, used: 1, limit: FREE_ACTIVE_CLAIMS_LIMIT });
 
       expect(await getClaimKitTrialUsed()).toBe(0);
       const t1 = await consumeClaimKitTrial();
@@ -215,16 +215,13 @@ describe('quota engine', () => {
     });
 
     it('bypasses ClaimRadar preview & kit trial limits on paid plans', async () => {
-      await db.license_state.put({
-        key: 'active',
-        value: {
-          plan: 'claimradar',
-          seats: 1,
-          customerId: 'cust_cr_001',
-          deviceFingerprint: 'fp_test',
-          boundDevices: ['fp_test'],
-          token: 'valid_token'
-        }
+      vi.spyOn(licenseService, 'getLicenseState').mockResolvedValue({
+        plan: 'claimradar',
+        seats: 1,
+        customerId: 'cust_cr_001',
+        deviceFingerprint: 'fp_test',
+        boundDevices: ['fp_test'],
+        token: 'valid_token'
       });
 
       expect(await checkFreeClaimLimit(99)).toEqual({ allowed: true, used: 99, limit: null });

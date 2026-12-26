@@ -1,0 +1,94 @@
+import { CheckCircle2, RefreshCw, ShieldAlert } from 'lucide-react';
+import { formatIST, formatPaiseINR } from '../lib/format';
+import { TIER_LABELS } from '../lib/adminApi';
+import type { WebhookEventRow } from '../types';
+import { Badge } from '../components/AdminUi';
+
+export function PaymentsView({
+  webhooks,
+  onReconcile
+}: {
+  webhooks: WebhookEventRow[];
+  onReconcile: (eventId: string) => void;
+}) {
+  return (
+    <div className="admin-card overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E8E2D4]/12 p-5">
+        <div>
+          <h2 className="font-display text-lg font-bold text-[#F2EFE8]">
+            Payments &amp; Webhook Inspector
+          </h2>
+          <p className="text-xs text-[#A9A59B]">
+            Live ledger of <code className="font-mono text-[#E3C896]">cp_webhook_events</code> with
+            HMAC verification, idempotency hits &amp; refund revocations.
+          </p>
+        </div>
+        <Badge tone="champagne">{webhooks.length} events</Badge>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[820px] text-left text-xs">
+          <thead className="border-b border-[#E8E2D4]/12 bg-[#181A1F] text-[#8F8B82]">
+            <tr>
+              <th className="px-4 py-3">Payment / Event ID</th>
+              <th className="px-4 py-3">Type</th>
+              <th className="px-4 py-3">Account</th>
+              <th className="px-4 py-3 text-right">Amount</th>
+              <th className="px-4 py-3">Security / Flags</th>
+              <th className="px-4 py-3">Processed (IST)</th>
+              <th className="px-4 py-3 text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[#E8E2D4]/10">
+            {webhooks.map((w) => (
+              <tr key={w.eventId} className="hover:bg-[#181A1F]/70">
+                <td className="px-4 py-3 font-mono">
+                  <div className="font-semibold text-[#F2EFE8]">{w.razorpayPaymentId}</div>
+                  <div className="text-[10px] text-[#8F8B82]">{w.eventId}</div>
+                </td>
+                <td className="px-4 py-3 font-mono text-[#E3C896]">{w.eventType}</td>
+                <td className="px-4 py-3">
+                  <div className="text-[#F2EFE8]">{w.accountEmail}</div>
+                  <div className="text-[10px] text-[#8F8B82]">{TIER_LABELS[w.plan]}</div>
+                </td>
+                <td className="mono-tabular px-4 py-3 text-right font-mono font-semibold text-[#F2EFE8]">
+                  {formatPaiseINR(w.amountPaise)}
+                </td>
+                <td className="px-4 py-3">
+                  <div className="flex flex-wrap gap-1">
+                    {w.hmacVerified ? (
+                      <Badge tone="success">
+                        <CheckCircle2 className="h-3 w-3" /> HMAC OK
+                      </Badge>
+                    ) : (
+                      <Badge tone="danger">
+                        <ShieldAlert className="h-3 w-3" /> HMAC FAIL
+                      </Badge>
+                    )}
+                    {w.duplicateHit && <Badge tone="info">DUPLICATE HIT</Badge>}
+                    {w.refundRevoked && <Badge tone="danger">REFUND REVOKED</Badge>}
+                  </div>
+                </td>
+                <td className="mono-tabular px-4 py-3 font-mono text-[11px] text-[#A9A59B]">
+                  {formatIST(w.processedAt)}
+                </td>
+                <td className="px-4 py-3 text-right">
+                  {w.status === 'needs_reconcile' || w.status === 'failed' ? (
+                    <button
+                      type="button"
+                      onClick={() => onReconcile(w.eventId)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#D4B483]/40 bg-[#D4B483]/12 px-2.5 py-1.5 text-[11px] font-semibold text-[#E3C896] hover:bg-[#D4B483]/20"
+                    >
+                      <RefreshCw className="h-3 w-3" /> Reconcile
+                    </button>
+                  ) : (
+                    <Badge tone="neutral">{w.status}</Badge>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

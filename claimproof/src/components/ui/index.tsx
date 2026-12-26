@@ -1263,10 +1263,27 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         toast(customEvent.detail);
       }
     };
+    const onToastClearEvent = (e: Event) => {
+      const customEvent = e as CustomEvent<{ match?: string }>;
+      const needle = customEvent.detail?.match?.toLowerCase();
+      if (needle) {
+        setToasts((prev) =>
+          prev.filter(
+            (x) =>
+              !x.title.toLowerCase().includes(needle) &&
+              !(x.message ?? '').toLowerCase().includes(needle)
+          )
+        );
+      } else {
+        setToasts([]);
+      }
+    };
     window.addEventListener('cp-toast', onToastEvent);
+    window.addEventListener('cp-toast-clear', onToastClearEvent);
     return () => {
       hasMountedToastProvider = false;
       window.removeEventListener('cp-toast', onToastEvent);
+      window.removeEventListener('cp-toast-clear', onToastClearEvent);
     };
   }, [toast]);
 

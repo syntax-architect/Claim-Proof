@@ -99,7 +99,7 @@ describe('PaywallModal Component', () => {
     });
     fireEvent.click(monthlyBtn);
 
-    expect(screen.getByText(/Recurring monthly billing/i)).toBeDefined();
+    expect(screen.getAllByText(/30-day pass · renew anytime/i).length).toBeGreaterThan(0);
 
     // Select Warehouse 3-Table Pack plan card
     const warehouseCard = screen.getAllByRole('button', {

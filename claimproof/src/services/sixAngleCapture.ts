@@ -5,6 +5,7 @@
 
 import { BRAND } from '../config/brand';
 import { formatIST } from '../lib/dateUtils';
+import { assertPlanFeature } from './licenseService';
 
 export type AngleSlotId = 'front' | 'back' | 'left' | 'right' | 'top' | 'bottom';
 
@@ -56,6 +57,7 @@ export async function stitchSixAngleSheet(
   photos: Partial<Record<AngleSlotId, Blob>>,
   capturedAt: number = Date.now()
 ): Promise<Blob | null> {
+  await assertPlanFeature('sixAngleCapture');
   if (typeof document === 'undefined') return null;
   const canvas = document.createElement('canvas');
   canvas.width = 1440;

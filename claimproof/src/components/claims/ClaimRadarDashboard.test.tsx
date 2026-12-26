@@ -182,7 +182,7 @@ describe('ClaimRadarDashboard Component', () => {
     renderDashboard();
 
     expect(screen.getByTestId('claimradar-free-preview-banner')).toBeDefined();
-    expect(screen.getByText(/0\/2 free active claims/i)).toBeDefined();
+    expect(screen.getByText(/0\/1 free active claims/i)).toBeDefined();
 
     const sampleBtn = screen.getByTestId('load-sample-dispute-btn');
     fireEvent.click(sampleBtn);
@@ -214,9 +214,9 @@ describe('ClaimRadarDashboard Component', () => {
     renderDashboard();
 
     expect(screen.getByText('AWB-DELHIVERY-12345')).toBeDefined();
-    expect(screen.getByText('AWB-EKART-554433')).toBeDefined();
+    expect(screen.queryByText('AWB-EKART-554433')).toBeNull();
     expect(screen.queryByText('AWB-THIRD-99999')).toBeNull();
-    expect(screen.getByText(/\+1 additional claim paused on Free Preview/i)).toBeDefined();
+    expect(screen.getByText(/\+2 additional claims paused on Free Preview/i)).toBeDefined();
   });
 
   it('shows locked upgrade card when claimRadarFreePreview flag is disabled on Free tier', () => {

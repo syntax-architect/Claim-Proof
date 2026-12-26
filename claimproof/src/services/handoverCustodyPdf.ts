@@ -6,6 +6,7 @@
 
 import { BRAND } from '../config/brand';
 import { formatIST } from '../lib/dateUtils';
+import { assertPlanFeature } from './licenseService';
 import type { ExtractedLabel } from '../types';
 
 export interface HandoverCustodyInput {
@@ -27,6 +28,7 @@ function safeAscii(str: string): string {
 export async function generateHandoverCustodyPdf(
   input: HandoverCustodyInput
 ): Promise<Uint8Array> {
+  await assertPlanFeature('handoverCustodyPdf');
   const {
     courier,
     agentName,

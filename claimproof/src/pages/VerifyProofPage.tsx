@@ -140,6 +140,9 @@ export default function VerifyProofPage() {
         </div>
 
         <div
+          role="region"
+          aria-label={t('verify.dropTitle')}
+          tabIndex={0}
           onDragOver={(e) => {
             e.preventDefault();
             setDragOver(true);

@@ -24,6 +24,8 @@ import { generateSideBySideComparisonPng } from './sideBySideExporter';
 import { generateBsaSection63DraftPdf } from './bsaSection63Pdf';
 import { generateOrderPackedCardPng } from './orderPackedCard';
 import { isFeatureEnabled } from '../config/featureFlags';
+import { FREE_CLAIM_KIT_TRIAL_LIMIT, getClaimKitTrialUsed } from '../lib/quota';
+import { assertPlanFeature, getLicenseState } from './licenseService';
 import {
   extractKeyFrames,
   getPreferredVideoFormat,
@@ -277,6 +279,17 @@ export async function createClaimKit(options: ClaimKitOptions): Promise<ClaimKit
 
   if (signal?.aborted) {
     throw new Error(t('claimKit.error.cancelled'));
+  }
+
+  // Dual-layer license gate: Free tier gets 1 trial Claim Kit; unlimited kits require ClaimRadar Pro+.
+  const license = await getLicenseState();
+  if (license.plan === 'free') {
+    const trialUsed = await getClaimKitTrialUsed();
+    if (trialUsed >= FREE_CLAIM_KIT_TRIAL_LIMIT) {
+      await assertPlanFeature('claimKitUnlimited');
+    }
+  } else {
+    await assertPlanFeature('claimKitUnlimited');
   }
 
   // 1. Progress: Gathering evidence

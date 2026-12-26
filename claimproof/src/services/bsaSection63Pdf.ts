@@ -7,6 +7,7 @@
 
 import { BRAND } from '../config/brand';
 import { formatIST } from '../lib/dateUtils';
+import { assertPlanFeature } from './licenseService';
 
 export interface BsaSection63Input {
   awb: string;
@@ -28,6 +29,7 @@ function ascii(s: string): string {
 export async function generateBsaSection63DraftPdf(
   input: BsaSection63Input
 ): Promise<Uint8Array> {
+  await assertPlanFeature('bsaSection63Cert');
   const { PDFDocument, rgb, StandardFonts } = await import('pdf-lib');
   const pdfDoc = await PDFDocument.create();
   const helv = await pdfDoc.embedFont(StandardFonts.Helvetica);

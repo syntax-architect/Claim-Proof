@@ -1,7 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { domAnimation, LazyMotion, m, MotionConfig } from 'framer-motion';
-import { LoadingSkeleton, ToastProvider } from './components/ui';
+import { LoadingSkeleton, ToastProvider, useToast } from './components/ui';
 import { I18nProvider, useI18n } from './lib/i18n';
+import { syncLicenseIfDue } from './services/licenseService';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import {
   completeTour,
@@ -139,6 +140,28 @@ export function CurrentPage({ route, navigate }: { route: Route; navigate: (r: R
   })();
 
   return <Suspense fallback={<RouteFallback />}>{page}</Suspense>;
+}
+
+function LicenseSyncListener() {
+  const { t } = useI18n();
+  const toast = useToast();
+
+  useEffect(() => {
+    const onRevoked = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ reason?: string }>).detail;
+      toast.error(t('license.revokedNotice'), detail?.reason);
+    };
+    window.addEventListener('cp-license-revoked', onRevoked);
+    const timer = window.setTimeout(() => {
+      void syncLicenseIfDue();
+    }, 3000);
+    return () => {
+      window.removeEventListener('cp-license-revoked', onRevoked);
+      window.clearTimeout(timer);
+    };
+  }, [t, toast]);
+
+  return null;
 }
 
 export default function App() {
@@ -322,6 +345,7 @@ export default function App() {
       <I18nProvider>
         <ToastProvider>
           <PaywallProvider>
+            <LicenseSyncListener />
             <SkipLink />
             <div className="flex h-full min-h-screen">
               <Sidebar route={route} navigate={navigate} />

@@ -6,6 +6,7 @@
  */
 
 import { db } from '../db/schema';
+import { assertPlanFeature } from './licenseService';
 import { computeSha256 } from './dataChannelTransfer';
 import type { ClaimItem, OperatorProfile, RecordingMeta, SupervisorReviewStatus } from '../types';
 
@@ -97,6 +98,7 @@ export async function createOperatorProfile(input: {
   role: 'operator' | 'supervisor';
   pin: string;
 }): Promise<number> {
+  await assertPlanFeature('operatorProfiles');
   const cleanName = input.name.trim();
   const cleanPin = input.pin.trim();
   if (cleanName.length < 2) {
@@ -122,6 +124,7 @@ export async function updateSupervisorReview(
   status: SupervisorReviewStatus,
   note = ''
 ): Promise<void> {
+  await assertPlanFeature('operatorProfiles');
   await db.recordings.update(recordingId, {
     supervisorStatus: status,
     supervisorNote: note.trim()

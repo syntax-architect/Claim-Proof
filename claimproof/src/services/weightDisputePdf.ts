@@ -7,6 +7,7 @@
 import { BRAND } from '../config/brand';
 import { formatIST } from '../lib/dateUtils';
 import { computeVolumetricAudit, type VolumetricInput } from '../config/volumetricDivisors';
+import { assertPlanFeature } from './licenseService';
 
 export interface WeightDisputePdfInput extends VolumetricInput {
   awb: string;
@@ -29,6 +30,7 @@ function fmtRs(paise: number): string {
 export async function generateWeightDisputePdf(
   input: WeightDisputePdfInput
 ): Promise<Uint8Array> {
+  await assertPlanFeature('volumetricWeight');
   const { PDFDocument, rgb, StandardFonts } = await import('pdf-lib');
   const audit = computeVolumetricAudit(input);
   const pdfDoc = await PDFDocument.create();

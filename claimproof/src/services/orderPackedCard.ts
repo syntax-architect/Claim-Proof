@@ -6,6 +6,7 @@
 
 import { BRAND } from '../config/brand';
 import { formatIST } from '../lib/dateUtils';
+import { assertPlanFeature } from './licenseService';
 import type { RecordingMeta } from '../types';
 
 export interface OrderPackedCardInput {
@@ -16,6 +17,7 @@ export interface OrderPackedCardInput {
 export async function generateOrderPackedCardPng(
   input: OrderPackedCardInput
 ): Promise<Blob | null> {
+  await assertPlanFeature('orderPackedCard');
   if (typeof document === 'undefined') return null;
   const { recording, thumbnailBlob } = input;
   const canvas = document.createElement('canvas');

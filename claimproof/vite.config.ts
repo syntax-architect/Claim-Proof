@@ -49,7 +49,7 @@ function versionedServiceWorkerPlugin() {
 }
 
 export default defineConfig({
-  envPrefix: ['VITE_', 'NEXT_PUBLIC_', 'SUPABASE_'],
+  envPrefix: ['VITE_'],
   plugins: [react(), tailwindcss(), versionedServiceWorkerPlugin()],
   build: {
     target: 'es2022',

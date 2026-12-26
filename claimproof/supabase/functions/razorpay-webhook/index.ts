@@ -1,59 +1,79 @@
 // ═══════════════════════════════════════════════════════════════════════
-// SABOOT.in — Razorpay webhook → license & subscription management
+// SABOOT.in — Razorpay webhook → license, revocation & audit management
 // (Supabase Edge Function)
-//
-// Handles:
-//   - subscription.activated
-//   - subscription.charged (recurring renewal)
-//   - subscription.halted (grace period & retry exhaustion)
-//   - subscription.cancelled
-//   - payment.failed
-//   - refund.processed / refund.created (revoking license row)
-//   - payment.captured (one-off / manual sales)
-//
-// Official Razorpay Documentation Citations:
-//   - Subscriptions Webhooks: https://razorpay.com/docs/api/payments/subscriptions/webhooks/
-//   - Payments Webhooks: https://razorpay.com/docs/webhooks/payloads/payments/
-//   - Refunds Webhooks: https://razorpay.com/docs/webhooks/payloads/refunds/
 // ═══════════════════════════════════════════════════════════════════════
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import {
+  BASE_SECURITY_HEADERS,
+  BoundedSlidingWindowRateLimiter,
+  buildRateLimitHeaders,
+  checkDistributedRateLimit,
+  extractClientIp,
+  hashRateLimitKey
+} from '../_shared/security.ts';
+import {
+  MAX_WEBHOOK_BODY_BYTES,
   processRazorpayWebhook,
   type WebhookDatabaseAdapter
 } from './pure.ts';
 
-const SECURITY_HEADERS = {
-  'X-Content-Type-Options': 'nosniff',
-  'Cache-Control': 'no-store'
-};
+const WEBHOOK_RATE_LIMIT_MAX = 120;
+const WEBHOOK_RATE_LIMIT_WINDOW_SEC = 60;
+const webhookFallbackLimiter = new BoundedSlidingWindowRateLimiter(
+  WEBHOOK_RATE_LIMIT_MAX,
+  WEBHOOK_RATE_LIMIT_WINDOW_SEC * 1000
+);
 
-const CORS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'content-type, x-razorpay-signature, x-razorpay-event-id',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS'
-};
-
-const json = (body: unknown, status = 200) =>
+const json = (body: unknown, status = 200, extraHeaders: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { ...CORS, ...SECURITY_HEADERS, 'Content-Type': 'application/json' }
+    headers: {
+      ...BASE_SECURITY_HEADERS,
+      ...extraHeaders,
+      'Content-Type': 'application/json'
+    }
   });
 
 Deno.serve(async (req: Request): Promise<Response> => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
-  if (req.method !== 'POST') return json({ ok: false, error: 'POST only' }, 405);
+  // Server-to-server webhook endpoint: only POST is accepted (no wildcard CORS)
+  if (req.method !== 'POST') return json({ ok: false, error: 'Method not allowed' }, 405);
+
+  const declaredLength = Number(req.headers.get('content-length') ?? '0');
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_WEBHOOK_BODY_BYTES) {
+    return json({ ok: false, error: 'Payload too large' }, 413);
+  }
 
   let eventId = 'unknown';
   try {
-    const raw = await req.text();
-    const signature = req.headers.get('x-razorpay-signature') ?? '';
-    const secret = Deno.env.get('RAZORPAY_WEBHOOK_SECRET') ?? '';
-
     const supabase = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
     );
+
+    // Distributed burst rate limit per hashed IP BEFORE reading 256 KB body
+    const ipKey = await hashRateLimitKey('rzp_wh_ip', extractClientIp(req));
+    const rl = await checkDistributedRateLimit(supabase, {
+      hashedKey: ipKey,
+      maxRequests: WEBHOOK_RATE_LIMIT_MAX,
+      windowSeconds: WEBHOOK_RATE_LIMIT_WINDOW_SEC,
+      fallbackLimiter: webhookFallbackLimiter
+    });
+    const rlHeaders = buildRateLimitHeaders(rl);
+    if (!rl.allowed) {
+      return json({ ok: false, error: 'Too many requests' }, 429, rlHeaders);
+    }
+
+    const raw = await req.text();
+    if (new TextEncoder().encode(raw).byteLength > MAX_WEBHOOK_BODY_BYTES) {
+      return json({ ok: false, error: 'Payload too large' }, 413, rlHeaders);
+    }
+
+    const signature = req.headers.get('x-razorpay-signature') ?? '';
+    const secret = Deno.env.get('RAZORPAY_WEBHOOK_SECRET') ?? '';
+    if (!signature || !secret) {
+      return json({ ok: false, error: 'Unauthorized' }, 401, rlHeaders);
+    }
 
     const dbAdapter: WebhookDatabaseAdapter = {
       async isEventProcessed(id: string): Promise<boolean> {
@@ -66,14 +86,28 @@ Deno.serve(async (req: Request): Promise<Response> => {
         return Boolean(data);
       },
 
-      async recordEvent(id: string, eventType: string, payload: unknown): Promise<void> {
+      async recordEvent(id, eventType, payload, meta): Promise<void> {
         const { error } = await supabase.from('cp_webhook_events').upsert(
-          { event_id: id, event_type: eventType, payload },
+          {
+            event_id: id,
+            event_type: eventType,
+            payload,
+            alert_reason: meta?.alertReason ?? null,
+            event_created_at: meta?.eventCreatedAt ?? null
+          },
           { onConflict: 'event_id', ignoreDuplicates: true }
         );
         if (error && error.code !== '23505' && !error.message?.includes('duplicate key')) {
           throw error;
         }
+      },
+
+      async flagEventAlert(id: string, alertReason: string): Promise<void> {
+        const { error } = await supabase
+          .from('cp_webhook_events')
+          .update({ alert_reason: alertReason })
+          .eq('event_id', id);
+        if (error) throw error;
       },
 
       async getManualSalesCount(): Promise<number> {
@@ -155,10 +189,42 @@ Deno.serve(async (req: Request): Promise<Response> => {
           .from('cp_licenses')
           .update({
             status: 'revoked',
+            revoked_at: new Date().toISOString(),
             expires_at: new Date().toISOString(),
             revocation_reason: reason ?? 'Refund processed'
           })
           .eq('razorpay_payment_id', paymentId);
+        if (error) throw error;
+      },
+
+      async recordRevocation(entry) {
+        const { error } = await supabase.from('cp_revocations').upsert(
+          {
+            jti: entry.jti,
+            license_id: entry.license_id ?? null,
+            razorpay_payment_id: entry.razorpay_payment_id ?? null,
+            reason: entry.reason,
+            source_event: entry.source_event,
+            revoked_by: 'razorpay-webhook',
+            revoked_at: new Date().toISOString()
+          },
+          { onConflict: 'jti' }
+        );
+        if (error) throw error;
+      },
+
+      async recordAudit(entry) {
+        const { error } = await supabase.from('cp_license_audit_log').insert({
+          license_id: entry.license_id ?? null,
+          jti: entry.jti ?? null,
+          razorpay_payment_id: entry.razorpay_payment_id ?? null,
+          event_id: entry.event_id ?? null,
+          event_type: entry.event_type,
+          action: entry.action,
+          previous_status: entry.previous_status ?? null,
+          new_status: entry.new_status ?? null,
+          details: entry.details ?? {}
+        });
         if (error) throw error;
       },
 
@@ -207,7 +273,18 @@ Deno.serve(async (req: Request): Promise<Response> => {
       eventIdHeader: eventId
     });
 
-    return json(result, result.status);
+    // Never expose internal alert diagnostic strings to unauthenticated callers
+    const publicBody = result.ok
+      ? {
+          ok: true,
+          deduped: result.deduped,
+          ignoredOutOfOrder: result.ignoredOutOfOrder,
+          revoked: result.revoked,
+          licenseStatus: result.licenseStatus
+        }
+      : { ok: false, error: result.status === 401 ? 'Unauthorized' : 'Request rejected' };
+
+    return json(publicBody, result.status);
   } catch (e) {
     const message = e instanceof Error ? e.message : 'Unknown error';
     console.error(`[razorpay-webhook] Error processing event ${eventId}: ${message}`);

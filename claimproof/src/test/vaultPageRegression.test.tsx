@@ -3,8 +3,9 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 import { db } from '../db/schema';
-import { I18nProvider } from '../lib/i18n';
+import { I18nProvider, loadHindiCatalog, STORAGE_KEY } from '../lib/i18n';
 import { ToastProvider } from '../components/ui';
+import { PaywallProvider } from '../providers/PaywallProvider';
 import VaultPage from '../pages/VaultPage';
 import { OperatorKpiPanel } from '../components/vault/OperatorKpiPanel';
 import { VaultOpsPanel } from '../components/vault/VaultOpsPanel';
@@ -18,7 +19,9 @@ import type { ClaimItem, RecordingMeta, ReturnVideoMeta } from '../types';
 function wrap(ui: React.ReactElement) {
   return (
     <I18nProvider>
-      <ToastProvider>{ui}</ToastProvider>
+      <ToastProvider>
+        <PaywallProvider>{ui}</PaywallProvider>
+      </ToastProvider>
     </I18nProvider>
   );
 }
@@ -51,8 +54,8 @@ describe('Vault & ops regression suite (empty DB + legacy records)', () => {
     const { unmount } = render(wrap(<VaultPage />));
     await waitFor(() => {
       expect(screen.getByText('Vault')).toBeTruthy();
-      expect(screen.getByTestId('operator-kpi-panel')).toBeTruthy();
-      expect(screen.getByTestId('vault-ops-panel')).toBeTruthy();
+      expect(screen.getByTestId('feature-gate-operatorProfiles')).toBeTruthy();
+      expect(screen.getByTestId('feature-gate-returnRestockQueue')).toBeTruthy();
     });
     unmount();
 
@@ -121,8 +124,8 @@ describe('Vault & ops regression suite (empty DB + legacy records)', () => {
     const { unmount } = render(wrap(<VaultPage />));
     await waitFor(() => {
       expect(screen.getByText('LEGACY_AWB_001')).toBeTruthy();
-      expect(screen.getByTestId('operator-kpi-panel')).toBeTruthy();
-      expect(screen.getByTestId('vault-ops-panel')).toBeTruthy();
+      expect(screen.getByTestId('feature-gate-operatorProfiles')).toBeTruthy();
+      expect(screen.getByTestId('feature-gate-returnRestockQueue')).toBeTruthy();
     });
     unmount();
 
@@ -150,5 +153,25 @@ describe('Vault & ops regression suite (empty DB + legacy records)', () => {
     expect(parseSkuLocationsCsv('')).toEqual([]);
     expect(parseRtoPincodesInput('')).toEqual([]);
     expect(matchWatchedPincode('110001', undefined as unknown as [])).toBeNull();
+  });
+
+  it('renders localized Hindi labels in VaultPage when locale is hi', async () => {
+    await loadHindiCatalog();
+    localStorage.setItem(STORAGE_KEY, 'hi');
+    try {
+      const { unmount } = render(wrap(<VaultPage />));
+      await waitFor(() => {
+        expect(screen.getByText('वॉल्ट')).toBeTruthy();
+        expect(screen.getByText('कुल रिकॉर्डिंग्स')).toBeTruthy();
+        expect(screen.getByText('डिस्पैच / रिटर्न')).toBeTruthy();
+        expect(screen.getByText('फ़्लैग किए गए रिटर्न')).toBeTruthy();
+        expect(screen.getByText('डिस्क पर साक्ष्य')).toBeTruthy();
+        expect(screen.getByText('टीम और KPIs')).toBeTruthy();
+        expect(screen.getByText('वेयरहाउस ऑप्स')).toBeTruthy();
+      });
+      unmount();
+    } finally {
+      localStorage.removeItem(STORAGE_KEY);
+    }
   });
 });

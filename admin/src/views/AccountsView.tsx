@@ -1,0 +1,565 @@
+import { useMemo, useState } from 'react';
+import {
+  Ban,
+  CalendarPlus,
+  Check,
+  Copy,
+  KeyRound,
+  MonitorOff,
+  Search,
+  X
+} from 'lucide-react';
+import {
+  buildSimulatedIssuedLicense,
+  TIER_LABELS
+} from '../lib/adminApi';
+import { formatIST, formatISTShort, formatPaiseINR, formatRelativeDays } from '../lib/format';
+import type {
+  AdminAccount,
+  IssueLicenseRequest,
+  IssueLicenseResponse,
+  PlanTier
+} from '../types';
+import { Badge } from '../components/AdminUi';
+
+export function AccountsView({
+  accounts,
+  selectedAccount,
+  onSelectAccount,
+  onUnbindDevice,
+  onIssueLicense,
+  onUpdatePlanOrExtend,
+  onRevokeLicense
+}: {
+  accounts: AdminAccount[];
+  selectedAccount: AdminAccount | null;
+  onSelectAccount: (acc: AdminAccount | null) => void;
+  onUnbindDevice: (accountId: string, deviceId: string) => void;
+  onIssueLicense: (account: AdminAccount, req: IssueLicenseRequest) => IssueLicenseResponse;
+  onUpdatePlanOrExtend: (accountId: string, plan: PlanTier, addDays: number) => void;
+  onRevokeLicense: (accountId: string, reason: string) => void;
+}) {
+  const [query, setQuery] = useState('');
+  const [modal, setModal] = useState<'none' | 'issue' | 'update' | 'revoke'>('none');
+
+  // Issue License state
+  const [issuePlan, setIssuePlan] = useState<PlanTier>('claimradar');
+  const [issueCycle, setIssueCycle] = useState<'monthly' | 'annual' | 'custom'>('annual');
+  const [issueCustomDays, setIssueCustomDays] = useState(90);
+  const [issueSeats, setIssueSeats] = useState(1);
+  const [issuedResult, setIssuedResult] = useState<IssueLicenseResponse | null>(null);
+  const [copiedField, setCopiedField] = useState<'none' | 'key' | 'wa'>('none');
+
+  // Update / Extend state
+  const [updatePlan, setUpdatePlan] = useState<PlanTier>('claimradar');
+  const [bonusDays, setBonusDays] = useState(30);
+
+  // Revoke state
+  const [revokeReason, setRevokeReason] = useState('');
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return accounts;
+    return accounts.filter((a) =>
+      [a.businessName, a.ownerName, a.email, a.phone, a.activeJti].some((v) =>
+        v.toLowerCase().includes(q)
+      )
+    );
+  }, [accounts, query]);
+
+  const openIssueModal = (acc: AdminAccount) => {
+    setIssuePlan(acc.plan);
+    setIssueSeats(acc.seatsTotal);
+    setIssuedResult(null);
+    setCopiedField('none');
+    setModal('issue');
+  };
+
+  const openUpdateModal = (acc: AdminAccount) => {
+    setUpdatePlan(acc.plan);
+    setBonusDays(30);
+    setModal('update');
+  };
+
+  const openRevokeModal = () => {
+    setRevokeReason('');
+    setModal('revoke');
+  };
+
+  const copyText = async (text: string, field: 'key' | 'wa') => {
+    await navigator.clipboard?.writeText(text);
+    setCopiedField(field);
+    setTimeout(() => setCopiedField('none'), 2000);
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="admin-card overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E8E2D4]/12 p-5">
+          <div>
+            <h2 className="font-display text-lg font-bold text-[#F2EFE8]">
+              Accounts &amp; License Control
+            </h2>
+            <p className="text-xs text-[#A9A59B]">
+              Search by email, phone, business name, or <code className="font-mono">jti</code> to
+              manage seats, plans, and instant revocations.
+            </p>
+          </div>
+          <div className="flex w-full items-center gap-2 rounded-xl border border-[#E8E2D4]/15 bg-[#0B0C0E] px-3 py-2 sm:w-80">
+            <Search className="h-4 w-4 text-[#8F8B82]" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search email, phone, business, jti…"
+              aria-label="Search accounts"
+              className="w-full bg-transparent text-xs text-[#F2EFE8] placeholder:text-[#8F8B82] focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[760px] text-left text-xs">
+            <thead className="border-b border-[#E8E2D4]/12 bg-[#181A1F] text-[#8F8B82]">
+              <tr>
+                <th className="px-4 py-3">Business / Owner</th>
+                <th className="px-4 py-3">Contact / JTI</th>
+                <th className="px-4 py-3">Tier</th>
+                <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3 text-right">Seats</th>
+                <th className="px-4 py-3 text-right">MRR</th>
+                <th className="px-4 py-3 text-right">Expiry (IST)</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#E8E2D4]/10">
+              {filtered.map((acc) => (
+                <tr
+                  key={acc.id}
+                  onClick={() => onSelectAccount(acc)}
+                  className="cursor-pointer hover:bg-[#181A1F]/80"
+                >
+                  <td className="px-4 py-3">
+                    <div className="font-semibold text-[#F2EFE8]">{acc.businessName}</div>
+                    <div className="text-[11px] text-[#A9A59B]">{acc.ownerName}</div>
+                  </td>
+                  <td className="px-4 py-3 font-mono text-[11px]">
+                    <div className="text-[#F2EFE8]">{acc.email}</div>
+                    <div className="text-[#8F8B82]">
+                      {acc.phone} · {acc.activeJti}
+                    </div>
+                  </td>
+                  <td className="px-4 py-3">
+                    <Badge tone="champagne">{TIER_LABELS[acc.plan]}</Badge>
+                  </td>
+                  <td className="px-4 py-3">
+                    <Badge
+                      tone={
+                        acc.status === 'active'
+                          ? 'success'
+                          : acc.status === 'revoked'
+                            ? 'danger'
+                            : 'warn'
+                      }
+                    >
+                      {acc.status.toUpperCase()}
+                    </Badge>
+                  </td>
+                  <td className="mono-tabular px-4 py-3 text-right font-mono text-[#F2EFE8]">
+                    {acc.seatsUsed} / {acc.seatsTotal}
+                  </td>
+                  <td className="mono-tabular px-4 py-3 text-right font-mono font-semibold text-[#F2EFE8]">
+                    {formatPaiseINR(acc.mrrPaise)}
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    <div className="mono-tabular font-mono text-[#E3C896]">
+                      {formatRelativeDays(acc.expiresAt)}
+                    </div>
+                    <div className="font-mono text-[10px] text-[#8F8B82]">
+                      {formatISTShort(acc.expiresAt)}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Slide-over Account Drawer */}
+      {selectedAccount && (
+        <div
+          className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Account details for ${selectedAccount.businessName}`}
+        >
+          <div className="flex h-full w-full max-w-xl flex-col border-l border-[#E8E2D4]/15 bg-[#121316] shadow-2xl">
+            <div className="flex items-start justify-between border-b border-[#E8E2D4]/12 p-5">
+              <div>
+                <h3 className="font-display text-xl font-bold text-[#F2EFE8]">
+                  {selectedAccount.businessName}
+                </h3>
+                <p className="mt-0.5 text-xs text-[#A9A59B]">
+                  {selectedAccount.ownerName} · {selectedAccount.email} · {selectedAccount.phone}
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close drawer"
+                onClick={() => {
+                  setModal('none');
+                  onSelectAccount(null);
+                }}
+                className="rounded-lg p-1.5 text-[#8F8B82] hover:bg-[#1F2228] hover:text-[#F2EFE8]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="flex-1 space-y-5 overflow-y-auto p-5">
+              {/* Action Buttons */}
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <button
+                  type="button"
+                  onClick={() => openIssueModal(selectedAccount)}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#C9A45C] px-3 py-2 text-xs font-semibold text-[#14110A] hover:bg-[#B8923F]"
+                >
+                  <KeyRound className="h-3.5 w-3.5" /> Issue License
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openUpdateModal(selectedAccount)}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#D4B483]/40 bg-[#D4B483]/12 px-3 py-2 text-xs font-semibold text-[#E3C896] hover:bg-[#D4B483]/20"
+                >
+                  <CalendarPlus className="h-3.5 w-3.5" /> Plan / Extend
+                </button>
+                <button
+                  type="button"
+                  onClick={openRevokeModal}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#D9534A]/40 bg-[#D9534A]/12 px-3 py-2 text-xs font-semibold text-[#E88A82] hover:bg-[#D9534A]/20"
+                >
+                  <Ban className="h-3.5 w-3.5" /> Revoke Key
+                </button>
+              </div>
+
+              {/* Active Devices */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-xs font-semibold uppercase tracking-wider text-[#8F8B82]">
+                    Active Devices ({selectedAccount.devices.length} / {selectedAccount.seatsTotal})
+                  </h4>
+                </div>
+                {selectedAccount.devices.length === 0 ? (
+                  <div className="admin-card-soft p-3 text-xs text-[#8F8B82]">
+                    No bound devices. Next activation binds automatically.
+                  </div>
+                ) : (
+                  selectedAccount.devices.map((dev) => (
+                    <div
+                      key={dev.id}
+                      className="admin-card-soft flex items-center justify-between gap-3 p-3"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold text-[#F2EFE8]">{dev.label}</div>
+                        <div className="truncate font-mono text-[10px] text-[#8F8B82]">
+                          {dev.fingerprintSha} · {dev.platform}
+                        </div>
+                        <div className="font-mono text-[10px] text-[#A9A59B]">
+                          Last seen: {formatISTShort(dev.lastSeenAt)}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onUnbindDevice(selectedAccount.id, dev.id)}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#E8E2D4]/15 bg-[#1F2228] px-2.5 py-1.5 text-[11px] font-semibold text-[#E3C896] hover:border-[#D4B483]/50"
+                      >
+                        <MonitorOff className="h-3 w-3" /> Reset / Unbind
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              {/* Plan History */}
+              <div className="space-y-2">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-[#8F8B82]">
+                  Plan &amp; License History
+                </h4>
+                {selectedAccount.licenseHistory.map((lic) => (
+                  <div key={lic.id} className="admin-card-soft space-y-1 p-3 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono font-semibold text-[#E3C896]">{lic.jti}</span>
+                      <Badge
+                        tone={
+                          lic.status === 'active'
+                            ? 'success'
+                            : lic.status === 'revoked'
+                              ? 'danger'
+                              : 'warn'
+                        }
+                      >
+                        {lic.status}
+                      </Badge>
+                    </div>
+                    <div className="text-[#F2EFE8]">
+                      {TIER_LABELS[lic.plan]} · {lic.seats} seat{lic.seats > 1 ? 's' : ''}
+                    </div>
+                    <div className="font-mono text-[10px] text-[#8F8B82]">
+                      Issued: {formatIST(lic.issuedAt)}
+                    </div>
+                    <div className="font-mono text-[10px] text-[#8F8B82]">
+                      Expires: {formatIST(lic.expiresAt)}
+                    </div>
+                    {lic.revokedReason && (
+                      <div className="text-[11px] text-[#E88A82]">Reason: {lic.revokedReason}</div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Confirmation Modals */}
+          {modal === 'issue' && (
+            <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4">
+              <div className="admin-card w-full max-w-lg space-y-4 p-6">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-display text-lg font-bold text-[#F2EFE8]">
+                    Issue New ES256 License
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={() => setModal('none')}
+                    className="text-[#8F8B82] hover:text-[#F2EFE8]"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+
+                {!issuedResult ? (
+                  <>
+                    <div className="grid grid-cols-2 gap-3 text-xs">
+                      <label className="space-y-1">
+                        <span className="text-[#A9A59B]">Tier</span>
+                        <select
+                          value={issuePlan}
+                          onChange={(e) => setIssuePlan(e.target.value as PlanTier)}
+                          className="w-full rounded-lg border border-[#E8E2D4]/15 bg-[#0B0C0E] px-2.5 py-2 text-[#F2EFE8]"
+                        >
+                          <option value="starter">Starter Station</option>
+                          <option value="claimradar">ClaimRadar Pro</option>
+                          <option value="warehouse">Warehouse 3-Table</option>
+                        </select>
+                      </label>
+                      <label className="space-y-1">
+                        <span className="text-[#A9A59B]">Billing Cycle</span>
+                        <select
+                          value={issueCycle}
+                          onChange={(e) =>
+                            setIssueCycle(e.target.value as 'monthly' | 'annual' | 'custom')
+                          }
+                          className="w-full rounded-lg border border-[#E8E2D4]/15 bg-[#0B0C0E] px-2.5 py-2 text-[#F2EFE8]"
+                        >
+                          <option value="monthly">Monthly (30d)</option>
+                          <option value="annual">Annual (365d)</option>
+                          <option value="custom">Custom days</option>
+                        </select>
+                      </label>
+                      {issueCycle === 'custom' && (
+                        <label className="space-y-1">
+                          <span className="text-[#A9A59B]">Custom Days</span>
+                          <input
+                            type="number"
+                            min={1}
+                            max={1095}
+                            value={issueCustomDays}
+                            onChange={(e) => setIssueCustomDays(Number(e.target.value) || 30)}
+                            className="w-full rounded-lg border border-[#E8E2D4]/15 bg-[#0B0C0E] px-2.5 py-2 text-[#F2EFE8]"
+                          />
+                        </label>
+                      )}
+                      <label className="space-y-1">
+                        <span className="text-[#A9A59B]">Seats</span>
+                        <input
+                          type="number"
+                          min={1}
+                          max={25}
+                          value={issueSeats}
+                          onChange={(e) => setIssueSeats(Number(e.target.value) || 1)}
+                          className="w-full rounded-lg border border-[#E8E2D4]/15 bg-[#0B0C0E] px-2.5 py-2 text-[#F2EFE8]"
+                        />
+                      </label>
+                    </div>
+                    <div className="flex justify-end gap-2 pt-2">
+                      <button
+                        type="button"
+                        onClick={() => setModal('none')}
+                        className="rounded-xl border border-[#E8E2D4]/15 px-4 py-2 text-xs text-[#A9A59B]"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const res = onIssueLicense(selectedAccount, {
+                            accountId: selectedAccount.id,
+                            plan: issuePlan,
+                            billingCycle: issueCycle,
+                            customDays: issueCustomDays,
+                            seats: issueSeats
+                          });
+                          setIssuedResult(res ?? buildSimulatedIssuedLicense(selectedAccount, {
+                            accountId: selectedAccount.id,
+                            plan: issuePlan,
+                            billingCycle: issueCycle,
+                            customDays: issueCustomDays,
+                            seats: issueSeats
+                          }));
+                        }}
+                        className="rounded-xl bg-[#C9A45C] px-4 py-2 text-xs font-semibold text-[#14110A]"
+                      >
+                        Generate License Key
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <div className="space-y-3 text-xs">
+                    <div className="admin-card-soft space-y-2 p-3">
+                      <div className="font-semibold text-[#6CC29A]">
+                        License Issued · JTI: {issuedResult.jti}
+                      </div>
+                      <pre className="max-h-24 overflow-auto break-all font-mono text-[10px] text-[#E3C896]">
+                        {issuedResult.token}
+                      </pre>
+                      <button
+                        type="button"
+                        onClick={() => void copyText(issuedResult.token, 'key')}
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#C9A45C] px-3 py-1.5 text-[11px] font-semibold text-[#14110A]"
+                      >
+                        {copiedField === 'key' ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                        {copiedField === 'key' ? 'Key Copied' : 'Copy ES256 Key'}
+                      </button>
+                    </div>
+                    <div className="admin-card-soft space-y-2 p-3">
+                      <div className="font-semibold text-[#F2EFE8]">WhatsApp Delivery Template</div>
+                      <pre className="max-h-32 overflow-auto whitespace-pre-wrap font-mono text-[10px] text-[#A9A59B]">
+                        {issuedResult.whatsappTemplate}
+                      </pre>
+                      <button
+                        type="button"
+                        onClick={() => void copyText(issuedResult.whatsappTemplate, 'wa')}
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#D4B483]/40 px-3 py-1.5 text-[11px] font-semibold text-[#E3C896]"
+                      >
+                        {copiedField === 'wa' ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                        {copiedField === 'wa' ? 'Template Copied' : 'Copy WhatsApp Message'}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {modal === 'update' && (
+            <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4">
+              <div className="admin-card w-full max-w-md space-y-4 p-6">
+                <h4 className="font-display text-lg font-bold text-[#F2EFE8]">
+                  Update Plan / Extend Expiry
+                </h4>
+                <p className="text-xs text-[#A9A59B]">
+                  Triggers automatic <code className="font-mono text-[#E3C896]">license-sync</code>{' '}
+                  push to bound devices.
+                </p>
+                <div className="space-y-3 text-xs">
+                  <label className="block space-y-1">
+                    <span className="text-[#A9A59B]">Plan Tier</span>
+                    <select
+                      value={updatePlan}
+                      onChange={(e) => setUpdatePlan(e.target.value as PlanTier)}
+                      className="w-full rounded-lg border border-[#E8E2D4]/15 bg-[#0B0C0E] px-2.5 py-2 text-[#F2EFE8]"
+                    >
+                      <option value="starter">Starter Station</option>
+                      <option value="claimradar">ClaimRadar Pro</option>
+                      <option value="warehouse">Warehouse 3-Table</option>
+                    </select>
+                  </label>
+                  <label className="block space-y-1">
+                    <span className="text-[#A9A59B]">Add Bonus Days</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={365}
+                      value={bonusDays}
+                      onChange={(e) => setBonusDays(Number(e.target.value) || 0)}
+                      className="w-full rounded-lg border border-[#E8E2D4]/15 bg-[#0B0C0E] px-2.5 py-2 text-[#F2EFE8]"
+                    />
+                  </label>
+                </div>
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setModal('none')}
+                    className="rounded-xl border border-[#E8E2D4]/15 px-4 py-2 text-xs text-[#A9A59B]"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onUpdatePlanOrExtend(selectedAccount.id, updatePlan, bonusDays);
+                      setModal('none');
+                    }}
+                    className="rounded-xl bg-[#C9A45C] px-4 py-2 text-xs font-semibold text-[#14110A]"
+                  >
+                    Confirm &amp; Sync
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {modal === 'revoke' && (
+            <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4">
+              <div className="admin-card w-full max-w-md space-y-4 border-[#D9534A]/40 p-6">
+                <h4 className="font-display text-lg font-bold text-[#E88A82]">
+                  Revoke / Kill-Switch License
+                </h4>
+                <p className="text-xs text-[#A9A59B]">
+                  Immediately revokes <code className="font-mono">{selectedAccount.activeJti}</code>{' '}
+                  globally. A written reason is mandatory for the immutable audit log.
+                </p>
+                <textarea
+                  rows={3}
+                  value={revokeReason}
+                  onChange={(e) => setRevokeReason(e.target.value)}
+                  placeholder="Enter revocation reason (min 5 characters)…"
+                  className="w-full rounded-lg border border-[#D9534A]/35 bg-[#0B0C0E] p-2.5 text-xs text-[#F2EFE8] focus:border-[#E88A82] focus:outline-none"
+                />
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setModal('none')}
+                    className="rounded-xl border border-[#E8E2D4]/15 px-4 py-2 text-xs text-[#A9A59B]"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={revokeReason.trim().length < 5}
+                    onClick={() => {
+                      onRevokeLicense(selectedAccount.id, revokeReason.trim());
+                      setModal('none');
+                    }}
+                    className="rounded-xl bg-[#B3382F] px-4 py-2 text-xs font-semibold text-white disabled:opacity-40"
+                  >
+                    Confirm Global Revocation
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

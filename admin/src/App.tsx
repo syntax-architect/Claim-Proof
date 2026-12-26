@@ -1,0 +1,480 @@
+import { useCallback, useEffect, useState } from 'react';
+import {
+  Activity,
+  CreditCard,
+  FileClock,
+  LogOut,
+  Settings2,
+  ShieldCheck,
+  Users
+} from 'lucide-react';
+import { ADMIN_ENV, IDLE_TIMEOUT_MS } from './config/env';
+import {
+  adminApi,
+  buildSimulatedIssuedLicense,
+  INITIAL_PREVIEW_ACCOUNTS,
+  INITIAL_PREVIEW_AUDIT,
+  INITIAL_PREVIEW_SYSTEM,
+  INITIAL_PREVIEW_WEBHOOKS,
+  TIER_MONTHLY_PAISE
+} from './lib/adminApi';
+import { formatIST } from './lib/format';
+import { getSupabaseClient } from './lib/supabase';
+import type {
+  AdminAccount,
+  AdminNavTab,
+  AuditLogEntry,
+  IssueLicenseRequest,
+  PlanTier,
+  SystemControlsState,
+  WebhookEventRow
+} from './types';
+import { Badge } from './components/AdminUi';
+import { LoginMfaGate, type AuthSession } from './components/LoginMfaGate';
+import { OverviewView } from './views/OverviewView';
+import { AccountsView } from './views/AccountsView';
+import { PaymentsView } from './views/PaymentsView';
+import { AuditLogView } from './views/AuditLogView';
+import { SystemControlsView } from './views/SystemControlsView';
+
+const NAV_ITEMS: { id: AdminNavTab; label: string; icon: typeof Activity }[] = [
+  { id: 'overview', label: 'Command Overview', icon: Activity },
+  { id: 'accounts', label: 'Accounts & Licenses', icon: Users },
+  { id: 'payments', label: 'Payments & Webhooks', icon: CreditCard },
+  { id: 'audit', label: 'Audit Log', icon: FileClock },
+  { id: 'system', label: 'System & Plans', icon: Settings2 }
+];
+
+export default function App() {
+  const [session, setSession] = useState<AuthSession | null>(null);
+  const [lockReason, setLockReason] = useState<string | undefined>(undefined);
+  const [tab, setTab] = useState<AdminNavTab>('overview');
+  const [nowIst, setNowIst] = useState(() => formatIST(Date.now()));
+
+  const [accounts, setAccounts] = useState<AdminAccount[]>(
+    import.meta.env.DEV ? INITIAL_PREVIEW_ACCOUNTS : []
+  );
+  const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null);
+  const [webhooks, setWebhooks] = useState<WebhookEventRow[]>(
+    import.meta.env.DEV ? INITIAL_PREVIEW_WEBHOOKS : []
+  );
+  const [auditLog, setAuditLog] = useState<AuditLogEntry[]>(
+    import.meta.env.DEV ? INITIAL_PREVIEW_AUDIT : []
+  );
+  const [system, setSystem] = useState<SystemControlsState>(INITIAL_PREVIEW_SYSTEM);
+  const [apiError, setApiError] = useState<string | null>(null);
+
+  const selectedAccount = accounts.find((a) => a.id === selectedAccountId) ?? null;
+
+  const signOut = useCallback(async (reason?: string) => {
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      await supabase.auth.signOut().catch(() => {});
+    }
+    setSession(null);
+    setSelectedAccountId(null);
+    setLockReason(reason);
+  }, []);
+
+  // 30-minute idle auto-lock
+  useEffect(() => {
+    if (!session) return;
+    let timer = window.setTimeout(() => {
+      void signOut('Session automatically locked after 30 minutes of inactivity.');
+    }, IDLE_TIMEOUT_MS);
+
+    const resetTimer = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        void signOut('Session automatically locked after 30 minutes of inactivity.');
+      }, IDLE_TIMEOUT_MS);
+    };
+
+    const events = ['mousemove', 'keydown', 'click', 'scroll', 'touchstart'];
+    for (const ev of events) window.addEventListener(ev, resetTimer, { passive: true });
+    return () => {
+      window.clearTimeout(timer);
+      for (const ev of events) window.removeEventListener(ev, resetTimer);
+    };
+  }, [session, signOut]);
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNowIst(formatIST(Date.now())), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  // Load live data from admin-api whenever authenticated in live mode
+  useEffect(() => {
+    if (!session || session.previewMode || !ADMIN_ENV.isConfigured) return;
+    let cancelled = false;
+    const opts = { accessToken: session.accessToken };
+    setApiError(null);
+
+    void Promise.all([
+      adminApi.getOverview(opts),
+      adminApi.listCustomers(opts),
+      adminApi.listWebhooks(opts),
+      adminApi.listAuditLogs(opts)
+    ])
+      .then(([overview, custRes, whRes, audRes]) => {
+        if (cancelled) return;
+        if (Array.isArray(custRes?.customers)) setAccounts(custRes.customers);
+        if (Array.isArray(whRes?.events)) setWebhooks(whRes.events);
+        if (Array.isArray(audRes?.logs)) setAuditLog(audRes.logs);
+        if (overview && typeof overview.webhookSuccessRatePct === 'number') {
+          setSystem((prev) => ({
+            ...prev,
+            webhookSuccessRatePct: overview.webhookSuccessRatePct as number
+          }));
+        }
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setApiError(err instanceof Error ? err.message : 'Unable to reach admin API.');
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [session]);
+
+  const appendAudit = (
+    action: string,
+    target: string,
+    before: Record<string, unknown> | null,
+    after: Record<string, unknown> | null,
+    reason?: string
+  ) => {
+    setAuditLog((prev) => [
+      {
+        id: `aud_${Date.now().toString(36)}`,
+        actorEmail: session?.email ?? 'unknown',
+        action,
+        target,
+        before,
+        after,
+        reason,
+        createdAt: Date.now()
+      },
+      ...prev
+    ]);
+  };
+
+  if (!session) {
+    return (
+      <LoginMfaGate
+        reason={lockReason}
+        onAuthenticated={(next) => {
+          setLockReason(undefined);
+          setSession(next);
+        }}
+      />
+    );
+  }
+
+  return (
+    <div className="flex min-h-screen bg-[#0B0C0E] text-[#F2EFE8]">
+      <aside className="hidden w-64 shrink-0 flex-col border-r border-[#E8E2D4]/12 bg-[#121316] p-4 md:flex">
+        <div className="mb-6 flex items-center gap-2.5 border-b border-[#E8E2D4]/12 pb-4">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#D4B483]/35 bg-[#D4B483]/12 text-[#D4B483]">
+            <ShieldCheck className="h-5 w-5" />
+          </div>
+          <div>
+            <div className="font-display text-sm font-bold text-[#F2EFE8]">SABOOT Admin</div>
+            <div className="font-mono text-[10px] text-[#8F8B82]">admin.saboot.in</div>
+          </div>
+        </div>
+
+        <nav className="space-y-1">
+          {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+            const active = tab === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setTab(id)}
+                className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold transition ${
+                  active
+                    ? 'border border-[#D4B483]/40 bg-[#D4B483]/12 text-[#E3C896]'
+                    : 'border border-transparent text-[#A9A59B] hover:bg-[#1F2228] hover:text-[#F2EFE8]'
+                }`}
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                <span>{label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="mt-auto space-y-2 border-t border-[#E8E2D4]/12 pt-4">
+          <div className="truncate font-mono text-[10px] text-[#A9A59B]">{session.email}</div>
+          <div className="flex items-center gap-1.5">
+            <Badge tone="success">MFA aal2</Badge>
+            {session.previewMode && <Badge tone="warn">SIMULATED</Badge>}
+          </div>
+          <button
+            type="button"
+            onClick={() => void signOut()}
+            className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#E8E2D4]/15 bg-[#181A1F] px-3 py-2 text-xs font-semibold text-[#A9A59B] hover:text-[#F2EFE8]"
+          >
+            <LogOut className="h-3.5 w-3.5" /> Lock &amp; Sign Out
+          </button>
+        </div>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E8E2D4]/12 bg-[#121316]/90 px-4 py-3 sm:px-6">
+          <div className="flex items-center gap-2">
+            <span className="font-display text-base font-bold text-[#F2EFE8]">
+              {NAV_ITEMS.find((n) => n.id === tab)?.label}
+            </span>
+            {session.previewMode && (
+              <Badge tone="warn">SIMULATED PREVIEW — NO LIVE WRITES</Badge>
+            )}
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="mono-tabular font-mono text-[11px] text-[#8F8B82]">{nowIst}</span>
+            <button
+              type="button"
+              onClick={() => void signOut()}
+              className="rounded-lg border border-[#E8E2D4]/15 px-2.5 py-1 text-xs text-[#A9A59B] md:hidden"
+            >
+              Lock
+            </button>
+          </div>
+        </header>
+
+        {/* Mobile nav */}
+        <div className="flex gap-1 overflow-x-auto border-b border-[#E8E2D4]/12 bg-[#121316] px-3 py-2 md:hidden">
+          {NAV_ITEMS.map(({ id, label }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setTab(id)}
+              className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold ${
+                tab === id ? 'bg-[#D4B483]/15 text-[#E3C896]' : 'text-[#A9A59B]'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        <main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6">
+          {apiError && (
+            <div
+              role="alert"
+              className="mb-4 rounded-xl border border-[#D9534A]/40 bg-[#D9534A]/10 px-4 py-3 text-xs text-[#E88A82]"
+            >
+              {apiError}
+            </div>
+          )}
+          {tab === 'overview' && (
+            <OverviewView
+              accounts={accounts}
+              webhooks={webhooks}
+              system={system}
+              onSelectAccount={(acc) => {
+                setSelectedAccountId(acc.id);
+                setTab('accounts');
+              }}
+            />
+          )}
+
+          {tab === 'accounts' && (
+            <AccountsView
+              accounts={accounts}
+              selectedAccount={selectedAccount}
+              onSelectAccount={(acc) => setSelectedAccountId(acc?.id ?? null)}
+              onUnbindDevice={(accountId, deviceId) => {
+                const target = accounts.find((a) => a.id === accountId);
+                const dev = target?.devices.find((d) => d.id === deviceId);
+                if (!session.previewMode && ADMIN_ENV.isConfigured) {
+                  void adminApi
+                    .unbindDevice({ accessToken: session.accessToken }, deviceId)
+                    .catch((err: unknown) =>
+                      setApiError(err instanceof Error ? err.message : 'Failed to unbind device.')
+                    );
+                }
+                setAccounts((prev) =>
+                  prev.map((a) =>
+                    a.id === accountId
+                      ? {
+                          ...a,
+                          devices: a.devices.filter((d) => d.id !== deviceId),
+                          seatsUsed: Math.max(0, a.devices.length - 1)
+                        }
+                      : a
+                  )
+                );
+                appendAudit(
+                  'device.unbound',
+                  `${target?.email ?? accountId} (${deviceId})`,
+                  { deviceLabel: dev?.label ?? deviceId, bound: true },
+                  { bound: false }
+                );
+              }}
+              onIssueLicense={(account, req: IssueLicenseRequest) => {
+                if (!session.previewMode && ADMIN_ENV.isConfigured) {
+                  void adminApi
+                    .issueLicense({ accessToken: session.accessToken }, req)
+                    .catch((err: unknown) =>
+                      setApiError(err instanceof Error ? err.message : 'Failed to issue license.')
+                    );
+                }
+                const res = buildSimulatedIssuedLicense(account, req);
+                setAccounts((prev) =>
+                  prev.map((a) =>
+                    a.id === account.id
+                      ? {
+                          ...a,
+                          plan: req.plan,
+                          status: 'active',
+                          seatsTotal: req.seats,
+                          mrrPaise: TIER_MONTHLY_PAISE[req.plan],
+                          activeJti: res.jti,
+                          expiresAt: res.expiresAt,
+                          licenseHistory: [
+                            {
+                              id: `lic_${Date.now()}`,
+                              jti: res.jti,
+                              plan: req.plan,
+                              seats: req.seats,
+                              status: 'active',
+                              issuedAt: Date.now(),
+                              expiresAt: res.expiresAt,
+                              tokenPreview: `${res.token.slice(0, 22)}...`
+                            },
+                            ...a.licenseHistory
+                          ]
+                        }
+                      : a
+                  )
+                );
+                appendAudit(
+                  'license.issued',
+                  `${account.email} (${res.jti})`,
+                  { plan: account.plan, seats: account.seatsTotal },
+                  { plan: req.plan, seats: req.seats, status: 'active' }
+                );
+                return res;
+              }}
+              onUpdatePlanOrExtend={(accountId, plan: PlanTier, addDays: number) => {
+                const target = accounts.find((a) => a.id === accountId);
+                if (!session.previewMode && ADMIN_ENV.isConfigured && target?.activeJti) {
+                  void adminApi
+                    .updateLicense({ accessToken: session.accessToken }, target.activeJti, {
+                      plan,
+                      addDays
+                    })
+                    .catch((err: unknown) =>
+                      setApiError(err instanceof Error ? err.message : 'Failed to update license.')
+                    );
+                }
+                setAccounts((prev) =>
+                  prev.map((a) =>
+                    a.id === accountId
+                      ? {
+                          ...a,
+                          plan,
+                          mrrPaise: TIER_MONTHLY_PAISE[plan],
+                          expiresAt: Math.max(a.expiresAt, Date.now()) + addDays * 86_400_000
+                        }
+                      : a
+                  )
+                );
+                appendAudit(
+                  'license.updated_synced',
+                  `${target?.email ?? accountId}`,
+                  { plan: target?.plan, expiresAt: target?.expiresAt },
+                  { plan, bonusDaysAdded: addDays, syncTriggered: true }
+                );
+              }}
+              onRevokeLicense={(accountId, reason) => {
+                const target = accounts.find((a) => a.id === accountId);
+                if (!session.previewMode && ADMIN_ENV.isConfigured && target?.activeJti) {
+                  void adminApi
+                    .revokeLicense({ accessToken: session.accessToken }, target.activeJti, reason)
+                    .catch((err: unknown) =>
+                      setApiError(err instanceof Error ? err.message : 'Failed to revoke license.')
+                    );
+                }
+                setAccounts((prev) =>
+                  prev.map((a) =>
+                    a.id === accountId
+                      ? {
+                          ...a,
+                          status: 'revoked',
+                          mrrPaise: 0,
+                          licenseHistory: a.licenseHistory.map((l) =>
+                            l.jti === a.activeJti
+                              ? { ...l, status: 'revoked', revokedReason: reason }
+                              : l
+                          )
+                        }
+                      : a
+                  )
+                );
+                appendAudit(
+                  'license.revoked',
+                  `${target?.email ?? accountId} (${target?.activeJti ?? ''})`,
+                  { status: target?.status },
+                  { status: 'revoked' },
+                  reason
+                );
+              }}
+            />
+          )}
+
+          {tab === 'payments' && (
+            <PaymentsView
+              webhooks={webhooks}
+              onReconcile={(eventId) => {
+                const target = webhooks.find((w) => w.eventId === eventId);
+                if (!session.previewMode && ADMIN_ENV.isConfigured) {
+                  void adminApi
+                    .reconcileWebhook({ accessToken: session.accessToken }, eventId)
+                    .catch((err: unknown) =>
+                      setApiError(
+                        err instanceof Error ? err.message : 'Failed to reconcile webhook.'
+                      )
+                    );
+                }
+                setWebhooks((prev) =>
+                  prev.map((w) => (w.eventId === eventId ? { ...w, status: 'processed' } : w))
+                );
+                appendAudit(
+                  'webhook.reconciled',
+                  `${eventId} (${target?.razorpayPaymentId ?? ''})`,
+                  { status: target?.status },
+                  { status: 'processed' }
+                );
+              }}
+            />
+          )}
+
+          {tab === 'audit' && <AuditLogView entries={auditLog} />}
+
+          {tab === 'system' && (
+            <SystemControlsView
+              state={system}
+              onToggleNotice={(key) => {
+                const beforeVal = system.notices[key];
+                setSystem((prev) => ({
+                  ...prev,
+                  notices: { ...prev.notices, [key]: !beforeVal }
+                }));
+                appendAudit(
+                  'system.notice_toggled',
+                  key,
+                  { [key]: beforeVal },
+                  { [key]: !beforeVal }
+                );
+              }}
+            />
+          )}
+        </main>
+      </div>
+    </div>
+  );
+}

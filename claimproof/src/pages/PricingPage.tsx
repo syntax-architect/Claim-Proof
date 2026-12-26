@@ -23,7 +23,8 @@ import {
   verifyAndActivateToken
 } from '../services/licenseService';
 import { BRAND } from '../config/brand';
-import { getPaymentUrl, PLANS } from '../config/plans';
+import { FREE_TIER_LIMITS, getPaymentUrl, PLANS } from '../config/plans';
+import { isSubscriptionsUnlocked } from '../config/subscriptionConfig';
 import { getWhatsAppBuyUrl } from '../config/support';
 import { trackEvent } from '../services/telemetry';
 import { formatISTShort } from '../lib/dateUtils';
@@ -40,14 +41,14 @@ const COMPARISON: {
 }[] = [
   {
     feature: 'Label cropping & sorting',
-    free: '40 / day',
+    free: `${FREE_TIER_LIMITS.labelsPerDay} / day`,
     starter: 'Unlimited',
     pro: 'Unlimited',
     warehouse: 'Unlimited'
   },
   {
     feature: 'AWB proof videos',
-    free: '10 / day (watermarked)',
+    free: `${FREE_TIER_LIMITS.videosPerDay} / day (watermarked)`,
     starter: 'Unlimited HD',
     pro: 'Unlimited HD',
     warehouse: 'Unlimited HD'
@@ -124,6 +125,8 @@ export default function PricingPage() {
   }, [interval]);
 
   const currentPlan = PLANS.find((p) => p.id === license.plan);
+  const hasAnyPaymentLink = PLANS.some((p) => Boolean(getPaymentUrl(p.id, interval)));
+  const subscriptionsUnlocked = isSubscriptionsUnlocked(0);
 
   const isExpired =
     Boolean(license.expiresAt && Date.now() > license.expiresAt) ||
@@ -185,7 +188,11 @@ export default function PricingPage() {
         icon={IndianRupee}
         kicker="MODULE D"
         title="Seller Protection Plans"
-        subtitle="Plans for Indian marketplace sellers. UPI Autopay and instant QR, verified offline with zero server downtime."
+        subtitle={
+          hasAnyPaymentLink
+            ? 'Plans for Indian marketplace sellers · Direct Razorpay checkout · Verified offline with zero server downtime.'
+            : 'Plans for Indian marketplace sellers · Verified WhatsApp checkout · Instant offline license key.'
+        }
       />
 
       {/* Current license status card */}
@@ -194,7 +201,7 @@ export default function PricingPage() {
           <EmptyState
             icon={ShieldCheck}
             title="No paid license active"
-            description="You are currently running on the Free Tier (40 labels & 10 watermarked proof videos per day). Choose a plan below to unlock unlimited recordings, white-label picklists, and automated claim deadline radar — or enter a license key if you have already purchased one."
+            description={`You are currently running on the Free Tier (${FREE_TIER_LIMITS.labelsPerDay} labels & ${FREE_TIER_LIMITS.videosPerDay} watermarked proof videos per day, plus 1 sample ClaimRadar preview & 1 trial Claim Kit). Choose a plan below to unlock unlimited recordings, white-label picklists, and automated claim deadline radar — or enter a license key if you have already purchased one.`}
             primaryAction={{
               label: 'Enter license key',
               onClick: () => {
@@ -222,7 +229,7 @@ export default function PricingPage() {
                 <span className="font-display text-lg font-bold text-white">
                   {currentPlan ? currentPlan.name : 'Paid License'}
                 </span>
-                {license.demo && <Badge tone="warn">DEMO LICENSE</Badge>}
+                {import.meta.env.DEV && license.demo && <Badge tone="warn">DEMO LICENSE</Badge>}
 
                 {isPaymentFailed && (
                   <Badge tone="danger">payment failed, update your payment method</Badge>
@@ -260,8 +267,9 @@ export default function PricingPage() {
                   <AlertTriangle className="h-4 w-4 shrink-0 text-warn-400" />
                   <span>
                     <strong>expired, features limited:</strong> Your paid license and 3-day grace
-                    period have expired. Daily quotas have reverted to the Free tier (40 labels & 10
-                    watermarked videos/day). Pro tools remain locked until renewed.
+                    period have expired. Daily quotas have reverted to the Free tier (
+                    {FREE_TIER_LIMITS.labelsPerDay} labels &amp; {FREE_TIER_LIMITS.videosPerDay}{' '}
+                    videos/day). Pro tools remain locked until renewed.
                   </span>
                 </div>
               )}
@@ -370,7 +378,11 @@ export default function PricingPage() {
               Annual payment collects full 1-year access with no monthly card deductions
             </span>
           ) : (
-            <span>Recurring monthly payment via UPI Autopay · Cancel anytime with 1 click</span>
+            <span>
+              {isSubscriptionsUnlocked(0)
+                ? 'Recurring monthly payment via UPI Autopay · Cancel anytime with 1 click'
+                : '30-day pass · renew anytime'}
+            </span>
           )}
         </div>
       </div>
@@ -439,7 +451,11 @@ export default function PricingPage() {
                     </span>
                   </div>
                 ) : (
-                  <div className="mt-1 text-xs text-slate-400">Billed monthly via UPI Autopay</div>
+                  <div className="mt-1 text-xs text-slate-400">
+                    {subscriptionsUnlocked
+                      ? 'Billed monthly via UPI Autopay'
+                      : '30-day pass · renew anytime'}
+                  </div>
                 )}
               </div>
 

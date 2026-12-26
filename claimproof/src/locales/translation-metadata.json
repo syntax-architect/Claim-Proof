@@ -308,6 +308,14 @@
       "domain": "nav"
     },
     {
+      "key": "nav.money",
+      "en": "Money Ledger",
+      "hi": "मनी लेजर",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "nav"
+    },
+    {
       "key": "nav.vault",
       "en": "Evidence Vault",
       "hi": "सबूत वॉल्ट",
@@ -1271,6 +1279,374 @@
       "key": "vault.emptySub",
       "en": "Start recording packing or return unboxing videos to build your offline legal evidence chain.",
       "hi": "अपनी ऑफ़लाइन कानूनी साक्ष्य शृंखला बनाने के लिए पैकिंग या रिटर्न अनबॉक्सिंग वीडियो रिकॉर्ड करना शुरू करें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vault"
+    },
+    {
+      "key": "vault.pageTitle",
+      "en": "Vault",
+      "hi": "वॉल्ट",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vault"
+    },
+    {
+      "key": "vault.pageSubtitle",
+      "en": "Every recording & label ever processed on this workstation",
+      "hi": "इस वर्कस्टेशन पर प्रोसेस की गई हर रिकॉर्डिंग और लेबल",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vault"
+    },
+    {
+      "key": "vault.tabRecordings",
+      "en": "Recordings ({count})",
+      "hi": "रिकॉर्डिंग्स ({count})",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vault"
+    },
+    {
+      "key": "vault.tabOrders",
+      "en": "Label memory ({count})",
+      "hi": "लेबल मेमोरी ({count})",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vault"
+    },
+    {
+      "key": "vault.noFolderTitle",
+      "en": "No vault folder chosen",
+      "hi": "कोई वॉल्ट फ़ोल्डर नहीं चुना गया",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vault"
+    },
+    {
+      "key": "vault.noFolderBody",
+      "en": "Choose a dedicated folder on your computer (e.g. D:\\\\SABOOT_Vault). Videos and evidence collages will be saved directly into dated subfolders on your hard drive.",
+      "hi": "अपने कंप्यूटर पर एक समर्पित फ़ोल्डर चुनें (जैसे D:\\\\SABOOT_Vault)। वीडियो और साक्ष्य कोलाज सीधे दिनांकित उप-फ़ोल्डरों में सहेजे जाएंगे।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vault"
+    },
+    {
+      "key": "vault.connectFolderBtn",
+      "en": "Connect vault folder",
+      "hi": "वॉल्ट फ़ोल्डर जोड़ें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vault"
+    },
+    {
+      "key": "vault.navLabel",
+      "en": "Vault page sections",
+      "hi": "वॉल्ट पेज अनुभाग",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vault"
+    },
+    {
+      "key": "vault.jumpRecordings",
+      "en": "Recordings",
+      "hi": "रिकॉर्डिंग्स",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vault"
+    },
+    {
+      "key": "vault.jumpLabelMemory",
+      "en": "Label Memory",
+      "hi": "लेबल मेमोरी",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vault"
+    },
+    {
+      "key": "vault.jumpTeamKpis",
+      "en": "Team & KPIs",
+      "hi": "टीम और KPIs",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vault"
+    },
+    {
+      "key": "vault.jumpWarehouseOps",
+      "en": "Warehouse Ops",
+      "hi": "वेयरहाउस ऑप्स",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vault"
+    },
+    {
+      "key": "vault.kpiTotalRecordings",
+      "en": "Total recordings",
+      "hi": "कुल रिकॉर्डिंग्स",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vault"
+    },
+    {
+      "key": "vault.kpiDispatchReturn",
+      "en": "Dispatch / Return",
+      "hi": "डिस्पैच / रिटर्न",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vault"
+    },
+    {
+      "key": "vault.kpiFlaggedReturns",
+      "en": "Flagged returns",
+      "hi": "फ़्लैग किए गए रिटर्न",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vault"
+    },
+    {
+      "key": "vault.kpiEvidenceOnDisk",
+      "en": "Evidence on disk",
+      "hi": "डिस्क पर साक्ष्य",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vault"
+    },
+    {
+      "key": "vault.searchRecPlaceholder",
+      "en": "Search AWB / Order / SKU / courier — sub-millisecond via IndexedDB…",
+      "hi": "AWB / ऑर्डर / SKU / कूरियर खोजें — IndexedDB के माध्यम से तेज़ खोज…",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vault"
+    },
+    {
+      "key": "vault.searchOrdersPlaceholder",
+      "en": "Search the label memory (AWB / Order / SKU / marketplace)…",
+      "hi": "लेबल मेमोरी खोजें (AWB / ऑर्डर / SKU / मार्केटप्लेस)…",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vault"
+    },
+    {
+      "key": "vault.filterPillAll",
+      "en": "All",
+      "hi": "सभी",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vault"
+    },
+    {
+      "key": "vault.filterPillDispatch",
+      "en": "Dispatch",
+      "hi": "डिस्पैच",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vault"
+    },
+    {
+      "key": "vault.filterPillReturn",
+      "en": "Return",
+      "hi": "रिटर्न",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vault"
+    },
+    {
+      "key": "vault.emptySearchTitle",
+      "en": "No recordings match your search",
+      "hi": "आपकी खोज से कोई रिकॉर्डिंग नहीं मिली",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vault"
+    },
+    {
+      "key": "vault.emptySearchDesc",
+      "en": "No recordings found matching \"{query}\". Try searching by AWB number, Order ID, SKU, or courier partner.",
+      "hi": "\"{query}\" से मेल खाने वाली कोई रिकॉर्डिंग नहीं मिली। AWB नंबर, ऑर्डर ID, SKU, या कूरियर से खोजें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vault"
+    },
+    {
+      "key": "vault.clearSearch",
+      "en": "Clear search",
+      "hi": "खोज साफ़ करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vault"
+    },
+    {
+      "key": "vault.emptyTypeTitle",
+      "en": "No {type} recordings found",
+      "hi": "कोई {type} रिकॉर्डिंग नहीं मिली",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vault"
+    },
+    {
+      "key": "vault.emptyTypeDesc",
+      "en": "You do not have any recordings categorized as {type}.",
+      "hi": "{type} श्रेणी में आपकी कोई रिकॉर्डिंग नहीं है।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vault"
+    },
+    {
+      "key": "vault.showAllRecordings",
+      "en": "Show all recordings",
+      "hi": "सभी रिकॉर्डिंग्स दिखाएं",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vault"
+    },
+    {
+      "key": "vault.emptyVideosTitle",
+      "en": "No proof videos in vault yet",
+      "hi": "वॉल्ट में अभी कोई प्रमाण वीडियो नहीं है",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vault"
+    },
+    {
+      "key": "vault.emptyVideosDesc",
+      "en": "You have not recorded any packing or return unboxing videos on this PC. Open the AWB Recorder and scan a barcode to automatically record and save your first proof video.",
+      "hi": "आपने अभी इस कंप्यूटर पर कोई पैकिंग या रिटर्न अनबॉक्सिंग वीडियो रिकॉर्ड नहीं किया है। अपना पहला वीडियो सहेजने के लिए AWB रिकॉर्डर खोलें और बारकोड स्कैन करें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vault"
+    },
+    {
+      "key": "vault.openRecorderBtn",
+      "en": "Open AWB Recorder",
+      "hi": "AWB रिकॉर्डर खोलें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vault"
+    },
+    {
+      "key": "vault.connectFolderFirst",
+      "en": "Connect vault folder first",
+      "hi": "पहले वॉल्ट फ़ोल्डर जोड़ें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vault"
+    },
+    {
+      "key": "vault.emptyOrdersSearchTitle",
+      "en": "No orders match your search",
+      "hi": "आपकी खोज से कोई ऑर्डर नहीं मिला",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vault"
+    },
+    {
+      "key": "vault.emptyOrdersSearchDesc",
+      "en": "No parsed orders found matching \"{query}\". Try searching with a different AWB, Order ID, SKU, or courier.",
+      "hi": "\"{query}\" से मेल खाने वाला कोई ऑर्डर नहीं मिला। दूसरे AWB, ऑर्डर ID, SKU, या कूरियर से खोजें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vault"
+    },
+    {
+      "key": "vault.emptyOrdersTitle",
+      "en": "Label memory is empty",
+      "hi": "लेबल मेमोरी खाली है",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vault"
+    },
+    {
+      "key": "vault.emptyOrdersDesc",
+      "en": "Crop shipping labels in SmartLabel Studio. Every parsed AWB, Order ID, and SKU is remembered here so the AWB Recorder can automatically match them when packing.",
+      "hi": "SmartLabel Studio में शिपिंग लेबल क्रॉप करें। पैकिंग के दौरान ऑटो-मैच के लिए हर AWB, ऑर्डर ID और SKU यहाँ सहेजा जाता है।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vault"
+    },
+    {
+      "key": "vault.cropLabelsBtn",
+      "en": "Crop shipping labels",
+      "hi": "शिपिंग लेबल क्रॉप करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vault"
+    },
+    {
+      "key": "vault.exportCsvBtn",
+      "en": "Export CSV",
+      "hi": "CSV निर्यात करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vault"
+    },
+    {
+      "key": "vault.clearMemoryBtn",
+      "en": "Clear memory",
+      "hi": "मेमोरी साफ़ करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vault"
+    },
+    {
+      "key": "vault.clearMemoryConfirm",
+      "en": "Clear the entire label memory? Recordings and claims are kept.",
+      "hi": "पूरी लेबल मेमोरी साफ़ करें? रिकॉर्डिंग और दावे सुरक्षित रहेंगे।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vault"
+    },
+    {
+      "key": "vault.clearMemoryDone",
+      "en": "Label memory cleared",
+      "hi": "लेबल मेमोरी साफ़ कर दी गई",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vault"
+    },
+    {
+      "key": "vault.teamTitle",
+      "en": "Packing Team & Shift KPIs",
+      "hi": "पैकिंग टीम और शिफ्ट KPIs",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vault"
+    },
+    {
+      "key": "vault.teamSubtitle",
+      "en": "Manage local operator PIN profiles and review shift output, claim rate, and supervisor checks.",
+      "hi": "लोकल ऑपरेटर PIN प्रोफ़ाइल प्रबंधित करें और शिफ्ट आउटपुट, क्लेम रेट व सुपरवाइज़र जांच देखें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vault"
+    },
+    {
+      "key": "vault.teamBadge",
+      "en": "LOCAL ONLY",
+      "hi": "केवल लोकल",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vault"
+    },
+    {
+      "key": "vault.opsTitle",
+      "en": "Warehouse Ops & Audit Tools",
+      "hi": "वेयरहाउस ऑप्स और ऑडिट टूल्स",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vault"
+    },
+    {
+      "key": "vault.opsSubtitle",
+      "en": "Return restock queue, SKU rack/bin locations, high-RTO pincodes, and daily session audit CSV export.",
+      "hi": "रिटर्न रीस्टॉक कतार, SKU रैक/बिन स्थान, हाई-RTO पिनकोड और दैनिक सेशन ऑडिट CSV निर्यात।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "vault"
+    },
+    {
+      "key": "vault.exportAuditCsvBtn",
+      "en": "Export Session Audit CSV",
+      "hi": "सेशन ऑडिट CSV निर्यात करें",
       "status": "needs-review",
       "reviewedBy": null,
       "domain": "vault"
@@ -6124,12 +6500,12 @@
       "domain": "settings"
     },
     {
-      "key": "nav.money",
-      "en": "Money Ledger",
-      "hi": "मनी लेजर",
+      "key": "license.revokedNotice",
+      "en": "Your paid license was refunded or revoked, so this workstation has switched to the Free plan. Contact support if you think this is a mistake.",
+      "hi": "आपका पेड लाइसेंस रिफंड या रद्द कर दिया गया है, इसलिए यह कंप्यूटर फ्री प्लान पर आ गया है। यदि यह गलती है तो सहायता से संपर्क करें।",
       "status": "needs-review",
       "reviewedBy": null,
-      "domain": "nav"
+      "domain": "license"
     }
   ]
 }

@@ -12,18 +12,41 @@
 
 import { useLiveQuery } from 'dexie-react-hooks';
 import { BRAND } from '../config/brand';
+import { isFeatureEnabled } from '../config/featureFlags';
+import {
+  FEATURE_LABELS,
+  FEATURE_REQUIRED_PLAN,
+  PLAN_DISPLAY_NAMES,
+  planMeetsFeatureTier
+} from '../config/plans';
 import { db } from '../db/schema';
 import { LICENSE_ISSUER, LICENSE_JWT_KID, LICENSE_JWT_PUBLIC_JWK } from '../lib/licenseKeys';
 import type {
   ActivationResult,
   LicensePlan,
   LicenseState,
+  PlanFeature,
   PlanId,
   ProFeature,
   SubscriptionStatus
 } from '../types';
 
 export type { ActivationResult };
+
+/** Thrown by service-layer guards when a caller invokes a feature above the active license tier. */
+export class FeatureLockedError extends Error {
+  readonly feature: PlanFeature;
+  readonly requiredPlan: PlanId;
+
+  constructor(feature: PlanFeature, requiredPlan: PlanId = FEATURE_REQUIRED_PLAN[feature]) {
+    const label = FEATURE_LABELS[feature] ?? feature;
+    const planName = PLAN_DISPLAY_NAMES[requiredPlan] ?? requiredPlan;
+    super(`${label} requires ${planName}. Upgrade your plan to unlock this feature.`);
+    this.name = 'FeatureLockedError';
+    this.feature = feature;
+    this.requiredPlan = requiredPlan;
+  }
+}
 
 const FALLBACK: LicenseState = {
   plan: 'free',
@@ -32,25 +55,59 @@ const FALLBACK: LicenseState = {
   boundDevices: []
 };
 
-/* Boot cache — avoids a 'Free' flash on remounts and after reloads. */
+export const CLOCK_ROLLBACK_CODE = 'CLOCK_ROLLBACK_DETECTED' as const;
+const MONOTONIC_TS_KEY = 'saboot_monotonic_ts';
+const CLOCK_DRIFT_TOLERANCE_MS = 60_000;
+
+/* In-memory cache ONLY — never trust localStorage['saboot_last_plan'] for unlocks. */
 const PLAN_CACHE_KEY = BRAND.storageKeys.lastPlan;
 const LEGACY_PLAN_CACHE_KEY = BRAND.storageKeys.legacyLastPlan;
-let lastKnown: LicenseState | null = (() => {
-  try {
-    const raw = localStorage.getItem(PLAN_CACHE_KEY) ?? localStorage.getItem(LEGACY_PLAN_CACHE_KEY);
-    return raw ? (JSON.parse(raw) as LicenseState) : null;
-  } catch {
-    return null;
-  }
-})();
+let lastKnown: LicenseState | null = null;
 
 function remember(state: LicenseState): void {
   lastKnown = state;
+}
+
+function clearStoredLicenseCache(): void {
+  lastKnown = FALLBACK;
   try {
-    localStorage.setItem(PLAN_CACHE_KEY, JSON.stringify(state));
+    localStorage.removeItem(PLAN_CACHE_KEY);
+    localStorage.removeItem(LEGACY_PLAN_CACHE_KEY);
   } catch {
     /* private mode etc. */
   }
+}
+
+export function checkMonotonicClock(storedLastSeenAt?: number): {
+  now: number;
+  effectiveNow: number;
+  rolledBack: boolean;
+  highWater: number;
+} {
+  const now = Date.now();
+  let lsTs = 0;
+  try {
+    const raw = localStorage.getItem(MONOTONIC_TS_KEY);
+    const parsed = raw ? Number(raw) : 0;
+    if (Number.isFinite(parsed) && parsed > 0) lsTs = parsed;
+  } catch {
+    /* private mode etc. */
+  }
+  const dbTs =
+    typeof storedLastSeenAt === 'number' && Number.isFinite(storedLastSeenAt) && storedLastSeenAt > 0
+      ? storedLastSeenAt
+      : 0;
+  const highWater = Math.max(lsTs, dbTs);
+  const rolledBack = highWater > 0 && now + CLOCK_DRIFT_TOLERANCE_MS < highWater;
+  const effectiveNow = rolledBack ? highWater : Math.max(now, highWater);
+  if (!rolledBack && effectiveNow > lsTs) {
+    try {
+      localStorage.setItem(MONOTONIC_TS_KEY, String(effectiveNow));
+    } catch {
+      /* private mode etc. */
+    }
+  }
+  return { now, effectiveNow, rolledBack, highWater: effectiveNow };
 }
 
 const textEncoder = new TextEncoder();
@@ -389,6 +446,9 @@ export async function verifyAndActivateToken(
       activatedAt: Date.now(),
       expiresAt: payload.exp * 1000,
       token,
+      jti: typeof payload.jti === 'string' ? payload.jti.trim() : undefined,
+      lastSyncedAt: Date.now(),
+      revocationReason: undefined,
       licenseeName
     };
     await db.license_state.put({ key: 'active', value: state });
@@ -403,14 +463,81 @@ export async function verifyAndActivateToken(
 
 export async function getLicenseState(): Promise<LicenseState> {
   const row = await db.license_state.get('active');
-  const raw = row?.value ?? FALLBACK;
-  const isExpired = Boolean(raw.expiresAt && Date.now() > raw.expiresAt);
-  const state: LicenseState =
-    isExpired && raw.subscriptionStatus !== 'expired' && raw.subscriptionStatus !== 'revoked'
-      ? { ...raw, subscriptionStatus: 'expired' }
-      : raw;
-  remember(state);
-  return state;
+  const raw = row?.value;
+  if (!raw) {
+    clearStoredLicenseCache();
+    return FALLBACK;
+  }
+
+  const clock = checkMonotonicClock(raw.lastSeenAt);
+
+  if (import.meta.env.DEV && raw.demo && !raw.token) {
+    const expired = Boolean(raw.expiresAt && clock.effectiveNow > raw.expiresAt);
+    const demoState: LicenseState = expired
+      ? { ...FALLBACK, subscriptionStatus: 'expired', lastSeenAt: clock.highWater, clockRollbackDetected: clock.rolledBack }
+      : { ...raw, lastSeenAt: clock.highWater, clockRollbackDetected: clock.rolledBack };
+    remember(demoState);
+    return demoState;
+  }
+
+  if (raw.plan === 'free' && !raw.token) {
+    if (raw.subscriptionStatus === 'revoked') {
+      const revokedState: LicenseState = {
+        ...FALLBACK,
+        deviceFingerprint: raw.deviceFingerprint ?? '',
+        boundDevices: raw.boundDevices ?? [],
+        subscriptionStatus: 'revoked',
+        revocationReason: raw.revocationReason,
+        lastSyncedAt: raw.lastSyncedAt,
+        lastSyncAttemptAt: raw.lastSyncAttemptAt
+      };
+      remember(revokedState);
+      return revokedState;
+    }
+    clearStoredLicenseCache();
+    return FALLBACK;
+  }
+
+  if (clock.rolledBack) {
+    const blocked: LicenseState = {
+      ...FALLBACK,
+      expiresAt: raw.expiresAt ?? null,
+      subscriptionStatus: 'expired',
+      lastSeenAt: clock.highWater,
+      clockRollbackDetected: true
+    };
+    remember(blocked);
+    return blocked;
+  }
+
+  const isExpired = Boolean(raw.expiresAt && clock.effectiveNow > raw.expiresAt);
+  if (isExpired) {
+    const expiredState: LicenseState = {
+      ...FALLBACK,
+      expiresAt: raw.expiresAt ?? null,
+      subscriptionStatus: 'expired',
+      lastSeenAt: clock.highWater,
+      clockRollbackDetected: false
+    };
+    remember(expiredState);
+    return expiredState;
+  }
+
+  const valid = await verifyStoredTokenSignature(raw, clock.effectiveNow);
+  if (!valid) {
+    // Tampered IndexedDB row without valid ES256 signature — fail closed and purge.
+    await db.license_state.delete('active');
+    clearStoredLicenseCache();
+    return FALLBACK;
+  }
+
+  const verifiedState: LicenseState = {
+    ...raw,
+    lastSeenAt: clock.highWater,
+    clockRollbackDetected: false
+  };
+  remember(verifiedState);
+  return verifiedState;
 }
 
 export function useLicense(): LicenseState {
@@ -418,24 +545,96 @@ export function useLicense(): LicenseState {
 }
 
 export function planHasFeature(plan: LicensePlan, feature: ProFeature): boolean {
+  if (lastKnown?.clockRollbackDetected) {
+    return false;
+  }
   if (lastKnown?.expiresAt && Date.now() > lastKnown.expiresAt) {
     return false; // Expired, features limited!
   }
   if (lastKnown?.subscriptionStatus === 'revoked' || lastKnown?.subscriptionStatus === 'expired') {
     return false; // Expired, features limited!
   }
-  const pro = plan === 'claimradar' || plan === 'warehouse';
-  switch (feature) {
-    case 'unlimitedLabels':
-    case 'unlimitedRecording':
-      return plan !== 'free';
-    case 'collage':
-    case 'claimRadar':
-    case 'matcher':
-      return pro;
-    default:
-      return false;
+  return planMeetsFeatureTier(plan, feature);
+}
+
+/**
+ * Re-verifies an active ES256 license JWT directly against the embedded public JWK.
+ * Fails closed (`false`) if missing, malformed, expired, wrong plan/issuer, or tampered.
+ */
+async function verifyStoredTokenSignature(
+  state: LicenseState,
+  effectiveNowMs: number = Date.now()
+): Promise<boolean> {
+  if (state.plan === 'free') return false;
+  if (!state.token || typeof state.token !== 'string') return false;
+  try {
+    const parts = state.token.trim().split('.');
+    if (parts.length !== 3 || parts.some((p) => p.length === 0)) return false;
+    const [h, p, s] = parts;
+    const header = parseJsonSegment(h, 'header') as LicenseJwtHeader;
+    const payload = parseJsonSegment(p, 'payload') as LicenseJwtPayload;
+    if (header.alg !== 'ES256' || header.kid !== LICENSE_JWT_KID) return false;
+    if (payload.iss !== LICENSE_ISSUER && payload.iss !== BRAND.legacyLicenseIssuer) return false;
+    if (payload.plan !== state.plan) return false;
+    if (typeof payload.exp !== 'number' || !Number.isFinite(payload.exp)) return false;
+    if (payload.exp <= effectiveNowMs / 1000) return false;
+    const key = await crypto.subtle.importKey(
+      'jwk',
+      LICENSE_JWT_PUBLIC_JWK,
+      { name: 'ECDSA', namedCurve: 'P-256' },
+      false,
+      ['verify']
+    );
+    return await crypto.subtle.verify(
+      { name: 'ECDSA', hash: 'SHA-256' },
+      key,
+      base64UrlToBytes(s),
+      textEncoder.encode(`${h}.${p}`)
+    );
+  } catch {
+    return false;
   }
+}
+
+/**
+ * Service-layer entitlement guard. Cryptographically verifies the active ES256
+ * license token and throws `FeatureLockedError` (failing closed) when the active
+ * license does not unlock `feature`.
+ */
+export async function assertPlanFeature(
+  feature: PlanFeature,
+  opts?: { onLocked?: (err: FeatureLockedError) => void }
+): Promise<void> {
+  const requiredPlan = FEATURE_REQUIRED_PLAN[feature];
+  const state = await getLicenseState();
+
+  const expired =
+    Boolean(state.clockRollbackDetected) ||
+    Boolean(state.expiresAt && Date.now() > state.expiresAt) ||
+    state.subscriptionStatus === 'expired' ||
+    state.subscriptionStatus === 'revoked';
+
+  let effectivePlan: LicensePlan = 'free';
+  if (!expired && state.plan !== 'free') {
+    const isValid =
+      state.demo && import.meta.env.DEV
+        ? true
+        : await verifyStoredTokenSignature(state);
+    if (isValid) effectivePlan = state.plan;
+  }
+
+  if (!planMeetsFeatureTier(effectivePlan, feature)) {
+    const err = new FeatureLockedError(feature, requiredPlan);
+    opts?.onLocked?.(err);
+    throw err;
+  }
+}
+
+// Re-verify license state whenever the browser tab regains focus.
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('focus', () => {
+    void getLicenseState();
+  });
 }
 
 /** Testing path — activates a plan locally with no payment and no signature. DEV ONLY. */
@@ -461,4 +660,186 @@ export const activateDemoPlan = import.meta.env.DEV
 export async function deactivateLicense(): Promise<void> {
   await db.license_state.delete('active');
   remember(FALLBACK);
+}
+
+/* ── Privacy-preserving background license sync ──────────────────────── */
+
+export const LICENSE_SYNC_INTERVAL_MS = 24 * 60 * 60 * 1000; // Check at most once per 24h
+export const LICENSE_SYNC_OFFLINE_GRACE_MS = 7 * 24 * 60 * 60 * 1000; // 7-day offline grace period
+export const APP_VERSION = '1.0.0';
+
+export function resolveLicenseSyncEndpoint(
+  env: Record<string, string | undefined> = (typeof import.meta !== 'undefined' &&
+    (import.meta.env as unknown as Record<string, string | undefined>)) ||
+    {}
+): string | null {
+  const explicit = env.VITE_LICENSE_SYNC_URL?.trim();
+  if (
+    explicit &&
+    (explicit.startsWith('https://') || (explicit.startsWith('/') && !explicit.startsWith('//')))
+  ) {
+    return explicit;
+  }
+  const supaUrl = env.VITE_SUPABASE_URL?.trim().replace(/\/$/, '');
+  if (supaUrl && supaUrl.startsWith('https://')) {
+    return `${supaUrl}/functions/v1/license-sync`;
+  }
+  return null;
+}
+
+export interface LicenseSyncResult {
+  checked: boolean;
+  status?: 'valid' | 'revoked' | 'updated' | 'offline_grace' | 'skipped';
+  reason?: string;
+}
+
+function extractJtiFromToken(token?: string): string | undefined {
+  if (!token) return undefined;
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 3) return undefined;
+    const payload = parseJsonSegment(parts[1], 'payload');
+    return typeof payload.jti === 'string' && payload.jti.trim() ? payload.jti.trim() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Silently checks license revocation or admin-issued plan updates at most once
+ * every 24h when online.
+ *
+ * Strictly zero seller data (Rule 4): sends ONLY
+ * `{ jti, deviceFingerprintHash, appVersion }`.
+ *
+ * Offline resilience: preserves a 7-day offline grace period if unreachable.
+ */
+export async function syncLicenseIfDue(options?: {
+  now?: number;
+  force?: boolean;
+  endpoint?: string | null;
+  fetchImpl?: typeof fetch;
+  onRevoked?: (reason: string) => void;
+}): Promise<LicenseSyncResult> {
+  if (!isFeatureEnabled('licenseSync')) {
+    return { checked: false, status: 'skipped' };
+  }
+  const state = await getLicenseState();
+  if (state.plan === 'free' || state.demo) {
+    return { checked: false, status: 'skipped' };
+  }
+  const jti = state.jti || extractJtiFromToken(state.token);
+  if (!jti) {
+    return { checked: false, status: 'skipped' };
+  }
+
+  const now = options?.now ?? Date.now();
+  if (
+    !options?.force &&
+    state.lastSyncAttemptAt &&
+    now - state.lastSyncAttemptAt < LICENSE_SYNC_INTERVAL_MS
+  ) {
+    return { checked: false, status: 'skipped' };
+  }
+
+  const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine;
+  const endpoint = options?.endpoint !== undefined ? options.endpoint : resolveLicenseSyncEndpoint();
+  if (!isOnline || !endpoint) {
+    // Offline grace: never interrupt warehouse operations during outages
+    return { checked: false, status: 'offline_grace' };
+  }
+
+  const rawFp = state.deviceFingerprint || (await getDeviceFingerprint());
+  const deviceFingerprintHash = /^[a-fA-F0-9]{64}$/.test(rawFp)
+    ? rawFp.toLowerCase()
+    : await sha256Hex(rawFp);
+
+  const attemptState: LicenseState = { ...state, jti, lastSyncAttemptAt: now };
+  await db.license_state.put({ key: 'active', value: attemptState });
+  remember(attemptState);
+
+  const fetchFn = options?.fetchImpl ?? globalThis.fetch;
+  if (typeof fetchFn !== 'function') {
+    return { checked: false, status: 'offline_grace' };
+  }
+
+  try {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : undefined;
+    const timer = controller ? setTimeout(() => controller.abort(), 5000) : undefined;
+    let res: Response;
+    try {
+      res = await fetchFn(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          jti,
+          deviceFingerprintHash,
+          appVersion: APP_VERSION
+        }),
+        signal: controller?.signal
+      });
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+
+    if (!res.ok) {
+      return { checked: false, status: 'offline_grace' };
+    }
+
+    const body = (await res.json()) as {
+      status?: unknown;
+      reason?: unknown;
+      updatedToken?: unknown;
+    };
+
+    if (body.status === 'revoked') {
+      const reason =
+        typeof body.reason === 'string' && body.reason.trim()
+          ? body.reason.trim()
+          : 'License revoked or refunded';
+      const downgraded: LicenseState = {
+        plan: 'free',
+        seats: 1,
+        deviceFingerprint: state.deviceFingerprint,
+        boundDevices: state.boundDevices ?? [],
+        subscriptionStatus: 'revoked',
+        revocationReason: reason,
+        lastSyncedAt: now,
+        lastSyncAttemptAt: now
+      };
+      await db.license_state.put({ key: 'active', value: downgraded });
+      remember(downgraded);
+      options?.onRevoked?.(reason);
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+        window.dispatchEvent(new CustomEvent('cp-license-revoked', { detail: { reason } }));
+      }
+      return { checked: true, status: 'revoked', reason };
+    }
+
+    if (body.status === 'valid') {
+      if (
+        typeof body.updatedToken === 'string' &&
+        body.updatedToken.trim() &&
+        body.updatedToken.trim() !== state.token
+      ) {
+        const activation = await verifyAndActivateToken(body.updatedToken.trim(), {
+          moveDevice: true
+        });
+        if (activation.ok) {
+          return { checked: true, status: 'updated' };
+        }
+      }
+      const syncedState: LicenseState = {
+        ...attemptState,
+        lastSyncedAt: now
+      };
+      await db.license_state.put({ key: 'active', value: syncedState });
+      remember(syncedState);
+      return { checked: true, status: 'valid' };
+    }
+
+    return { checked: false, status: 'offline_grace' };
+  } catch {
+    return { checked: false, status: 'offline_grace' };
+  }
 }

@@ -58,7 +58,7 @@ import {
   useToast
 } from '../ui';
 import type { CourierPartner, CropPreset, ExtractedLabel, InvoiceMode } from '../../types';
-import { useLicense } from '../../services/licenseService';
+import { assertPlanFeature, useLicense } from '../../services/licenseService';
 
 type Stage = 'drop' | 'parsing' | 'review' | 'exporting' | 'done' | 'error';
 
@@ -818,7 +818,13 @@ export function SmartLabelWorkbench() {
                   size="sm"
                   icon={FileText}
                   className="w-full"
-                  onClick={() => setCustodyOpen(true)}
+                  onClick={() => {
+                  void assertPlanFeature('handoverCustodyPdf', {
+                    onLocked: (err) => openPaywall({ plan: err.requiredPlan, reason: err.message })
+                  })
+                    .then(() => setCustodyOpen(true))
+                    .catch(() => undefined);
+                }}
                   data-testid="open-custody-modal-btn"
                 >
                   {t('custody.openButton')}

@@ -1,4 +1,5 @@
 import { BRAND } from '../config/brand';
+import { assertPlanFeature } from './licenseService';
 import { assertNoMediaInSignaling } from './signalingPrivacy';
 
 /* Phone Companion Service — pairs a smartphone camera & scanner to the PC
@@ -20,15 +21,8 @@ export const DEFAULT_ICE_SERVERS: RTCIceServer[] = [
 ];
 
 export function getSupabaseConfig(): { url?: string; key?: string } {
-  const url = (import.meta.env.VITE_SUPABASE_URL ||
-    import.meta.env.NEXT_PUBLIC_SUPABASE_URL ||
-    import.meta.env.SUPABASE_URL) as string | undefined;
-
-  const key = (import.meta.env.VITE_SUPABASE_ANON_KEY ||
-    import.meta.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
-    import.meta.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-    import.meta.env.SUPABASE_PUBLISHABLE_KEY ||
-    import.meta.env.SUPABASE_ANON_KEY) as string | undefined;
+  const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+  const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 
   return { url, key };
 }
@@ -120,13 +114,14 @@ export interface StationPairingOptions {
 export async function startPhonePairing(
   onScanOrOptions: ((code: string) => void) | StationPairingOptions
 ): Promise<PhonePairingSession> {
+  await assertPlanFeature('phoneCompanion');
   const options: StationPairingOptions =
     typeof onScanOrOptions === 'function' ? { onScan: onScanOrOptions } : onScanOrOptions;
 
   const { url, key } = getSupabaseConfig();
   if (!url || !key) {
     throw new Error(
-      'Phone pairing is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY (or NEXT_PUBLIC_SUPABASE_URL / KEY), then rebuild.'
+      'Phone pairing is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY, then rebuild.'
     );
   }
 

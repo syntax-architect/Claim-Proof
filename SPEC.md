@@ -198,6 +198,19 @@ A hardware-bound, offline-verifiable cryptographic licensing system.
     - Subscriptions: `https://razorpay.com/docs/api/payments/subscriptions/webhooks/`
     - Subscriptions Payloads: `https://razorpay.com/docs/webhooks/payloads/subscriptions/`
     - Payments: `https://razorpay.com/docs/webhooks/payloads/payments/`
+* **Pre-Launch Security, UX, i18n & E2E Hardening:**
+  - `claimproof/vite.config.ts` strictly restricts `envPrefix` to `['VITE_']` (never exposing `SUPABASE_` or `NEXT_PUBLIC_` backend variables to client bundles). `phonePairing.ts` reads exclusively `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Enforced via `securityHardening.test.ts`.
+  - Root `.env.example` and `claimproof/.env.example` are synced (including `VITE_GST_INVOICING_ENABLED="false"`) with a prominent warning that backend secrets (`RAZORPAY_WEBHOOK_SECRET`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `LICENSE_SIGNING_KEY_JWK_B64`) must only be set via `supabase secrets set`.
+  - `VideoRecorderStation` suppresses the redundant initial-mount `"No camera found"` toast when the inline `NoCameraBanner` / `CameraDiagnostic` is already shown, and dispatches `cp-toast-clear` on unmount so recorder-only toasts never linger over other pages.
+  - `VaultPage` routes all headings, tabs, KPI labels, search placeholders, filter pills, empty states, and section groups through `useI18n()` with full English/Hindi parity in `en.ts`, `hi.ts`, and `translation-metadata.json` (verified in `vaultPageRegression.test.tsx`).
+  - `PaywallModal` and `PricingPage` show `"Direct Razorpay checkout"` only when a live payment link is configured (otherwise `"Verified WhatsApp checkout · Instant offline license key"`), and display `"30-day pass · renew anytime"` until the 20-manual-sales subscription milestone gate (`subscriptionConfig.ts`) is unlocked.
+  - `claimproof/e2e/flows.spec.ts` Flow 7 matches current navigation labels (`Pack & Unbox`, `Evidence Vault`, `Pricing`, `Smart Labels`), and `claimproof/public/landing.html` uses canonical hash routes (`/#/labels`, `/#/pricing`, `/#/overview`, `/#/recorder`, `/#/claims`).
+* **Cryptographic License & Quota Anti-Tampering Hardening:**
+  - `licenseService.ts` never trusts `localStorage['saboot_last_plan']` or stored `license_state.plan` / `status` fields on boot or feature checks. `getLicenseState()` and `assertPlanFeature()` re-verify the raw ES256 JWT signature against `LICENSE_JWT_PUBLIC_JWK`, purging tampered rows and failing closed to `'free'`. Re-verifies automatically on tab `focus`.
+  - Monotonic `lastSeenAt` high-water mark (`saboot_monotonic_ts` + `license_state.lastSeenAt` + `usage_counters.lastSeenAt`) detects OS clock rollback (`CLOCK_ROLLBACK_DETECTED`), failing closed on expired licenses and refusing to reset daily free quotas.
+  - `quota.ts` derives the active plan strictly from `getLicenseState()` rather than raw IndexedDB reads.
+  - Runtime placeholder guards reject `your_payment_link_placeholder` (`plans.ts`), `saboot@upi`/`claimproof@upi` in production (`upi.ts`), and `analytics.example.com`/`0000000` (`telemetryConfig.ts`).
+  - Covered by dedicated regression tests in `src/test/securityHardening.test.ts`.
     - Refunds: `https://razorpay.com/docs/webhooks/payloads/refunds/`
   - Handled events:
     - `subscription.activated`: Sets license active, calculates expiry as `current_end + 3 days grace`.
@@ -534,6 +547,26 @@ All Phase 5 capabilities are zero-new-dependency, 100% local-first, and individu
 
 ---
 
+## 11. Backend Security Hardening, Distributed Rate Limiting & Auth Decision
+
+### 11.1 Distributed Rate Limiting (`004_security_rate_limiting.sql` + `_shared/security.ts`)
+* **PostgreSQL Atomic RPC:** `public.cp_check_rate_limit(p_key, p_max_requests, p_window_seconds)` backed by `public.cp_rate_limits` (RLS enabled, `service_role` only, stores ONLY SHA-256 hashed bucket keys — zero plaintext IPs or JTIs).
+* **Bounded In-Memory Fallback:** `BoundedSlidingWindowRateLimiter` evicts expired entries and caps total buckets (`10,000`) to prevent isolate OOM attacks, returning standard `X-RateLimit-Limit`, `X-RateLimit-Remaining`, and `Retry-After` headers.
+* **Per-Function Limits:**
+  * `license-sync`: 30 req/60s per hashed IP + 15 req/60s per hashed `jti`, strict `APP_ALLOWED_ORIGINS` CORS allowlist, explicit `[functions.license-sync]` entry in `supabase/config.toml`.
+  * `razorpay-webhook`: 120 req/60s per hashed IP **before** reading the 256 KB body, server-to-server `POST` only (no wildcard CORS).
+  * `admin-api`: 60 req/60s distributed per hashed `admin.userId` + strict `ADMIN_ORIGIN` CORS + `super_admin` + allowlist + `aal2` MFA.
+* **Unified Response Security Headers:** `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cross-Origin-Resource-Policy: same-site`, `Strict-Transport-Security`, and `Cache-Control: no-store`.
+
+### 11.2 Auth & Clerk Architectural Decision (Rule 3 & Rule 4)
+* **Decision:** Clerk (`@clerk/clerk-react`) is **NOT installed** by default because:
+  1. All seller data (videos, labels, orders, claims, ledger) stays 100% local-first on device (Rule 4) — no user login is required to handle local data.
+  2. Multi-packer warehouse stations already have local salted SHA-256 **Operator PINs** (`operators` table, Dexie v6).
+  3. Paid backend licensing and the Admin Control Plane already use **Supabase Auth** (`aal2` MFA) + offline ES256 JWT licenses. Adding Clerk would introduce an overlapping auth vendor and an unjustified external dependency/network call (Rules 3 & 4).
+* If a cloud-synced seller account portal is explicitly approved later, it should reuse **Supabase Auth** (zero new dependency) rather than adding Clerk.
+
+---
+
 ## 11. Business-Logic Accuracy & Free-Tier Conversion Updates
 
 ### 11.1 Volumetric Weight Courier Slab Rounding (`src/config/volumetricDivisors.ts`, `SkuPnlPanel.tsx`, `weightDisputePdf.ts`)
@@ -554,6 +587,26 @@ All Phase 5 capabilities are zero-new-dependency, 100% local-first, and individu
 
 ### 11.3 Single Source of Truth Docs
 * Replaced duplicate `claimproof/SPEC.md` and `claimproof/AGENTS.md` with pointer files referencing the root `SPEC.md` and `AGENTS.md`.
+
+---
+
+## 12. Tier Locking, Rebalanced Free Quotas & Progressive Disclosure
+
+### 12.1 Rebalanced Free Tier Quotas (`FREE_TIER_LIMITS` in `src/config/plans.ts`)
+* Updated Free Forever daily limits from `40 labels / 10 videos` to **`15 labels / 5 videos` per IST day**, keeping **`1` sample ClaimRadar preview + `1` trial Claim Kit**.
+* `src/lib/quota.ts`, `PricingPage.tsx`, `OverviewPage.tsx`, `site/src/pages/pricing/index.astro`, and `claimproof/public/landing.html` all reflect these rebalanced limits.
+
+### 12.2 Phase 1–5 Feature Tier Mapping & Service-Layer Enforcement
+* **`src/config/plans.ts`**: Single source of truth `FEATURE_REQUIRED_PLAN`, `FEATURE_LABELS`, `PLAN_RANK`, and `planMeetsFeatureTier(plan, feature)`:
+  * **Starter (`starter`):** `unlimitedLabels`, `unlimitedRecording`, `smartLabelProPack`, `whiteLabelManifests`, `commandBarcodes`, `voiceCallouts`, `cancellationWatchlist`.
+  * **ClaimRadar Pro (`claimradar`):** `returnChecklist`, `collage`, `claimRadar`, `matcher`, `claimKitUnlimited`, `sideBySideComparison`, `sha256HashChain`, `bsaSection63Cert`, `sixAngleCapture`, `moneyLedger`, `settlementReconciliation`, `riskAnalytics`, `skuCogsPnl`, `volumetricWeight`, `grievanceEscalation`, `orderPackedCard`.
+  * **Warehouse (`warehouse`):** `dualCameraPip`, `weighingScale`, `itemSerialSealVerify`, `operatorProfiles`, `handoverCustodyPdf`, `skuBinLocations`, `rtoPincodeWatchlist`, `returnRestockQueue`, `sessionAuditLog`, `phoneCompanion`.
+* **`assertPlanFeature(feature, opts)` (`src/services/licenseService.ts`)**: Re-verifies the active ES256 license JWT signature and expiry on-device, failing closed by throwing `FeatureLockedError` (and triggering the Paywall for the exact required tier) if missing, expired, revoked, tampered, or below the required tier.
+* **`<FeatureGate>` (`src/components/ui/FeatureGate.tsx`)**: Wraps locked panels in `MoneyPage.tsx` (`CommandCenterPanel`, `SkuPnlPanel`) and `VaultPage.tsx` (`OperatorKpiPanel`, `VaultOpsPanel`), while `VaultPage`'s Session Audit CSV export and `SmartLabelWorkbench`'s Courier Handover Custody PDF button call `assertPlanFeature(...)` before running.
+
+### 12.3 Progressive Disclosure (`workspaceMode: 'essentials' | 'full'`)
+* **`src/lib/workspaceMode.ts`**: Persists `saboot_workspace_mode` in `localStorage` (default `'essentials'`) with reactive `useWorkspaceMode()` hook synced across `Sidebar.tsx` and `SettingsPage.tsx`.
+* In `'essentials'` mode, the Sidebar highlights the core daily loop (`Overview`, `Smart Labels`, `Pack & Unbox`, `ClaimRadar`, `Vault`) and tucks `Money Ledger` and `Verify Proof` inside a collapsible **"Advanced Warehouse Tools"** group.
 
 ---
 
@@ -589,6 +642,28 @@ Targeted for smooth 60fps UI / 30fps recording on 4–8 GB RAM Intel i3 PCs with
 
 ---
 
+## 13. Admin Control Plane Backend (Zero Public DB Access)
+
+Strictly isolated server-side backend for managing paid customers, ES256 license issuance/revocation, device unbinding, webhook reconciliation, and immutable audit trails:
+
+### 13.1 Database Migration (`claimproof/supabase/migrations/002_admin_control_plane.sql`)
+* Preserves compatibility with `001_claimproof_licensing.sql` while adding:
+  * `cp_customers`: paid customer records (`email`, `phone`, `business_name`, `gstin`, `notes`, `status`).
+  * `cp_licenses` extensions: `customer_id`, `billing_cycle`, `max_seats`, `grace_until`, `razorpay_subscription_id`, `signed_token_hash`, `updated_by`, `updated_at`, expanded lifecycle statuses (`active`, `expired`, `revoked`, `halted`, `payment_failed`, `cancelled`).
+  * `cp_devices` extensions: `license_jti`, `fingerprint_hash`, `first_seen_at`, `revoked_at`.
+  * `cp_revocations`: instant kill-switch registry keyed by `jti`.
+  * `cp_admin_audit_logs`: strictly **append-only** via Postgres trigger (`cp_block_audit_log_mutation`) blocking `UPDATE` and `DELETE`.
+  * `cp_system_flags`: remote kill-switches and pricing announcements.
+* **Security Lockdown:** Enables RLS on every table in `public` schema, drops legacy `001` owner policies, revokes table privileges from `anon`/`authenticated` (zero public/anon DB access), pins `SET search_path = ''` on all SQL functions, and revokes `EXECUTE` from `PUBLIC`, `anon`, and `authenticated`.
+
+### 13.2 Hardened Edge Function (`claimproof/supabase/functions/admin-api/`)
+* `supabase/config.toml` sets `verify_jwt = true` for `[functions.admin-api]`.
+* Pure testable logic in `pure.ts` (+ `pure.test.ts`), thin Deno adapter in `index.ts`.
+* Enforces before any DB access: strict CORS allowlist (`ADMIN_ORIGIN`, never `*`), verified JWT (`supabase.auth.getUser`), `app_metadata.role === 'super_admin'`, `ADMIN_ALLOWED_EMAILS` allowlist, mandatory MFA `aal === 'aal2'`, per-admin sliding-window rate limiter, and `Cache-Control: no-store` / `X-Content-Type-Options: nosniff`.
+* Endpoints: `GET /overview` (integer paise MRR/ARR), `GET /customers`, `GET /customers/:id`, `POST /licenses/issue` (ES256 server-side minting), `PATCH /licenses/:jti` (refreshed ES256 token), `POST /licenses/:jti/revoke`, `POST /licenses/:jti/reinstate`, `DELETE /devices/:id`, `GET /webhooks`, `POST /webhooks/:id/reconcile`, and `GET /audit-logs`. Every mutation writes an immutable `before_state`/`after_state` row to `cp_admin_audit_logs`.
+
+---
+
 ## 13. Security Hardening, N+1 Query Elimination, Custom 404s & Redirects
 
 ### 13.1 N+1 Dexie Query Elimination
@@ -608,4 +683,47 @@ Targeted for smooth 60fps UI / 30fps recording on 4–8 GB RAM Intel i3 PCs with
 * Added clean-path redirects (no catch-all rewrite, preserving real HTTP 404 responses for unknown URLs) in `claimproof/vercel.json`, `claimproof/public/_redirects`, and `site/public/_redirects`.
 * Synced `Cross-Origin-Opener-Policy: same-origin`, `X-Permitted-Cross-Domain-Policies: none`, `X-DNS-Prefetch-Control: off`, and CSP `form-action 'self'` into `site/public/_headers`.
 * Covered by expanded regression tests in `claimproof/src/test/securityHardening.test.ts`.
+
+---
+
+## 14. Isolated Admin Control Plane (`admin/`)
+
+A completely isolated standalone workspace application intended for deployment at `admin.saboot.in` behind Cloudflare Access. Zero code, routes, or URLs from `admin/` are ever imported or referenced inside `claimproof/` or `site/`.
+
+### 14.1 Isolation & Security Controls
+* **Standalone Stack:** Vite + React 19 + TypeScript + Tailwind v4 using SABOOT's Obsidian & Champagne palette (`#0B0C0E` / `#121316` / `#D4B483`, `Fraunces` / `Inter` / `JetBrains Mono`).
+* **Strict Env Prefix:** `admin/vite.config.ts` enforces `envPrefix: ['VITE_']` accepting only `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `VITE_ADMIN_API_URL`. Zero service-role keys, zero private signing keys, and zero hardcoded passwords exist in `admin/`.
+* **Hardened Headers:** Both `admin/public/_headers` and `admin/vercel.json` ship `X-Robots-Tag: noindex, nofollow`, `X-Frame-Options: DENY`, strict `Content-Security-Policy`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store, no-cache, must-revalidate, private`, `Cross-Origin-Opener-Policy: same-origin`, and `Permissions-Policy`.
+* **Auth & Session Security:** Supabase Email + Password sign-in with mandatory TOTP MFA (`aal2`) verification (`LoginMfaGate.tsx`) and automatic **30-minute idle auto-lock**. Session persistence is disabled (`persistSession: false`).
+* **Bundle Isolation Test:** `claimproof/src/test/securityHardening.test.ts` scans `claimproof/dist/` and fails if `admin-api`, `super_admin`, or `admin.saboot.in` ever appear.
+
+### 14.2 Executive Views (All money in `₹` `en-IN` from integer paise; all timestamps in `IST`)
+* **Command Overview:** Live MRR, projected ARR, Active Seats by Tier (Starter / Pro / Warehouse), 7-Day Expiring Renewals queue, Failed/Halted Payments alerts, and Razorpay Webhook health.
+* **Accounts & License Control:** Search by email, phone, business name, or `jti`; slide-over Account Drawer with plan history, bound devices (`Reset / Unbind Seat`), and confirmation modals for **Issue New License** (with ES256 key & WhatsApp delivery template copy), **Update Plan / Extend Expiry** (triggers `license-sync`), and **Revoke / Kill-Switch License** (requires typed reason).
+* **Payments & Webhook Inspector:** Live view of `cp_webhook_events` showing payment IDs, ₹ amounts, HMAC verification badges, duplicate/idempotency hits, refund revocations, and manual reconcile action.
+* **Immutable Audit Log:** Filterable timeline with before/after JSON diffs, IST timestamps, and formula-injection-neutralized CSV export.
+* **System & Plan Controls:** Displays active `LICENSE_JWT_KID`, manual sales milestone gate (`X / 20` to unlock Razorpay Subscriptions), and system notice flags.
+* **Root Scripts:** `npm run dev:admin`, `npm run typecheck:admin`, `npm run test:admin`, and `npm run build:admin`.
+* **Live API & Prod Guard:** `admin/src/App.tsx` wires `adminApi` (`adminFetch`) to `/overview`, `/customers`, `/licenses/issue`, `PATCH /licenses/:jti`, `/revoke`, `/reinstate`, `DELETE /devices/:id`, `/webhooks`, `/reconcile`, and `/audit-logs`. Simulated preview fallback is strictly DEV-only (`canUsePreviewMode()`), rendering a blocking `"Admin environment not configured"` screen in production builds when env vars are missing.
+* **Dual-Layer Paid Service Enforcement:** Async paid service entry points (`pdfLabelProcessor.ts` Pro options, `cancellationWatchlist.ts`, `bsaSection63Pdf.ts`, `weightDisputePdf.ts`, `sixAngleCapture.ts`, `sideBySideExporter.ts`, `orderPackedCard.ts`, `claimKitBuilder.ts` after the 1 free trial, `operatorService.ts`, `handoverCustodyPdf.ts`, `weighingScale.ts`, `phonePairing.ts`) call `await assertPlanFeature(...)` directly and throw `FeatureLockedError` on Free tier, verified by `src/test/featureLockEnforcement.test.ts`.
+
+---
+
+## 14. Financial Hardening, Revocations & Privacy-Preserving License Sync
+
+### 14.1 Hardened Razorpay Webhook (`claimproof/supabase/functions/razorpay-webhook/`)
+* **Migration (`003_financial_hardening_and_revocations.sql`):** Additive on top of `001` + `002_admin_control_plane.sql`. Extends `cp_licenses` (`subscription_id`, `renews_at`, `cancelled_at`, `revoked_at`, `revocation_reason`, `last_event_at`), `cp_payments`, `cp_webhook_events` (`alert_reason`, `event_created_at`), and `cp_revocations` (`license_id`, `razorpay_payment_id`, `source_event`, default `revoked_by`), and adds immutable append-only `cp_license_audit_log` (trigger blocks `UPDATE`/`DELETE`, RLS enabled, privileges revoked from `anon`/`authenticated`).
+* **Request & Crypto Guards:** Rejects non-POST methods (`405`) and raw bodies >256 KB (`413`) before HMAC or JSON parsing; verifies raw-body HMAC-SHA256 using constant-time comparison; returns generic error responses without SQL/stack details.
+* **Canonical Price & Currency Check (Rule 8):** Validates `payment.currency === 'INR'` and exact integer-paise amounts against `CANONICAL_PLAN_PRICES_PAISE` (`starter`: `34900`/`249900`, `claimradar`: `59900`/`449900`, `warehouse`: `119900`/`899900`) before issuing or renewing licenses; logs alerts to `cp_webhook_events` and `cp_license_audit_log` on mismatch.
+* **Out-of-Order State Precedence:** Enforces `revoked (5) > refunded (4) > active (3) > cancelled/halted (2) > payment_failed (1)` with `event.created_at` comparisons so late `payment.captured` or `subscription.charged` retries can never reactivate refunded or revoked licenses.
+* **Revocation & Idempotency:** Deduplicates via unique `event_id` in `cp_webhook_events` (fast `200 OK`). On `refund.processed`, `refund.created`, `payment.dispute.won`, or `payment.dispute.lost`, marks the license `revoked`, records `jti` in `cp_revocations`, and writes an immutable audit entry. *(Note: revoking on `payment.dispute.won` follows the task spec and is flagged under Unverified Items for policy confirmation.)*
+
+### 14.2 Privacy-Preserving License Sync (`licenseSync` feature flag)
+* **Edge Function (`claimproof/supabase/functions/license-sync/`):** Strictly accepts only `{ jti, deviceFingerprintHash, appVersion }` (rejects any extra/forbidden fields with `400`, payloads >4 KB with `413`). Returns `{ status: 'valid', updatedToken? }` or `{ status: 'revoked', reason }`.
+* **Client (`src/services/licenseService.ts` + `App.tsx`):** `syncLicenseIfDue()` runs silently at most once per 24h when `navigator.onLine` is true and an endpoint is configured (`VITE_LICENSE_SYNC_URL` or `VITE_SUPABASE_URL`). Preserves a 7-day offline grace period when unreachable; verifies any `updatedToken` via local ES256 signature before activating; on `revoked`, downgrades to `'free'` and emits a plain-language i18n toast (`license.revokedNotice`).
+
+### 14.3 Checkout UX Alignment
+* `PaywallModal.tsx` and `PricingPage.tsx` display `"Direct Razorpay checkout"` only when live payment links exist, otherwise `"Verified WhatsApp checkout · Instant offline license key"`.
+* Displays `"30-day pass · renew anytime"` unless `isSubscriptionsUnlocked()` (20-manual-sales milestone gate) is true.
+* `landing.html` uses canonical `/#/...` links (and `landingPage.test.ts` updated to match).
 

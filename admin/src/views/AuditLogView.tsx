@@ -1,0 +1,95 @@
+import { useMemo, useState } from 'react';
+import { Download } from 'lucide-react';
+import { csvCell, downloadCsv, formatIST } from '../lib/format';
+import type { AuditLogEntry } from '../types';
+import { Badge } from '../components/AdminUi';
+
+export function AuditLogView({ entries }: { entries: AuditLogEntry[] }) {
+  const [filter, setFilter] = useState('');
+
+  const filtered = useMemo(() => {
+    const q = filter.trim().toLowerCase();
+    if (!q) return entries;
+    return entries.filter((e) =>
+      [e.actorEmail, e.action, e.target, e.reason ?? ''].some((v) => v.toLowerCase().includes(q))
+    );
+  }, [entries, filter]);
+
+  const handleExport = () => {
+    const header = ['Timestamp (IST)', 'Actor', 'Action', 'Target', 'Reason', 'Before', 'After']
+      .map(csvCell)
+      .join(',');
+    const rows = filtered.map((e) =>
+      [
+        formatIST(e.createdAt),
+        e.actorEmail,
+        e.action,
+        e.target,
+        e.reason ?? '',
+        e.before ? JSON.stringify(e.before) : '',
+        e.after ? JSON.stringify(e.after) : ''
+      ]
+        .map(csvCell)
+        .join(',')
+    );
+    downloadCsv(`saboot_admin_audit_${Date.now()}.csv`, [header, ...rows].join('\r\n'));
+  };
+
+  return (
+    <div className="admin-card overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E8E2D4]/12 p-5">
+        <div>
+          <h2 className="font-display text-lg font-bold text-[#F2EFE8]">Immutable Audit Log</h2>
+          <p className="text-xs text-[#A9A59B]">
+            Append-only timeline of every admin action with before/after JSON diffs (IST).
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="text"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+            placeholder="Filter actor, action, target…"
+            aria-label="Filter audit log"
+            className="rounded-xl border border-[#E8E2D4]/15 bg-[#0B0C0E] px-3 py-1.5 text-xs text-[#F2EFE8] placeholder:text-[#8F8B82] focus:border-[#D4B483] focus:outline-none"
+          />
+          <button
+            type="button"
+            onClick={handleExport}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#D4B483]/40 bg-[#D4B483]/12 px-3 py-1.5 text-xs font-semibold text-[#E3C896] hover:bg-[#D4B483]/20"
+          >
+            <Download className="h-3.5 w-3.5" /> Export CSV
+          </button>
+        </div>
+      </div>
+
+      <div className="divide-y divide-[#E8E2D4]/10">
+        {filtered.map((entry) => (
+          <div key={entry.id} className="space-y-2 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge tone="champagne">{entry.action}</Badge>
+                <span className="text-xs font-semibold text-[#F2EFE8]">{entry.target}</span>
+              </div>
+              <span className="mono-tabular font-mono text-[11px] text-[#8F8B82]">
+                {formatIST(entry.createdAt)}
+              </span>
+            </div>
+            <div className="text-xs text-[#A9A59B]">
+              Actor: <span className="font-mono text-[#F2EFE8]">{entry.actorEmail}</span>
+              {entry.reason ? ` · Reason: ${entry.reason}` : ''}
+            </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <pre className="overflow-x-auto rounded-lg border border-[#E8E2D4]/10 bg-[#0B0C0E] p-2.5 font-mono text-[11px] text-[#A9A59B]">
+                Before: {entry.before ? JSON.stringify(entry.before, null, 2) : 'null'}
+              </pre>
+              <pre className="overflow-x-auto rounded-lg border border-[#D4B483]/20 bg-[#0B0C0E] p-2.5 font-mono text-[11px] text-[#E3C896]">
+                After: {entry.after ? JSON.stringify(entry.after, null, 2) : 'null'}
+              </pre>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

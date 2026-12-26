@@ -217,6 +217,59 @@ export const en = {
   'vault.emptyTitle': 'Your vault is empty',
   'vault.emptySub':
     'Start recording packing or return unboxing videos to build your offline legal evidence chain.',
+  'vault.pageTitle': 'Vault',
+  'vault.pageSubtitle': 'Every recording & label ever processed on this workstation',
+  'vault.tabRecordings': 'Recordings ({count})',
+  'vault.tabOrders': 'Label memory ({count})',
+  'vault.noFolderTitle': 'No vault folder chosen',
+  'vault.noFolderBody':
+    'Choose a dedicated folder on your computer (e.g. D:\\SABOOT_Vault). Videos and evidence collages will be saved directly into dated subfolders on your hard drive.',
+  'vault.connectFolderBtn': 'Connect vault folder',
+  'vault.navLabel': 'Vault page sections',
+  'vault.jumpRecordings': 'Recordings',
+  'vault.jumpLabelMemory': 'Label Memory',
+  'vault.jumpTeamKpis': 'Team & KPIs',
+  'vault.jumpWarehouseOps': 'Warehouse Ops',
+  'vault.kpiTotalRecordings': 'Total recordings',
+  'vault.kpiDispatchReturn': 'Dispatch / Return',
+  'vault.kpiFlaggedReturns': 'Flagged returns',
+  'vault.kpiEvidenceOnDisk': 'Evidence on disk',
+  'vault.searchRecPlaceholder': 'Search AWB / Order / SKU / courier — sub-millisecond via IndexedDB…',
+  'vault.searchOrdersPlaceholder': 'Search the label memory (AWB / Order / SKU / marketplace)…',
+  'vault.filterPillAll': 'All',
+  'vault.filterPillDispatch': 'Dispatch',
+  'vault.filterPillReturn': 'Return',
+  'vault.emptySearchTitle': 'No recordings match your search',
+  'vault.emptySearchDesc':
+    'No recordings found matching "{query}". Try searching by AWB number, Order ID, SKU, or courier partner.',
+  'vault.clearSearch': 'Clear search',
+  'vault.emptyTypeTitle': 'No {type} recordings found',
+  'vault.emptyTypeDesc': 'You do not have any recordings categorized as {type}.',
+  'vault.showAllRecordings': 'Show all recordings',
+  'vault.emptyVideosTitle': 'No proof videos in vault yet',
+  'vault.emptyVideosDesc':
+    'You have not recorded any packing or return unboxing videos on this PC. Open the AWB Recorder and scan a barcode to automatically record and save your first proof video.',
+  'vault.openRecorderBtn': 'Open AWB Recorder',
+  'vault.connectFolderFirst': 'Connect vault folder first',
+  'vault.emptyOrdersSearchTitle': 'No orders match your search',
+  'vault.emptyOrdersSearchDesc':
+    'No parsed orders found matching "{query}". Try searching with a different AWB, Order ID, SKU, or courier.',
+  'vault.emptyOrdersTitle': 'Label memory is empty',
+  'vault.emptyOrdersDesc':
+    'Crop shipping labels in SmartLabel Studio. Every parsed AWB, Order ID, and SKU is remembered here so the AWB Recorder can automatically match them when packing.',
+  'vault.cropLabelsBtn': 'Crop shipping labels',
+  'vault.exportCsvBtn': 'Export CSV',
+  'vault.clearMemoryBtn': 'Clear memory',
+  'vault.clearMemoryConfirm': 'Clear the entire label memory? Recordings and claims are kept.',
+  'vault.clearMemoryDone': 'Label memory cleared',
+  'vault.teamTitle': 'Packing Team & Shift KPIs',
+  'vault.teamSubtitle':
+    'Manage local operator PIN profiles and review shift output, claim rate, and supervisor checks.',
+  'vault.teamBadge': 'LOCAL ONLY',
+  'vault.opsTitle': 'Warehouse Ops & Audit Tools',
+  'vault.opsSubtitle':
+    'Return restock queue, SKU rack/bin locations, high-RTO pincodes, and daily session audit CSV export.',
+  'vault.exportAuditCsvBtn': 'Export Session Audit CSV',
 
   // ==========================================
   // Pricing Page
@@ -1028,7 +1081,9 @@ export const en = {
   'settings.about.techPairingEnv':
     'Optional phone pairing build flags: VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY (Supabase Realtime broadcast). Status: {status}.',
   'settings.about.techPairingConfigured': 'configured',
-  'settings.about.techPairingUnset': 'not set'
+  'settings.about.techPairingUnset': 'not set',
+  'license.revokedNotice':
+    'Your paid license was refunded or revoked, so this workstation has switched to the Free plan. Contact support if you think this is a mistake.'
 };
 
 export type I18nKey = keyof typeof en;

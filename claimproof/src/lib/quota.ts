@@ -1,13 +1,15 @@
 /* Freemium quota engine — free tier limits, daily counters, consumables alert. */
 
 import { db, getSetting, setSetting } from '../db/schema';
+import { FREE_TIER_LIMITS } from '../config/plans';
+import { checkMonotonicClock, getLicenseState } from '../services/licenseService';
 import { istDateKey } from './dateUtils';
 import type { DailyUsage, LicensePlan } from '../types';
 
-export const FREE_LABELS_PER_DAY = 40;
-export const FREE_AWBS_PER_DAY = 10;
-export const FREE_ACTIVE_CLAIMS_LIMIT = 2;
-export const FREE_CLAIM_KIT_TRIAL_LIMIT = 1;
+export const FREE_LABELS_PER_DAY = FREE_TIER_LIMITS.labelsPerDay;
+export const FREE_AWBS_PER_DAY = FREE_TIER_LIMITS.videosPerDay;
+export const FREE_ACTIVE_CLAIMS_LIMIT = FREE_TIER_LIMITS.sampleClaimPreviews;
+export const FREE_CLAIM_KIT_TRIAL_LIMIT = FREE_TIER_LIMITS.trialClaimKits;
 export const CONSUMABLES_THRESHOLD = 1500;
 
 const CLAIM_KIT_TRIAL_KEY = 'claim_kit_trial_used';
@@ -19,27 +21,37 @@ export interface QuotaCheck {
 }
 
 export async function getLicensePlan(): Promise<LicensePlan> {
-  const row = await db.license_state.get('active');
-  return row?.value?.plan ?? 'free';
+  const state = await getLicenseState();
+  return state.plan;
+}
+
+async function getHighWaterUsageRow(): Promise<DailyUsage | undefined> {
+  const rows = await db.usage_counters.toArray();
+  if (rows.length === 0) return undefined;
+  return rows.sort((a, b) => (b.lastSeenAt ?? 0) - (a.lastSeenAt ?? 0) || b.date.localeCompare(a.date))[0];
 }
 
 export async function getTodayUsage(): Promise<DailyUsage> {
-  const date = istDateKey();
+  const latest = await getHighWaterUsageRow();
+  const clock = checkMonotonicClock(latest?.lastSeenAt);
+  // If clock rolled backward, refuse to reset to a fresh past-date bucket.
+  const date = clock.rolledBack && latest ? latest.date : istDateKey(new Date(clock.effectiveNow));
   const row = await db.usage_counters.get(date);
   return {
     date,
     labelsCropped: row?.labelsCropped ?? 0,
-    awbsRecorded: row?.awbsRecorded ?? 0
+    awbsRecorded: row?.awbsRecorded ?? 0,
+    lastSeenAt: Math.max(row?.lastSeenAt ?? 0, clock.highWater)
   };
 }
 
 export async function addLabelsCropped(n: number): Promise<DailyUsage> {
-  const date = istDateKey();
-  const row = await db.usage_counters.get(date);
+  const current = await getTodayUsage();
   const next: DailyUsage = {
-    date,
-    labelsCropped: (row?.labelsCropped ?? 0) + n,
-    awbsRecorded: row?.awbsRecorded ?? 0
+    date: current.date,
+    labelsCropped: current.labelsCropped + n,
+    awbsRecorded: current.awbsRecorded,
+    lastSeenAt: current.lastSeenAt
   };
   await db.usage_counters.put(next);
   const cumulative = await getSetting<number>('cumulative_labels', 0);
@@ -48,12 +60,12 @@ export async function addLabelsCropped(n: number): Promise<DailyUsage> {
 }
 
 export async function addAwbsRecorded(): Promise<DailyUsage> {
-  const date = istDateKey();
-  const row = await db.usage_counters.get(date);
+  const current = await getTodayUsage();
   const next: DailyUsage = {
-    date,
-    labelsCropped: row?.labelsCropped ?? 0,
-    awbsRecorded: (row?.awbsRecorded ?? 0) + 1
+    date: current.date,
+    labelsCropped: current.labelsCropped,
+    awbsRecorded: current.awbsRecorded + 1,
+    lastSeenAt: current.lastSeenAt
   };
   await db.usage_counters.put(next);
   return next;

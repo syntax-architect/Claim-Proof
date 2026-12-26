@@ -1,14 +1,8 @@
 // ═══════════════════════════════════════════════════════════════════════
-// SABOOT.in — Pure licensing & webhook utilities
+// SABOOT.in — Pure licensing & webhook utilities (hardened)
 // Extracted pure functions for Razorpay webhook signature verification,
-// license expiry calculation (with 3-day grace period for subscriptions),
-// offline-verifiable ES256 JWT construction, and subscription event handling.
-//
-// Official Razorpay Documentation Citations:
-// - Subscriptions Webhooks: https://razorpay.com/docs/api/payments/subscriptions/webhooks/
-// - Subscriptions Payload Entities: https://razorpay.com/docs/webhooks/payloads/subscriptions/
-// - Payments Webhook (payment.failed): https://razorpay.com/docs/webhooks/payloads/payments/
-// - Refunds Webhook (refund.processed): https://razorpay.com/docs/webhooks/payloads/refunds/
+// canonical server-side integer-paise price validation (Rule 8), out-of-order
+// state precedence, revocation + immutable audit logging, and ES256 JWTs.
 //
 // Compatible with both Deno (Supabase Edge Functions) and Node.js / Vitest.
 // ═══════════════════════════════════════════════════════════════════════
@@ -16,6 +10,128 @@
 export const LICENSE_ISSUER = 'https://saboot.in';
 export const VALID_PLANS = new Set(['starter', 'claimradar', 'warehouse']);
 export const LICENSE_DAYS = 365;
+export const MAX_WEBHOOK_BODY_BYTES = 256 * 1024; // 256 KB hard limit
+
+/**
+ * Canonical server-side plan price table in integer paise (Rule 8).
+ * Never trust prices or currency values from client notes without checking here.
+ */
+export const CANONICAL_PLAN_PRICES_PAISE: Record<
+  'starter' | 'claimradar' | 'warehouse',
+  { monthly: number; annual: number }
+> = {
+  starter: { monthly: 34900, annual: 249900 },
+  claimradar: { monthly: 59900, annual: 449900 },
+  warehouse: { monthly: 119900, annual: 899900 }
+};
+
+/**
+ * Deterministic license state precedence for out-of-order webhook retries.
+ * Higher rank always wins when comparing competing status transitions.
+ * A late payment.captured/subscription.charged retry can NEVER overwrite
+ * a refunded or revoked license.
+ */
+export const LICENSE_STATE_PRECEDENCE: Record<string, number> = {
+  revoked: 5,
+  refunded: 4,
+  active: 3,
+  cancelled: 2,
+  halted: 2,
+  payment_failed: 1,
+  authenticated: 0,
+  expired: 0
+};
+
+export function isProtectedTerminalStatus(status?: string | null): boolean {
+  return status === 'revoked' || status === 'refunded';
+}
+
+export function canTransitionStatus(
+  currentStatus: string | undefined | null,
+  nextStatus: string,
+  currentLastEventAt?: number | null,
+  incomingEventAt?: number | null
+): boolean {
+  if (!currentStatus) return true;
+  if (isProtectedTerminalStatus(currentStatus) && !isProtectedTerminalStatus(nextStatus)) {
+    return false;
+  }
+  const currentRank = LICENSE_STATE_PRECEDENCE[currentStatus] ?? 0;
+  const nextRank = LICENSE_STATE_PRECEDENCE[nextStatus] ?? 0;
+  if (nextRank > currentRank) return true;
+  if (
+    incomingEventAt !== undefined &&
+    incomingEventAt !== null &&
+    currentLastEventAt !== undefined &&
+    currentLastEventAt !== null &&
+    incomingEventAt < currentLastEventAt
+  ) {
+    return false;
+  }
+  return nextRank >= currentRank;
+}
+
+/**
+ * Validates Razorpay payment currency and integer-paise amount against the
+ * canonical server-side price table.
+ */
+export function validatePlanPayment(
+  plan: string,
+  amountPaise: unknown,
+  currency: unknown,
+  billingInterval?: string
+): { ok: true; interval: 'monthly' | 'annual'; amountPaise: number } | { ok: false; reason: string } {
+  const normalizedCurrency = String(currency ?? '').trim().toUpperCase();
+  if (normalizedCurrency !== 'INR') {
+    return {
+      ok: false,
+      reason: `Unsupported payment currency: ${normalizedCurrency || 'MISSING'} (expected INR)`
+    };
+  }
+  if (!(plan in CANONICAL_PLAN_PRICES_PAISE)) {
+    return { ok: false, reason: `Unknown plan: ${plan}` };
+  }
+  if (
+    typeof amountPaise !== 'number' ||
+    !Number.isInteger(amountPaise) ||
+    !Number.isFinite(amountPaise) ||
+    amountPaise <= 0
+  ) {
+    return { ok: false, reason: `Invalid integer paise amount: ${String(amountPaise)}` };
+  }
+  const pricing = CANONICAL_PLAN_PRICES_PAISE[plan as keyof typeof CANONICAL_PLAN_PRICES_PAISE];
+  const intervalHint = billingInterval?.trim().toLowerCase();
+
+  if (intervalHint === 'monthly' || intervalHint === 'month') {
+    if (amountPaise !== pricing.monthly) {
+      return {
+        ok: false,
+        reason: `Amount mismatch for ${plan} monthly: received ${amountPaise} paise, expected ${pricing.monthly} paise`
+      };
+    }
+    return { ok: true, interval: 'monthly', amountPaise };
+  }
+  if (intervalHint === 'annual' || intervalHint === 'yearly' || intervalHint === 'year') {
+    if (amountPaise !== pricing.annual) {
+      return {
+        ok: false,
+        reason: `Amount mismatch for ${plan} annual: received ${amountPaise} paise, expected ${pricing.annual} paise`
+      };
+    }
+    return { ok: true, interval: 'annual', amountPaise };
+  }
+
+  if (amountPaise === pricing.annual) {
+    return { ok: true, interval: 'annual', amountPaise };
+  }
+  if (amountPaise === pricing.monthly) {
+    return { ok: true, interval: 'monthly', amountPaise };
+  }
+  return {
+    ok: false,
+    reason: `Amount mismatch for ${plan}: received ${amountPaise} paise, expected ${pricing.monthly} (monthly) or ${pricing.annual} (annual) paise`
+  };
+}
 
 /**
  * Milestone Gate: Per SABOOT Roadmap, recurring automated Razorpay Subscriptions
@@ -23,9 +139,6 @@ export const LICENSE_DAYS = 365;
  */
 export const MIN_MANUAL_SALES_FOR_SUBSCRIPTIONS = 20;
 
-/**
- * A license expires at the end of the paid period plus a 3-day grace period.
- */
 export const SUBSCRIPTION_GRACE_PERIOD_DAYS = 3;
 export const SUBSCRIPTION_GRACE_PERIOD_SECONDS = 3 * 24 * 3600;
 
@@ -81,18 +194,12 @@ export interface SubscriptionExpiryResult {
   graceDays: number;
 }
 
-/**
- * Base64URL encoding for Uint8Array (no padding, URL-safe alphabet).
- */
 export const b64url = (bytes: Uint8Array): string => {
   let bin = '';
   for (const b of bytes) bin += String.fromCharCode(b);
   return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 };
 
-/**
- * Cryptographically random JWT ID (jti) — compatible with Deno and Node.js >= 19.
- */
 function randomJti(prefix: string): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return `${prefix}_${crypto.randomUUID().replace(/-/g, '')}`;
@@ -104,9 +211,6 @@ function randomJti(prefix: string): string {
     .join('')}`;
 }
 
-/**
- * Constant-time string equality check to mitigate timing attacks.
- */
 export const timingSafeEqual = (a: string, b: string): boolean => {
   if (a.length !== b.length) return false;
   let diff = 0;
@@ -114,10 +218,6 @@ export const timingSafeEqual = (a: string, b: string): boolean => {
   return diff === 0;
 };
 
-/**
- * Calculates standard one-off license expiration timestamp and ISO string.
- * Uses exact millisecond calculation: nowMs + days * 24 * 3600 * 1000
- */
 export function calculateLicenseExpiry(
   nowMs: number = Date.now(),
   days: number = LICENSE_DAYS
@@ -129,10 +229,6 @@ export function calculateLicenseExpiry(
   };
 }
 
-/**
- * Calculates subscription license expiration at the end of the paid period plus 3-day grace.
- * Citation: https://razorpay.com/docs/api/payments/subscriptions/webhooks/
- */
 export function calculateSubscriptionExpiry(
   currentEndSec: number,
   graceDays: number = SUBSCRIPTION_GRACE_PERIOD_DAYS
@@ -148,9 +244,6 @@ export function calculateSubscriptionExpiry(
   };
 }
 
-/**
- * Verifies Razorpay webhook HMAC-SHA256 signature against the raw request body.
- */
 export async function verifyRazorpaySignature(
   body: string,
   signature: string,
@@ -171,9 +264,6 @@ export async function verifyRazorpaySignature(
   return timingSafeEqual(expected, signature);
 }
 
-/**
- * Builds base64url-encoded header, payload, and signing input for an ES256 license JWT.
- */
 export function buildLicenseJwtParts(
   params: LicenseJwtPayloadParams,
   headerOptions: LicenseJwtHeaderOptions = {}
@@ -207,19 +297,9 @@ export function buildLicenseJwtParts(
   const payloadB64 = b64url(new TextEncoder().encode(JSON.stringify(payload)));
   const signingInput = `${headerB64}.${payloadB64}`;
 
-  return {
-    headerB64,
-    payloadB64,
-    signingInput,
-    signatureB64: '',
-    payload
-  };
+  return { headerB64, payloadB64, signingInput, signatureB64: '', payload };
 }
 
-/**
- * Signs JWT signing input using ECDSA P-256 private key.
- * WebCrypto ES256 signatures are raw r||s — verified offline by the SABOOT PWA.
- */
 export async function signEs256Jwt(parts: JwtParts, privateJwk: JsonWebKey): Promise<string> {
   const key = await crypto.subtle.importKey(
     'jwk',
@@ -236,9 +316,6 @@ export async function signEs256Jwt(parts: JwtParts, privateJwk: JsonWebKey): Pro
   return `${parts.headerB64}.${parts.payloadB64}.${b64url(new Uint8Array(sig))}`;
 }
 
-/**
- * Builds and cryptographically signs a license JWT in a single step.
- */
 export async function buildAndSignLicenseJwt(
   params: LicenseJwtPayloadParams,
   privateJwk: JsonWebKey,
@@ -250,14 +327,27 @@ export async function buildAndSignLicenseJwt(
 
 /* ── Webhook Database Adapter & Event Dispatcher ─────────────────────── */
 
+export interface StoredLicenseRow {
+  id: string;
+  plan: string;
+  seats: number;
+  status: string;
+  fingerprint_sha?: string;
+  jti?: string;
+  last_event_at?: number | null;
+}
+
 export interface WebhookDatabaseAdapter {
   isEventProcessed(eventId: string): Promise<boolean>;
-  recordEvent(eventId: string, eventType: string, payload: unknown): Promise<void>;
+  recordEvent(
+    eventId: string,
+    eventType: string,
+    payload: unknown,
+    meta?: { alertReason?: string; eventCreatedAt?: number }
+  ): Promise<void>;
+  flagEventAlert?(eventId: string, alertReason: string): Promise<void>;
   getManualSalesCount?(): Promise<number>;
-  upsertDevice?(
-    fingerprint: string,
-    label?: string
-  ): Promise<{ id: string } | null>;
+  upsertDevice?(fingerprint: string, label?: string): Promise<{ id: string } | null>;
   upsertLicense(license: {
     id?: string;
     plan: string;
@@ -271,15 +361,30 @@ export interface WebhookDatabaseAdapter {
     razorpay_payment_id?: string;
     jti?: string;
     token?: string;
-  }): Promise<{ id: string }>;
-  getLicenseBySubscriptionId(
-    subscriptionId: string
-  ): Promise<{ id: string; plan: string; seats: number; fingerprint_sha?: string } | null>;
-  getLicenseByPaymentId(
-    paymentId: string
-  ): Promise<{ id: string; status: string } | null>;
+    last_event_at?: number;
+  }): Promise<{ id: string; jti?: string; status?: string }>;
+  getLicenseBySubscriptionId(subscriptionId: string): Promise<StoredLicenseRow | null>;
+  getLicenseByPaymentId(paymentId: string): Promise<StoredLicenseRow | null>;
   updateLicense(id: string, updates: Record<string, unknown>): Promise<void>;
   revokeLicenseByPaymentId(paymentId: string, reason?: string): Promise<void>;
+  recordRevocation?(entry: {
+    jti: string;
+    license_id?: string;
+    razorpay_payment_id?: string;
+    reason: string;
+    source_event: string;
+  }): Promise<void>;
+  recordAudit?(entry: {
+    license_id?: string;
+    jti?: string;
+    razorpay_payment_id?: string;
+    event_id?: string;
+    event_type: string;
+    action: string;
+    previous_status?: string;
+    new_status?: string;
+    details?: Record<string, unknown>;
+  }): Promise<void>;
   recordPayment(payment: {
     razorpay_payment_id: string;
     razorpay_order_id?: string | null;
@@ -300,6 +405,8 @@ export interface ProcessWebhookResult {
   status: number;
   error?: string;
   deduped?: boolean;
+  ignoredOutOfOrder?: boolean;
+  alert?: string;
   event?: string;
   token?: string;
   licenseId?: string;
@@ -310,17 +417,26 @@ export interface ProcessWebhookResult {
   milestoneBlocked?: boolean;
 }
 
-/**
- * Pure Razorpay Webhook Event Processor.
- * Handles:
- * - Signature verification
- * - Idempotency deduplication
- * - Milestone gating (only after at least 20 manual sales)
- * - Subscription events: subscription.activated, subscription.charged, subscription.halted, subscription.cancelled
- * - Payment failure: payment.failed
- * - Refund revocation: refund.processed, refund.created
- * - One-off capture: payment.captured
- */
+async function logAlert(
+  dbAdapter: WebhookDatabaseAdapter,
+  eventId: string,
+  eventType: string,
+  reason: string,
+  details?: Record<string, unknown>
+): Promise<void> {
+  if (dbAdapter.flagEventAlert) {
+    await dbAdapter.flagEventAlert(eventId, reason);
+  }
+  if (dbAdapter.recordAudit) {
+    await dbAdapter.recordAudit({
+      event_id: eventId,
+      event_type: eventType,
+      action: 'security_alert',
+      details: { reason, ...(details ?? {}) }
+    });
+  }
+}
+
 export async function processRazorpayWebhook(
   rawBody: string,
   signature: string,
@@ -333,37 +449,50 @@ export async function processRazorpayWebhook(
     manualSalesCount?: number;
   }
 ): Promise<ProcessWebhookResult> {
-  // 1. Signature verification
+  // 0. Payload size guard (256 KB raw UTF-8 byte ceiling)
+  if (new TextEncoder().encode(rawBody).byteLength > MAX_WEBHOOK_BODY_BYTES) {
+    return { ok: false, status: 413, error: 'payload too large' };
+  }
+
+  // 1. Strict raw-body HMAC-SHA256 verification BEFORE parsing JSON
   const valid = await verifyRazorpaySignature(rawBody, signature, secret);
   if (!valid) {
     return { ok: false, status: 401, error: 'invalid signature' };
   }
 
-  // 2. Parse payload
+  // 2. Parse payload safely
   let event: Record<string, unknown>;
   try {
-    event = JSON.parse(rawBody);
+    const parsed = JSON.parse(rawBody);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { ok: false, status: 400, error: 'invalid json' };
+    }
+    event = parsed as Record<string, unknown>;
   } catch {
     return { ok: false, status: 400, error: 'invalid json' };
   }
 
   const eventType = String(event.event ?? '');
+  const eventCreatedAt =
+    typeof event.created_at === 'number' && Number.isFinite(event.created_at)
+      ? Math.floor(event.created_at)
+      : Math.floor(Date.now() / 1000);
   const payloadObj = (event.payload ?? {}) as Record<string, unknown>;
   const eventId =
     options?.eventIdHeader ||
     (typeof event.id === 'string' ? event.id : null) ||
-    `${eventType}-${event.created_at || Date.now()}`;
+    `${eventType}-${eventCreatedAt}`;
 
-  // 3. Idempotency Check
+  // 3. Idempotency check (fast 200 OK on duplicates)
   const alreadyProcessed = await dbAdapter.isEventProcessed(eventId);
   if (alreadyProcessed) {
     return { ok: true, status: 200, deduped: true, event: eventType };
   }
-  await dbAdapter.recordEvent(eventId, eventType, event);
+  await dbAdapter.recordEvent(eventId, eventType, event, { eventCreatedAt });
 
   const isSubscriptionEvent = eventType.startsWith('subscription.');
 
-  // 4. Milestone Check: Only after at least 20 manual sales
+  // 4. Milestone check: recurring subscriptions require >= 20 manual sales
   if (isSubscriptionEvent) {
     let salesCount = options?.manualSalesCount;
     if (salesCount === undefined && dbAdapter.getManualSalesCount) {
@@ -389,14 +518,33 @@ export async function processRazorpayWebhook(
       unknown
     >;
     const subId = String(subEntity.id ?? '');
-    const currentEnd = Number(subEntity.current_end) || Math.floor(Date.now() / 1000) + 30 * 24 * 3600;
+    const currentEnd =
+      Number(subEntity.current_end) || Math.floor(Date.now() / 1000) + 30 * 24 * 3600;
     const notes = ((subEntity.notes ?? {}) as Record<string, string>) || {};
     const plan = String(notes.plan || 'claimradar');
     const fingerprint = String(notes.fingerprint || 'fp_subscription_default');
     const seats = Number(notes.seats) || (plan === 'warehouse' ? 3 : 1);
     const customerId = String(subEntity.customer_id || notes.customerId || subId);
 
-    const { expiresAtSec, expiresAtIso, renewsAtIso } = calculateSubscriptionExpiry(currentEnd, SUBSCRIPTION_GRACE_PERIOD_DAYS);
+    const existingSub = subId ? await dbAdapter.getLicenseBySubscriptionId(subId) : null;
+    if (
+      existingSub &&
+      !canTransitionStatus(existingSub.status, 'active', existingSub.last_event_at, eventCreatedAt)
+    ) {
+      return {
+        ok: true,
+        status: 200,
+        event: eventType,
+        licenseId: existingSub.id,
+        licenseStatus: existingSub.status,
+        ignoredOutOfOrder: true
+      };
+    }
+
+    const { expiresAtSec, expiresAtIso, renewsAtIso } = calculateSubscriptionExpiry(
+      currentEnd,
+      SUBSCRIPTION_GRACE_PERIOD_DAYS
+    );
     const jti = randomJti('jti');
 
     const lic = await dbAdapter.upsertLicense({
@@ -407,7 +555,8 @@ export async function processRazorpayWebhook(
       fingerprint_sha: fingerprint,
       expires_at: expiresAtIso,
       renews_at: renewsAtIso,
-      jti
+      jti,
+      last_event_at: eventCreatedAt
     });
 
     let token: string | undefined;
@@ -433,6 +582,17 @@ export async function processRazorpayWebhook(
       await dbAdapter.updateLicense(lic.id, { token });
     }
 
+    await dbAdapter.recordAudit?.({
+      license_id: lic.id,
+      jti,
+      event_id: eventId,
+      event_type: eventType,
+      action: 'license_activated',
+      previous_status: existingSub?.status,
+      new_status: 'active',
+      details: { plan, subscriptionId: subId }
+    });
+
     return {
       ok: true,
       status: 200,
@@ -445,7 +605,7 @@ export async function processRazorpayWebhook(
     };
   }
 
-  // 6. Subscription Charged (Recurring renewal)
+  // 6. Subscription Charged (Recurring renewal with price/currency check)
   if (eventType === 'subscription.charged') {
     const subEntity = ((payloadObj.subscription as Record<string, unknown>)?.entity ?? {}) as Record<
       string,
@@ -457,38 +617,81 @@ export async function processRazorpayWebhook(
     >;
     const subId = String(subEntity.id ?? '');
     const paymentId = String(paymentEntity.id ?? '');
-    const currentEnd = Number(subEntity.current_end) || Math.floor(Date.now() / 1000) + 30 * 24 * 3600;
-    const { expiresAtSec, expiresAtIso, renewsAtIso } = calculateSubscriptionExpiry(currentEnd, SUBSCRIPTION_GRACE_PERIOD_DAYS);
+    const notes = ((subEntity.notes ?? {}) as Record<string, string>) || {};
+    const existingSub = subId ? await dbAdapter.getLicenseBySubscriptionId(subId) : null;
+    const plan = String(existingSub?.plan || notes.plan || 'claimradar');
+
+    if (
+      existingSub &&
+      !canTransitionStatus(existingSub.status, 'active', existingSub.last_event_at, eventCreatedAt)
+    ) {
+      return {
+        ok: true,
+        status: 200,
+        event: eventType,
+        licenseId: existingSub.id,
+        licenseStatus: existingSub.status,
+        ignoredOutOfOrder: true
+      };
+    }
+
+    const priceCheck = validatePlanPayment(
+      plan,
+      paymentEntity.amount,
+      paymentEntity.currency,
+      notes.interval ?? notes.billing_interval
+    );
+    if (!priceCheck.ok) {
+      await logAlert(dbAdapter, eventId, eventType, priceCheck.reason, {
+        paymentId,
+        subId,
+        plan,
+        amount: paymentEntity.amount,
+        currency: paymentEntity.currency
+      });
+      return { ok: false, status: 422, error: 'payment validation failed', alert: priceCheck.reason, event: eventType };
+    }
+
+    const currentEnd =
+      Number(subEntity.current_end) || Math.floor(Date.now() / 1000) + 30 * 24 * 3600;
+    const { expiresAtSec, expiresAtIso, renewsAtIso } = calculateSubscriptionExpiry(
+      currentEnd,
+      SUBSCRIPTION_GRACE_PERIOD_DAYS
+    );
 
     await dbAdapter.recordPayment({
       razorpay_payment_id: paymentId,
       razorpay_order_id: paymentEntity.order_id ? String(paymentEntity.order_id) : null,
-      amount: Number(paymentEntity.amount ?? 0),
-      currency: String(paymentEntity.currency ?? 'INR'),
+      amount: priceCheck.amountPaise,
+      currency: 'INR',
       status: 'captured',
+      plan,
       subscription_id: subId
     });
 
-    let lic = await dbAdapter.getLicenseBySubscriptionId(subId);
+    let lic = existingSub;
+    const jti = randomJti('jti');
     if (!lic) {
-      const notes = ((subEntity.notes ?? {}) as Record<string, string>) || {};
-      const plan = String(notes.plan || 'claimradar');
       const seats = Number(notes.seats) || (plan === 'warehouse' ? 3 : 1);
-      lic = await dbAdapter.upsertLicense({
+      const inserted = await dbAdapter.upsertLicense({
         subscription_id: subId,
         plan,
         seats,
         status: 'active',
         expires_at: expiresAtIso,
         renews_at: renewsAtIso,
-        razorpay_payment_id: paymentId
+        razorpay_payment_id: paymentId,
+        jti,
+        last_event_at: eventCreatedAt
       });
+      lic = { id: inserted.id, plan, seats, status: 'active', jti };
     } else {
       await dbAdapter.updateLicense(lic.id, {
         status: 'active',
         expires_at: expiresAtIso,
         renews_at: renewsAtIso,
-        razorpay_payment_id: paymentId
+        razorpay_payment_id: paymentId,
+        last_event_at: eventCreatedAt
       });
     }
 
@@ -508,13 +711,25 @@ export async function processRazorpayWebhook(
           renewsAt: currentEnd,
           iat: Math.floor(Date.now() / 1000),
           exp: expiresAtSec,
-          jti: randomJti('jti')
+          jti
         },
         options.signingKey,
         { kid }
       );
-      await dbAdapter.updateLicense(lic.id, { token });
+      await dbAdapter.updateLicense(lic.id, { token, jti });
     }
+
+    await dbAdapter.recordAudit?.({
+      license_id: lic.id,
+      jti,
+      razorpay_payment_id: paymentId,
+      event_id: eventId,
+      event_type: eventType,
+      action: 'subscription_charged',
+      previous_status: existingSub?.status,
+      new_status: 'active',
+      details: { amountPaise: priceCheck.amountPaise, currency: 'INR', plan }
+    });
 
     return {
       ok: true,
@@ -528,7 +743,7 @@ export async function processRazorpayWebhook(
     };
   }
 
-  // 7. Subscription Halted (Retries exhausted, payment method update required)
+  // 7. Subscription Halted
   if (eventType === 'subscription.halted') {
     const subEntity = ((payloadObj.subscription as Record<string, unknown>)?.entity ?? {}) as Record<
       string,
@@ -537,7 +752,26 @@ export async function processRazorpayWebhook(
     const subId = String(subEntity.id ?? '');
     const lic = await dbAdapter.getLicenseBySubscriptionId(subId);
     if (lic) {
-      await dbAdapter.updateLicense(lic.id, { status: 'halted' });
+      if (!canTransitionStatus(lic.status, 'halted', lic.last_event_at, eventCreatedAt)) {
+        return {
+          ok: true,
+          status: 200,
+          event: eventType,
+          licenseId: lic.id,
+          licenseStatus: lic.status,
+          ignoredOutOfOrder: true
+        };
+      }
+      await dbAdapter.updateLicense(lic.id, { status: 'halted', last_event_at: eventCreatedAt });
+      await dbAdapter.recordAudit?.({
+        license_id: lic.id,
+        jti: lic.jti,
+        event_id: eventId,
+        event_type: eventType,
+        action: 'status_changed',
+        previous_status: lic.status,
+        new_status: 'halted'
+      });
     }
     return {
       ok: true,
@@ -557,9 +791,29 @@ export async function processRazorpayWebhook(
     const subId = String(subEntity.id ?? '');
     const lic = await dbAdapter.getLicenseBySubscriptionId(subId);
     if (lic) {
+      if (!canTransitionStatus(lic.status, 'cancelled', lic.last_event_at, eventCreatedAt)) {
+        return {
+          ok: true,
+          status: 200,
+          event: eventType,
+          licenseId: lic.id,
+          licenseStatus: lic.status,
+          ignoredOutOfOrder: true
+        };
+      }
       await dbAdapter.updateLicense(lic.id, {
         status: 'cancelled',
-        cancelled_at: new Date().toISOString()
+        cancelled_at: new Date().toISOString(),
+        last_event_at: eventCreatedAt
+      });
+      await dbAdapter.recordAudit?.({
+        license_id: lic.id,
+        jti: lic.jti,
+        event_id: eventId,
+        event_type: eventType,
+        action: 'status_changed',
+        previous_status: lic.status,
+        new_status: 'cancelled'
       });
     }
     return {
@@ -571,7 +825,7 @@ export async function processRazorpayWebhook(
     };
   }
 
-  // 9. Payment Failed (Recurring charge or initial debit failure)
+  // 9. Payment Failed
   if (eventType === 'payment.failed') {
     const paymentEntity = ((payloadObj.payment as Record<string, unknown>)?.entity ?? {}) as Record<
       string,
@@ -592,11 +846,36 @@ export async function processRazorpayWebhook(
     });
 
     let updatedLicenseId: string | undefined;
+    let finalStatus = 'payment_failed';
     if (subId) {
       const lic = await dbAdapter.getLicenseBySubscriptionId(subId);
       if (lic) {
-        await dbAdapter.updateLicense(lic.id, { status: 'payment_failed' });
         updatedLicenseId = lic.id;
+        if (!canTransitionStatus(lic.status, 'payment_failed', lic.last_event_at, eventCreatedAt)) {
+          return {
+            ok: true,
+            status: 200,
+            event: eventType,
+            licenseId: lic.id,
+            licenseStatus: lic.status,
+            ignoredOutOfOrder: true
+          };
+        }
+        await dbAdapter.updateLicense(lic.id, {
+          status: 'payment_failed',
+          last_event_at: eventCreatedAt
+        });
+        finalStatus = 'payment_failed';
+        await dbAdapter.recordAudit?.({
+          license_id: lic.id,
+          jti: lic.jti,
+          razorpay_payment_id: paymentId,
+          event_id: eventId,
+          event_type: eventType,
+          action: 'payment_failed',
+          previous_status: lic.status,
+          new_status: 'payment_failed'
+        });
       }
     }
 
@@ -605,31 +884,83 @@ export async function processRazorpayWebhook(
       status: 200,
       event: eventType,
       licenseId: updatedLicenseId,
-      licenseStatus: 'payment_failed'
+      licenseStatus: finalStatus
     };
   }
 
-  // 10. Refund Processed / Created (Revoke license row)
-  if (eventType === 'refund.processed' || eventType === 'refund.created') {
+  // 10. Refund & Chargeback / Dispute Revocation
+  // NOTE: Per task specification, payment.dispute.won and payment.dispute.lost
+  // both revoke the license; confirm merchant-won dispute policy before live launch.
+  if (
+    eventType === 'refund.processed' ||
+    eventType === 'refund.created' ||
+    eventType === 'payment.dispute.won' ||
+    eventType === 'payment.dispute.lost'
+  ) {
     const refundEntity = ((payloadObj.refund as Record<string, unknown>)?.entity ?? {}) as Record<
       string,
       unknown
     >;
-    const paymentId = String(refundEntity.payment_id ?? '');
+    const disputeEntity = ((payloadObj.dispute as Record<string, unknown>)?.entity ?? {}) as Record<
+      string,
+      unknown
+    >;
+    const paymentEntity = ((payloadObj.payment as Record<string, unknown>)?.entity ?? {}) as Record<
+      string,
+      unknown
+    >;
+    const paymentId = String(
+      refundEntity.payment_id || disputeEntity.payment_id || paymentEntity.id || ''
+    );
+    const reason = eventType.startsWith('refund.')
+      ? 'Refund issued to customer'
+      : `Payment dispute (${eventType})`;
 
+    let lic: StoredLicenseRow | null = null;
     if (paymentId) {
-      await dbAdapter.revokeLicenseByPaymentId(paymentId, 'Refund issued to customer');
+      lic = await dbAdapter.getLicenseByPaymentId(paymentId);
+      await dbAdapter.revokeLicenseByPaymentId(paymentId, reason);
+      if (lic) {
+        await dbAdapter.updateLicense(lic.id, {
+          status: 'revoked',
+          revoked_at: new Date().toISOString(),
+          revocation_reason: reason,
+          last_event_at: eventCreatedAt
+        });
+      }
+      if (lic?.jti && dbAdapter.recordRevocation) {
+        await dbAdapter.recordRevocation({
+          jti: lic.jti,
+          license_id: lic.id,
+          razorpay_payment_id: paymentId,
+          reason,
+          source_event: eventType
+        });
+      }
+      await dbAdapter.recordAudit?.({
+        license_id: lic?.id,
+        jti: lic?.jti,
+        razorpay_payment_id: paymentId,
+        event_id: eventId,
+        event_type: eventType,
+        action: 'license_revoked',
+        previous_status: lic?.status,
+        new_status: 'revoked',
+        details: { reason }
+      });
     }
 
     return {
       ok: true,
       status: 200,
       event: eventType,
+      licenseId: lic?.id,
+      licenseStatus: 'revoked',
       revoked: true
     };
   }
 
-  // 11. Legacy / One-off payment captured
+  // 11. One-off payment captured (strict price/currency + out-of-order checks)
   if (eventType === 'payment.captured') {
     const payment = ((payloadObj.payment as Record<string, unknown>)?.entity ?? {}) as Record<
       string,
@@ -644,10 +975,69 @@ export async function processRazorpayWebhook(
     const deviceLabel = notes.device_label ?? undefined;
 
     if (!VALID_PLANS.has(plan) || !fingerprint || !paymentId) {
+      await logAlert(dbAdapter, eventId, eventType, 'missing plan/fingerprint/payment id in notes', {
+        paymentId,
+        plan
+      });
       return {
         ok: false,
         status: 422,
         error: 'missing plan/fingerprint/payment id in notes',
+        event: eventType
+      };
+    }
+
+    // Out-of-order protection: NEVER reactivate a refunded or revoked payment
+    const existingByPayment = await dbAdapter.getLicenseByPaymentId(paymentId);
+    if (
+      existingByPayment &&
+      !canTransitionStatus(
+        existingByPayment.status,
+        'active',
+        existingByPayment.last_event_at,
+        eventCreatedAt
+      )
+    ) {
+      await dbAdapter.recordAudit?.({
+        license_id: existingByPayment.id,
+        jti: existingByPayment.jti,
+        razorpay_payment_id: paymentId,
+        event_id: eventId,
+        event_type: eventType,
+        action: 'out_of_order_ignored',
+        previous_status: existingByPayment.status,
+        new_status: existingByPayment.status,
+        details: { attemptedStatus: 'active', eventCreatedAt }
+      });
+      return {
+        ok: true,
+        status: 200,
+        event: eventType,
+        licenseId: existingByPayment.id,
+        licenseStatus: existingByPayment.status,
+        ignoredOutOfOrder: true
+      };
+    }
+
+    // Server-side INR + canonical integer-paise amount check
+    const priceCheck = validatePlanPayment(
+      plan,
+      payment.amount,
+      payment.currency,
+      notes.interval ?? notes.billing_interval
+    );
+    if (!priceCheck.ok) {
+      await logAlert(dbAdapter, eventId, eventType, priceCheck.reason, {
+        paymentId,
+        plan,
+        amount: payment.amount,
+        currency: payment.currency
+      });
+      return {
+        ok: false,
+        status: 422,
+        error: 'payment validation failed',
+        alert: priceCheck.reason,
         event: eventType
       };
     }
@@ -657,7 +1047,8 @@ export async function processRazorpayWebhook(
     }
 
     const nowMs = Date.now();
-    const { expiresAt, exp } = calculateLicenseExpiry(nowMs, LICENSE_DAYS);
+    const durationDays = priceCheck.interval === 'monthly' ? 30 : LICENSE_DAYS;
+    const { expiresAt, exp } = calculateLicenseExpiry(nowMs, durationDays);
     const jti = randomJti('cp');
 
     const lic = await dbAdapter.upsertLicense({
@@ -667,14 +1058,15 @@ export async function processRazorpayWebhook(
       fingerprint_sha: fingerprint,
       expires_at: expiresAt,
       razorpay_payment_id: paymentId,
-      jti
+      jti,
+      last_event_at: eventCreatedAt
     });
 
     await dbAdapter.recordPayment({
       razorpay_payment_id: paymentId,
       razorpay_order_id: payment.order_id ? String(payment.order_id) : null,
-      amount: Number(payment.amount ?? 0),
-      currency: String(payment.currency ?? 'INR'),
+      amount: priceCheck.amountPaise,
+      currency: 'INR',
       status: String(payment.status ?? 'captured'),
       plan,
       license_id: lic.id,
@@ -701,6 +1093,17 @@ export async function processRazorpayWebhook(
       );
       await dbAdapter.updateLicense(lic.id, { token });
     }
+
+    await dbAdapter.recordAudit?.({
+      license_id: lic.id,
+      jti,
+      razorpay_payment_id: paymentId,
+      event_id: eventId,
+      event_type: eventType,
+      action: 'license_issued',
+      new_status: 'active',
+      details: { plan, interval: priceCheck.interval, amountPaise: priceCheck.amountPaise }
+    });
 
     return {
       ok: true,

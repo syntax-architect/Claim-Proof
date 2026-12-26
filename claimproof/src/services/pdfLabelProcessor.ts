@@ -4,6 +4,7 @@
  * stamps, multi-quantity guards, courier sorting and a handover manifest. */
 
 import { BRAND } from '../config/brand';
+import { assertPlanFeature } from './licenseService';
 import type { CropPreset, CourierPartner, ExtractedLabel, InvoiceMode, Marketplace } from '../types';
 import { ddMmm, formatIST, istDateKey } from '../lib/dateUtils';
 
@@ -1090,6 +1091,9 @@ export async function processLabelFiles(
 ): Promise<ProcessResult> {
   if (files.length === 0) {
     throw new Error('No PDF files were provided.');
+  }
+  if ((opts.invoiceMode && opts.invoiceMode !== 'remove') || opts.customSizeMm) {
+    await assertPlanFeature('smartLabelProPack');
   }
 
   const { parsed } = await parseFiles(files, opts.preset, onProgress);

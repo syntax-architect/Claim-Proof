@@ -48,6 +48,9 @@ import { isFeatureEnabled } from '../config/featureFlags';
 import { OperatorKpiPanel } from '../components/vault/OperatorKpiPanel';
 import { VaultOpsPanel } from '../components/vault/VaultOpsPanel';
 import { SectionGroup } from '../components/ui/SectionGroup';
+import { FeatureGate } from '../components/ui/FeatureGate';
+import { assertPlanFeature, FeatureLockedError } from '../services/licenseService';
+import { usePaywall } from '../providers/PaywallProvider';
 import { buildSessionAuditCsv, buildSessionAuditFileName } from '../services/sessionAuditLog';
 import type { RecordingMeta, StoredOrder } from '../types';
 import { cn } from '../lib/utils';
@@ -208,6 +211,7 @@ export function RecordingPlayer({
 export default function VaultPage() {
   const toast = useToast();
   const { t } = useI18n();
+  const { openPaywall } = usePaywall();
   const [tab, setTab] = useState<'recordings' | 'orders'>('recordings');
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<'all' | 'dispatch' | 'return'>('all');
@@ -397,15 +401,15 @@ export default function VaultPage() {
       <PageHeader
         icon={FolderArchive}
         kicker="MODULE B+C"
-        title="Vault"
-        subtitle="Every recording & label ever processed on this workstation"
+        title={t('vault.pageTitle')}
+        subtitle={t('vault.pageSubtitle')}
         actions={
           <Segmented
             value={tab}
             onChange={setTab}
             options={[
-              { value: 'recordings', label: `Recordings (${stats?.total ?? 0})` },
-              { value: 'orders', label: `Label memory (${safeOrders.length})` }
+              { value: 'recordings', label: t('vault.tabRecordings', { count: stats?.total ?? 0 }) },
+              { value: 'orders', label: t('vault.tabOrders', { count: safeOrders.length }) }
             ]}
           />
         }
@@ -419,11 +423,10 @@ export default function VaultPage() {
             </div>
             <div className="min-w-0 flex-1">
               <div className="font-display text-base font-bold text-white">
-                No vault folder chosen
+                {t('vault.noFolderTitle')}
               </div>
               <div className="mt-1 text-xs leading-relaxed text-slate-300">
-                Choose a dedicated folder on your computer (e.g. D:\SABOOT_Vault). Videos and
-                evidence collages will be saved directly into dated subfolders on your hard drive.
+                {t('vault.noFolderBody')}
               </div>
             </div>
             <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto">
@@ -434,7 +437,7 @@ export default function VaultPage() {
                 className="w-full sm:w-auto"
                 onClick={() => void handleConnectVault()}
               >
-                Connect vault folder
+                {t('vault.connectFolderBtn')}
               </Button>
             </div>
           </div>
@@ -474,15 +477,18 @@ export default function VaultPage() {
 
       {/* Quick-Jump Section Bar */}
       <nav
-        aria-label="Vault page sections"
+        aria-label={t('vault.navLabel')}
         className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5"
       >
         {[
-          { id: 'vault-library-section', label: tab === 'recordings' ? 'Recordings' : 'Label Memory' },
+          {
+            id: 'vault-library-section',
+            label: tab === 'recordings' ? t('vault.jumpRecordings') : t('vault.jumpLabelMemory')
+          },
           ...(isFeatureEnabled('operatorProfiles')
-            ? [{ id: 'vault-operators-section', label: 'Team & KPIs' }]
+            ? [{ id: 'vault-operators-section', label: t('vault.jumpTeamKpis') }]
             : []),
-          { id: 'vault-ops-section', label: 'Warehouse Ops' }
+          { id: 'vault-ops-section', label: t('vault.jumpWarehouseOps') }
         ].map((item) => (
           <button
             key={item.id}
@@ -502,12 +508,12 @@ export default function VaultPage() {
         <>
           <Stagger className="grid grid-cols-2 gap-4 xl:grid-cols-4">
             <StaggerItem>
-              <StatCard icon={Video} label="Total recordings" value={stats?.total ?? 0} />
+              <StatCard icon={Video} label={t('vault.kpiTotalRecordings')} value={stats?.total ?? 0} />
             </StaggerItem>
             <StaggerItem>
               <StatCard
                 icon={ArrowDownUp}
-                label="Dispatch / Return"
+                label={t('vault.kpiDispatchReturn')}
                 value={`${stats?.dispatch ?? 0} / ${stats?.returns ?? 0}`}
                 tone="info"
               />
@@ -515,7 +521,7 @@ export default function VaultPage() {
             <StaggerItem>
               <StatCard
                 icon={Undo2}
-                label="Flagged returns"
+                label={t('vault.kpiFlaggedReturns')}
                 value={stats?.flagged ?? 0}
                 tone="danger"
               />
@@ -523,7 +529,7 @@ export default function VaultPage() {
             <StaggerItem>
               <StatCard
                 icon={Database}
-                label="Evidence on disk"
+                label={t('vault.kpiEvidenceOnDisk')}
                 value={formatBytes(stats?.bytes ?? 0)}
                 tone="warn"
               />
@@ -537,7 +543,7 @@ export default function VaultPage() {
                 <input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search AWB / Order / SKU / courier — sub-millisecond via IndexedDB…"
+                  placeholder={t('vault.searchRecPlaceholder')}
                   className="min-w-0 flex-1 bg-transparent font-mono text-xs text-slate-200 placeholder:text-slate-600 focus:outline-none"
                 />
                 {search && (
@@ -554,9 +560,9 @@ export default function VaultPage() {
                 value={typeFilter}
                 onChange={setTypeFilter}
                 options={[
-                  { value: 'all', label: 'All' },
-                  { value: 'dispatch', label: 'Dispatch' },
-                  { value: 'return', label: 'Return' }
+                  { value: 'all', label: t('vault.filterPillAll') },
+                  { value: 'dispatch', label: t('vault.filterPillDispatch') },
+                  { value: 'return', label: t('vault.filterPillReturn') }
                 ]}
               />
             </div>
@@ -566,10 +572,10 @@ export default function VaultPage() {
                 search.trim() ? (
                   <EmptyState
                     icon={Search}
-                    title="No recordings match your search"
-                    description={`No recordings found matching "${search}". Try searching by AWB number, Order ID, SKU, or courier partner.`}
+                    title={t('vault.emptySearchTitle')}
+                    description={t('vault.emptySearchDesc', { query: search })}
                     primaryAction={{
-                      label: 'Clear search',
+                      label: t('vault.clearSearch'),
                       onClick: () => setSearch(''),
                       icon: X,
                       variant: 'secondary'
@@ -578,10 +584,20 @@ export default function VaultPage() {
                 ) : typeFilter !== 'all' ? (
                   <EmptyState
                     icon={Video}
-                    title={`No ${typeFilter} recordings found`}
-                    description={`You do not have any recordings categorized as ${typeFilter}.`}
+                    title={t('vault.emptyTypeTitle', {
+                      type:
+                        typeFilter === 'dispatch'
+                          ? t('vault.filterPillDispatch')
+                          : t('vault.filterPillReturn')
+                    })}
+                    description={t('vault.emptyTypeDesc', {
+                      type:
+                        typeFilter === 'dispatch'
+                          ? t('vault.filterPillDispatch')
+                          : t('vault.filterPillReturn')
+                    })}
                     primaryAction={{
-                      label: 'Show all recordings',
+                      label: t('vault.showAllRecordings'),
                       onClick: () => setTypeFilter('all'),
                       variant: 'secondary'
                     }}
@@ -589,10 +605,10 @@ export default function VaultPage() {
                 ) : (
                   <EmptyState
                     icon={Video}
-                    title="No proof videos in vault yet"
-                    description="You have not recorded any packing or return unboxing videos on this PC. Open the AWB Recorder and scan a barcode to automatically record and save your first proof video."
+                    title={t('vault.emptyVideosTitle')}
+                    description={t('vault.emptyVideosDesc')}
                     primaryAction={{
-                      label: 'Open AWB Recorder',
+                      label: t('vault.openRecorderBtn'),
                       onClick: () => {
                         window.location.hash = '#recorder';
                       },
@@ -601,7 +617,7 @@ export default function VaultPage() {
                     secondaryLink={
                       vaultStatus === 'unset'
                         ? {
-                            label: 'Connect vault folder first',
+                            label: t('vault.connectFolderFirst'),
                             onClick: () => void handleConnectVault(),
                             icon: FolderArchive
                           }
@@ -705,7 +721,7 @@ export default function VaultPage() {
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search the label memory (AWB / Order / SKU / marketplace)…"
+                placeholder={t('vault.searchOrdersPlaceholder')}
                 className="min-w-0 flex-1 bg-transparent font-mono text-xs text-slate-200 placeholder:text-slate-600 focus:outline-none"
               />
             </div>
@@ -716,21 +732,19 @@ export default function VaultPage() {
               onClick={() => exportOrdersCsv(filteredOrders)}
               disabled={filteredOrders.length === 0}
             >
-              Export CSV
+              {t('vault.exportCsvBtn')}
             </Button>
             <Button
               variant="ghost"
               size="sm"
               icon={Trash2}
               onClick={() => {
-                if (
-                  window.confirm('Clear the entire label memory? Recordings and claims are kept.')
-                ) {
-                  void db.orders.clear().then(() => toast.info('Label memory cleared'));
+                if (window.confirm(t('vault.clearMemoryConfirm'))) {
+                  void db.orders.clear().then(() => toast.info(t('vault.clearMemoryDone')));
                 }
               }}
             >
-              Clear memory
+              {t('vault.clearMemoryBtn')}
             </Button>
           </div>
           <div className="max-h-[32rem] overflow-auto">
@@ -790,10 +804,10 @@ export default function VaultPage() {
               (search.trim() ? (
                 <EmptyState
                   icon={Search}
-                  title="No orders match your search"
-                  description={`No parsed orders found matching "${search}". Try searching with a different AWB, Order ID, SKU, or courier.`}
+                  title={t('vault.emptyOrdersSearchTitle')}
+                  description={t('vault.emptyOrdersSearchDesc', { query: search })}
                   primaryAction={{
-                    label: 'Clear search',
+                    label: t('vault.clearSearch'),
                     onClick: () => setSearch(''),
                     icon: X,
                     variant: 'secondary'
@@ -802,10 +816,10 @@ export default function VaultPage() {
               ) : (
                 <EmptyState
                   icon={BadgeIndianRupee}
-                  title="Label memory is empty"
-                  description="Crop shipping labels in SmartLabel Studio. Every parsed AWB, Order ID, and SKU is remembered here so the AWB Recorder can automatically match them when packing."
+                  title={t('vault.emptyOrdersTitle')}
+                  description={t('vault.emptyOrdersDesc')}
                   primaryAction={{
-                    label: 'Crop shipping labels',
+                    label: t('vault.cropLabelsBtn'),
                     onClick: () => {
                       window.location.hash = '#labels';
                     },
@@ -847,20 +861,24 @@ export default function VaultPage() {
         <SectionGroup
           id="vault-operators-section"
           icon={Users}
-          title="Packing Team & Shift KPIs"
-          subtitle="Manage local operator PIN profiles and review shift output, claim rate, and supervisor checks."
-          badge="LOCAL ONLY"
-          badgeTone="neutral"
+          title={t('vault.teamTitle')}
+          subtitle={t('vault.teamSubtitle')}
+          badge="WAREHOUSE"
+          badgeTone="info"
         >
-          <OperatorKpiPanel />
+          <FeatureGate feature="operatorProfiles" requiredPlan="warehouse">
+            <OperatorKpiPanel />
+          </FeatureGate>
         </SectionGroup>
       )}
 
       <SectionGroup
         id="vault-ops-section"
         icon={Wrench}
-        title="Warehouse Ops & Audit Tools"
-        subtitle="Return restock queue, SKU rack/bin locations, high-RTO pincodes, and daily session audit CSV export."
+        title={t('vault.opsTitle')}
+        subtitle={t('vault.opsSubtitle')}
+        badge="WAREHOUSE"
+        badgeTone="info"
         actions={
           isFeatureEnabled('sessionAuditLog') ? (
             <Button
@@ -868,22 +886,37 @@ export default function VaultPage() {
               size="sm"
               icon={Download}
               onClick={() => {
-                const rows = safeRecordings;
-                const csv = buildSessionAuditCsv(rows);
-                downloadBlob(
-                  new Blob([csv], { type: 'text/csv;charset=utf-8' }),
-                  buildSessionAuditFileName()
-                );
-                toast.success('Audit CSV exported', `${rows.length} recording row(s)`);
+                void assertPlanFeature('sessionAuditLog', {
+                  onLocked: (err) => openPaywall({ plan: err.requiredPlan, reason: err.message })
+                })
+                  .then(() => {
+                    const rows = safeRecordings;
+                    const csv = buildSessionAuditCsv(rows);
+                    downloadBlob(
+                      new Blob([csv], { type: 'text/csv;charset=utf-8' }),
+                      buildSessionAuditFileName()
+                    );
+                    toast.success('Audit CSV exported', `${rows.length} recording row(s)`);
+                  })
+                  .catch((err) => {
+                    if (!(err instanceof FeatureLockedError)) {
+                      toast.error(
+                        'Export failed',
+                        err instanceof Error ? err.message : String(err)
+                      );
+                    }
+                  });
               }}
               data-testid="export-session-csv-btn"
             >
-              Export Session Audit CSV
+              {t('vault.exportAuditCsvBtn')}
             </Button>
           ) : undefined
         }
       >
-        <VaultOpsPanel />
+        <FeatureGate feature="returnRestockQueue" requiredPlan="warehouse">
+          <VaultOpsPanel />
+        </FeatureGate>
       </SectionGroup>
 
       <RecordingPlayer recording={selected} onClose={() => setSelected(null)} />

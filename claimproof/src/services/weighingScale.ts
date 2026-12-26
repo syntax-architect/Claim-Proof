@@ -7,6 +7,8 @@
  * Strictly local-only: zero drivers, zero cloud calls.
  */
 
+import { assertPlanFeature } from './licenseService';
+
 export interface ScaleReading {
   grams: number;
   raw: string;
@@ -134,6 +136,7 @@ export async function connectSerialScale(
   onError?: (errMessage: string) => void,
   baudRate = 9600
 ): Promise<ScaleConnectionHandle | null> {
+  await assertPlanFeature('weighingScale');
   if (!isWebSerialSupported()) {
     onError?.('Web Serial API is not supported in this browser. Use Chrome/Edge or enter grams manually.');
     return null;

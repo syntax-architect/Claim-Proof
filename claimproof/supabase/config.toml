@@ -1,0 +1,16 @@
+# SABOOT.in Supabase Edge Functions Configuration
+
+[functions.admin-api]
+# Enforce JWT verification at the Supabase gateway BEFORE invoking the handler.
+# The handler also validates super_admin role, ADMIN_ALLOWED_EMAILS allowlist,
+# and MFA assurance level (aal === 'aal2') before touching the database.
+verify_jwt = true
+
+[functions.razorpay-webhook]
+# Razorpay webhooks authenticate via HMAC-SHA256 x-razorpay-signature header.
+verify_jwt = false
+
+[functions.license-sync]
+# Privacy-preserving sync authenticates via offline jti + 64-char SHA-256 device hash.
+# Protected by strict payload allowlist (4 KB max) and distributed IP + JTI rate limits.
+verify_jwt = false

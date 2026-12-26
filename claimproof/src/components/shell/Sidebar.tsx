@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import {
+  ChevronDown,
   Compass,
   FolderArchive,
   IndianRupee,
@@ -17,6 +19,7 @@ import { db } from '../../db/schema';
 import { cn } from '../../lib/utils';
 import { ROUTE_LABELS, type Route } from '../../lib/router';
 import { prefetchRoute } from '../../lib/routePrefetch';
+import { useWorkspaceMode } from '../../lib/workspaceMode';
 import { startWalkthroughTour } from '../../services/onboardingService';
 import { BRAND } from '../../config/brand';
 import { Badge, Logo } from '../ui';
@@ -95,6 +98,10 @@ export default function Sidebar({
   navigate: (r: Route) => void;
 }) {
   const { t } = useI18n();
+  const [workspaceMode, setWorkspaceMode] = useWorkspaceMode();
+  const [advancedOpen, setAdvancedOpen] = useState(
+    () => route === 'money' || route === 'verify'
+  );
   const pendingClaims = useLiveQuery(
     () => db.claims.where('status').anyOf('pending', 'prepared').count(),
     []
@@ -129,18 +136,23 @@ export default function Sidebar({
       badge: pendingClaims ?? 0,
       badgeTone: 'danger'
     },
-    {
-      route: 'money',
-      label: getLabel('money'),
-      icon: Wallet
-    }
+    ...(workspaceMode === 'full'
+      ? [{ route: 'money' as Route, label: getLabel('money'), icon: Wallet }]
+      : [])
   ];
 
   const manage: NavEntry[] = [
     { route: 'vault', label: getLabel('vault'), icon: FolderArchive },
-    { route: 'verify', label: getLabel('verify'), icon: ShieldCheck },
+    ...(workspaceMode === 'full'
+      ? [{ route: 'verify' as Route, label: getLabel('verify'), icon: ShieldCheck }]
+      : []),
     { route: 'pricing', label: getLabel('pricing'), icon: IndianRupee },
     { route: 'settings', label: getLabel('settings'), icon: Settings }
+  ];
+
+  const advancedEntries: NavEntry[] = [
+    { route: 'money', label: getLabel('money'), icon: Wallet },
+    { route: 'verify', label: getLabel('verify'), icon: ShieldCheck }
   ];
 
   return (
@@ -180,9 +192,72 @@ export default function Sidebar({
             ))}
           </nav>
         </div>
+
+        {workspaceMode === 'essentials' && (
+          <div>
+            <button
+              type="button"
+              onClick={() => setAdvancedOpen((v) => !v)}
+              aria-expanded={advancedOpen}
+              data-testid="sidebar-advanced-toggle"
+              className="flex w-full items-center justify-between px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500 transition-colors hover:text-slate-300"
+            >
+              <span>Advanced Warehouse Tools</span>
+              <ChevronDown
+                className={cn(
+                  'h-3.5 w-3.5 transition-transform duration-150',
+                  advancedOpen ? 'rotate-0' : '-rotate-90'
+                )}
+              />
+            </button>
+            {advancedOpen && (
+              <nav className="space-y-1">
+                {advancedEntries.map((entry) => (
+                  <NavItem
+                    key={entry.route}
+                    entry={entry}
+                    active={route === entry.route}
+                    onClick={() => navigate(entry.route)}
+                  />
+                ))}
+              </nav>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="mt-auto space-y-2.5 pt-6">
+        <div
+          className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-ink-950/60 p-1"
+          data-testid="sidebar-workspace-mode"
+        >
+          <button
+            type="button"
+            onClick={() => setWorkspaceMode('essentials')}
+            aria-pressed={workspaceMode === 'essentials'}
+            className={cn(
+              'rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors',
+              workspaceMode === 'essentials'
+                ? 'bg-proof-500/20 text-proof-300'
+                : 'text-slate-500 hover:text-slate-300'
+            )}
+          >
+            Essentials
+          </button>
+          <button
+            type="button"
+            onClick={() => setWorkspaceMode('full')}
+            aria-pressed={workspaceMode === 'full'}
+            className={cn(
+              'rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors',
+              workspaceMode === 'full'
+                ? 'bg-proof-500/20 text-proof-300'
+                : 'text-slate-500 hover:text-slate-300'
+            )}
+          >
+            Full
+          </button>
+        </div>
         <button
           type="button"
           onClick={() => startWalkthroughTour()}

@@ -36,6 +36,7 @@ import { ClaimEditModal } from '../components/claims/ClaimEditModal';
 import { CommandCenterPanel } from '../components/money/CommandCenterPanel';
 import { SkuPnlPanel } from '../components/money/SkuPnlPanel';
 import { SectionGroup } from '../components/ui/SectionGroup';
+import { FeatureGate } from '../components/ui/FeatureGate';
 
 const USER_PLAN_COST_KEY = 'userPlanCostPaise';
 const STORAGE_PLAN_COST_KEY = 'saboot_user_plan_cost_paise';
@@ -403,10 +404,12 @@ export default function MoneyPage({ navigate: _navigate }: { navigate?: (route: 
         icon={FileSpreadsheet}
         title="Settlement Audit & Risk Analytics"
         subtitle="Reconcile marketplace payout CSVs, spot high-return SKUs & couriers, and import D2C orders locally."
-        badge="LOCAL CSV"
-        badgeTone="info"
+        badge="CLAIMRADAR PRO"
+        badgeTone="proof"
       >
-        <CommandCenterPanel />
+        <FeatureGate feature="settlementReconciliation" requiredPlan="claimradar">
+          <CommandCenterPanel />
+        </FeatureGate>
       </SectionGroup>
 
       {/* Phase 4: Local SKU COGS P&L & Volumetric Weight Overcharge Guard */}
@@ -415,10 +418,12 @@ export default function MoneyPage({ navigate: _navigate }: { navigate?: (route: 
         icon={Scale}
         title="SKU Profit & Volumetric Weight Guard"
         subtitle="Track per-SKU net profit in ₹ and catch courier slab overcharges before filing disputes."
-        badge="UNVERIFIED DIVISORS"
-        badgeTone="warn"
+        badge="CLAIMRADAR PRO"
+        badgeTone="proof"
       >
-        <SkuPnlPanel />
+        <FeatureGate feature="skuCogsPnl" requiredPlan="claimradar">
+          <SkuPnlPanel />
+        </FeatureGate>
       </SectionGroup>
 
       {/* Quick Add Modal */}

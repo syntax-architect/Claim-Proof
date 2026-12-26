@@ -1,6 +1,11 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { describe, expect, it, vi } from 'vitest';
+import { getPaymentUrl } from '../config/plans';
+import { sanitizeTelemetryEndpoint } from '../config/telemetryConfig';
+import { getMerchantVpa } from '../lib/upi';
+import { checkMonotonicClock, getLicenseState } from '../services/licenseService';
+import { addLabelsCropped, getTodayUsage } from '../lib/quota';
 import { db } from '../db/schema';
 import { getRawPath, navigateTo, parseHash, type Route } from '../lib/router';
 import { sanitizeAwb } from '../lib/vaultPaths';
@@ -238,5 +243,103 @@ describe('Security Hardening Regression Suite', () => {
       const siteRedirects = readFileSync(siteRedirectsPath, 'utf8');
       expect(siteRedirects).toContain('/docs          /guides    301');
     }
+  });
+
+  it('restricts Vite client envPrefix strictly to VITE_ (never SUPABASE_ or NEXT_PUBLIC_)', () => {
+    const viteConfig = readFileSync(resolve(process.cwd(), 'vite.config.ts'), 'utf8');
+    const match = viteConfig.match(/envPrefix:\s*\[([^\]]*)\]/);
+    expect(match).not.toBeNull();
+    const list = match?.[1] ?? '';
+    expect(list).toContain("'VITE_'");
+    expect(list).not.toContain('SUPABASE_');
+    expect(list).not.toContain('NEXT_PUBLIC_');
+  });
+
+  it('fails closed to free when IndexedDB license_state is tampered without a valid ES256 signature', async () => {
+    await db.license_state.put({
+      key: 'active',
+      value: {
+        plan: 'warehouse',
+        seats: 3,
+        deviceFingerprint: 'spoofed-fp',
+        boundDevices: ['spoofed-fp'],
+        expiresAt: Date.now() + 365 * 86_400_000,
+        subscriptionStatus: 'active'
+      }
+    });
+
+    const state = await getLicenseState();
+    expect(state.plan).toBe('free');
+    // Tampered row should be purged from IndexedDB
+    expect(await db.license_state.get('active')).toBeUndefined();
+  });
+
+  it('detects OS clock rollback and prevents daily quota reset or expired license resurrection', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const future = new Date('2026-12-26T12:00:00Z').getTime();
+      vi.setSystemTime(future);
+      localStorage.removeItem('saboot_monotonic_ts');
+      await db.usage_counters.clear();
+
+      await addLabelsCropped(15);
+      const beforeRollback = await getTodayUsage();
+      expect(beforeRollback.labelsCropped).toBe(15);
+
+      // Roll clock backward by 3 days
+      vi.setSystemTime(future - 3 * 86_400_000);
+      const clock = checkMonotonicClock(beforeRollback.lastSeenAt);
+      expect(clock.rolledBack).toBe(true);
+
+      const afterRollback = await getTodayUsage();
+      expect(afterRollback.labelsCropped).toBe(15);
+    } finally {
+      vi.useRealTimers();
+      localStorage.removeItem('saboot_monotonic_ts');
+    }
+  });
+
+  it('rejects placeholder payment URLs, telemetry endpoints, and production UPI VPAs at runtime', () => {
+    expect(
+      getPaymentUrl('claimradar', 'annual', {
+        VITE_PAYMENT_LINK: 'https://rzp.io/l/your_payment_link_placeholder'
+      })
+    ).toBeNull();
+    expect(sanitizeTelemetryEndpoint('https://analytics.example.com/api/event')).toBe('');
+    expect(sanitizeTelemetryEndpoint('https://o0.ingest.sentry.io/api/0000000/envelope/')).toBe('');
+    expect(getMerchantVpa({ PROD: true, VITE_SABOOT_VPA: 'saboot@upi' })).toBe('');
+    const legacyVpa = `${['claim', 'proof'].join('')}@upi`;
+    expect(getMerchantVpa({ PROD: true, VITE_SABOOT_VPA: legacyVpa })).toBe('');
+  });
+
+  it('keeps app dist/ completely isolated from admin-api, super_admin, and admin.saboot.in', () => {
+    const distDir = resolve(process.cwd(), 'dist');
+    if (!existsSync(distDir)) {
+      return;
+    }
+    const forbidden = ['admin-api', 'super_admin', 'admin.saboot.in'];
+    const walk = (dir: string): string[] => {
+      const files: string[] = [];
+      for (const entry of readdirSync(dir)) {
+        const full = join(dir, entry);
+        if (statSync(full).isDirectory()) {
+          files.push(...walk(full));
+        } else if (/\.(js|mjs|css|html|json)$/i.test(entry)) {
+          files.push(full);
+        }
+      }
+      return files;
+    };
+
+    const hits: string[] = [];
+    for (const file of walk(distDir)) {
+      const content = readFileSync(file, 'utf8');
+      for (const token of forbidden) {
+        if (content.includes(token)) {
+          hits.push(`${file} contains "${token}"`);
+        }
+      }
+    }
+    expect(hits).toEqual([]);
   });
 });

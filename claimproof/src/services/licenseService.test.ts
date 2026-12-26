@@ -362,7 +362,7 @@ describe('License Service — Offline ES256 Token Verification & Soft Device Bin
       });
 
       const state = await getLicenseState();
-      expect(state.subscriptionStatus).toBe('revoked');
+      expect(state.plan).toBe('free');
       expect(planHasFeature(state.plan, 'claimRadar')).toBe(false);
     });
   });

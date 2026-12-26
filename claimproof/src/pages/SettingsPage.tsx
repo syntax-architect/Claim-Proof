@@ -35,6 +35,7 @@ import { Badge, Button, Card, PageHeader, StatusDot, Toggle, useToast } from '..
 import { isBeepsMuted, setBeepsMuted } from '../lib/audioBeeps';
 import { isTelemetryEnabled, setTelemetryEnabled } from '../services/telemetry';
 import { useI18n } from '../lib/i18n';
+import { useWorkspaceMode } from '../lib/workspaceMode';
 import { recalculateClaimsForMarketplace } from '../services/claimEngine';
 import { StorageProtectionCard } from '../components/settings/StorageProtectionCard';
 import { navigateTo } from '../lib/router';
@@ -97,6 +98,7 @@ function Section({
 export default function SettingsPage() {
   const toast = useToast();
   const { lang, setLang, t, pseudoMode, setPseudoMode } = useI18n();
+  const [workspaceMode, setWorkspaceMode] = useWorkspaceMode();
   const [connecting, setConnecting] = useState(false);
   const [sampleQr, setSampleQr] = useState<string | null>(null);
   const [beepsMuted, setBeepsMutedState] = useState(() => isBeepsMuted());
@@ -226,6 +228,58 @@ export default function SettingsPage() {
       />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <Section
+          icon={Sparkles}
+          title="Workspace View"
+          sub="Keep the sidebar focused on the core daily loop, or show every warehouse & analytics tool at once."
+        >
+          <div
+            className="grid grid-cols-1 gap-3 sm:grid-cols-2"
+            data-testid="settings-workspace-mode-picker"
+          >
+            <button
+              type="button"
+              onClick={() => {
+                setWorkspaceMode('essentials');
+                toast.success('Workspace updated', 'Daily Essentials view active.');
+              }}
+              className={cn(
+                'flex items-center justify-between rounded-xl border p-3.5 text-left transition-all',
+                workspaceMode === 'essentials'
+                  ? 'border-proof-400 bg-proof-500/15 text-white'
+                  : 'border-line bg-ink-950/60 text-slate-400 hover:border-line-bright hover:text-slate-200'
+              )}
+              data-testid="workspace-mode-essentials"
+            >
+              <div>
+                <div className="text-sm font-semibold">Daily Essentials</div>
+                <div className="text-[11px] text-slate-400">Core 3-step loop + collapsible tools</div>
+              </div>
+              {workspaceMode === 'essentials' && <StatusDot tone="proof" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setWorkspaceMode('full');
+                toast.success('Workspace updated', 'Full Workspace view active.');
+              }}
+              className={cn(
+                'flex items-center justify-between rounded-xl border p-3.5 text-left transition-all',
+                workspaceMode === 'full'
+                  ? 'border-proof-400 bg-proof-500/15 text-white'
+                  : 'border-line bg-ink-950/60 text-slate-400 hover:border-line-bright hover:text-slate-200'
+              )}
+              data-testid="workspace-mode-full"
+            >
+              <div>
+                <div className="text-sm font-semibold">Full Workspace</div>
+                <div className="text-[11px] text-slate-400">Show all pages &amp; warehouse tools</div>
+              </div>
+              {workspaceMode === 'full' && <StatusDot tone="proof" />}
+            </button>
+          </div>
+        </Section>
+
         <Section
           icon={Languages}
           title={t('settings.languageTitle')}

@@ -39,15 +39,16 @@ export function getMerchantVpa(
     (typeof env.VITE_PAYMENT_VPA === 'string' && env.VITE_PAYMENT_VPA) ||
     (typeof env.VITE_CLAIMPROOF_VPA === 'string' && env.VITE_CLAIMPROOF_VPA);
 
-  if (explicit && explicit.trim().length > 0) {
-    return explicit.trim();
-  }
-
   // In production builds, placeholder addresses are completely removed.
   const isProd =
     env.PROD === true ||
     env.NODE_ENV === 'production' ||
     (typeof import.meta !== 'undefined' && Boolean(import.meta.env?.PROD));
+
+  if (explicit && explicit.trim().length > 0) {
+    if (isProd && isPlaceholderUpiAddress(explicit)) return '';
+    return explicit.trim();
+  }
 
   if (isProd) {
     return '';

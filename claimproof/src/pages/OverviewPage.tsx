@@ -634,7 +634,7 @@ export default function OverviewPage({ navigate }: { navigate: (r: Route) => voi
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
             <div className="min-w-0 flex-1">
               <div className="font-display text-lg font-bold text-white">
-                You&apos;re on Free — 40 labels &amp; 10 videos every day
+                You&apos;re on Free — {FREE_LABELS_PER_DAY} labels &amp; {FREE_AWBS_PER_DAY} videos every day
               </div>
               <div className="mt-1 text-sm text-slate-400">
                 Starter Station (from ₹208/mo) removes all limits on this PC. ClaimRadar Pro (from

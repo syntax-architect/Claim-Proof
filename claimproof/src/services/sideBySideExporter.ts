@@ -7,6 +7,7 @@
 
 import { BRAND } from '../config/brand';
 import { formatIST } from '../lib/dateUtils';
+import { assertPlanFeature } from './licenseService';
 import { compareParcelWeights } from './weighingScale';
 import { compareSealIds } from './packingVerification';
 import type { RecordingMeta } from '../types';
@@ -99,6 +100,7 @@ function drawCoverImage(
 export async function generateSideBySideComparisonPng(
   input: SideBySideComparisonInput
 ): Promise<Blob | null> {
+  await assertPlanFeature('sideBySideComparison');
   if (typeof document === 'undefined') return null;
   const canvas = document.createElement('canvas');
   canvas.width = 1280;

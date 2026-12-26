@@ -1,0 +1,311 @@
+// ═══════════════════════════════════════════════════════════════════════
+// SABOOT.in — Hardened Admin Control Plane Edge Function
+//
+// Security layers enforced BEFORE any DB access:
+//   1. Supabase Gateway `verify_jwt = true` (supabase/config.toml)
+//   2. Strict CORS allowlist via ADMIN_ORIGIN (NEVER wildcard `*`)
+//   3. Verified JWT via `supabase.auth.getUser(token)`
+//   4. `user.app_metadata.role === 'super_admin'` AND `ADMIN_ALLOWED_EMAILS`
+//   5. Mandatory MFA assurance level `jwt.aal === 'aal2'`
+//   6. Per-admin sliding-window rate limiter + no-store / nosniff headers
+//   7. Every mutation writes an immutable row to `cp_admin_audit_logs`
+// ═══════════════════════════════════════════════════════════════════════
+
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import {
+  BoundedSlidingWindowRateLimiter,
+  checkDistributedRateLimit,
+  hashRateLimitKey
+} from '../_shared/security.ts';
+import {
+  handleAdminApiRequest,
+  SlidingWindowRateLimiter,
+  type AdminDbAdapter,
+  type AuditLogInput,
+  type AuditLogRow,
+  type CustomerRow,
+  type DeviceRow,
+  type LicenseRow,
+  type PaymentRow,
+  type RevocationRow,
+  type WebhookEventRow
+} from './pure.ts';
+
+const rateLimiter = new SlidingWindowRateLimiter(60, 60_000);
+const adminFallbackLimiter = new BoundedSlidingWindowRateLimiter(60, 60_000);
+
+function decodeSigningKeyJwk(): JsonWebKey | null {
+  const b64 = Deno.env.get('LICENSE_SIGNING_KEY_JWK_B64') ?? '';
+  if (!b64) return null;
+  try {
+    return JSON.parse(atob(b64)) as JsonWebKey;
+  } catch {
+    return null;
+  }
+}
+
+Deno.serve(async (req: Request): Promise<Response> => {
+  const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
+  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+  const allowedOrigin = Deno.env.get('ADMIN_ORIGIN') ?? '';
+  const allowedEmails = (Deno.env.get('ADMIN_ALLOWED_EMAILS') ?? '')
+    .split(',')
+    .map((e) => e.trim())
+    .filter(Boolean);
+  const kid = Deno.env.get('LICENSE_SIGNING_KEY_KID') ?? 'saboot-admin-1';
+
+  const supabase = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false }
+  });
+
+  const dbAdapter: AdminDbAdapter = {
+    async listCustomers({ search, status, limit = 25, offset = 0 }) {
+      let query = supabase
+        .from('cp_customers')
+        .select('*', { count: 'exact' })
+        .order('created_at', { ascending: false });
+
+      if (status) query = query.eq('status', status);
+      if (search && search.trim()) {
+        const q = search.trim().replace(/[%,()]/g, '');
+        query = query.or(
+          `email.ilike.%${q}%,phone.ilike.%${q}%,business_name.ilike.%${q}%`
+        );
+      }
+
+      const { data, count, error } = await query.range(offset, offset + limit - 1);
+      if (error) throw error;
+      return {
+        customers: (data ?? []) as CustomerRow[],
+        total: count ?? 0
+      };
+    },
+
+    async getCustomerById(id: string) {
+      const { data: customer, error: cErr } = await supabase
+        .from('cp_customers')
+        .select('*')
+        .eq('id', id)
+        .maybeSingle();
+      if (cErr) throw cErr;
+      if (!customer) return null;
+
+      const { data: licenses, error: lErr } = await supabase
+        .from('cp_licenses')
+        .select('*')
+        .eq('customer_id', id)
+        .order('issued_at', { ascending: false });
+      if (lErr) throw lErr;
+
+      const licenseList = (licenses ?? []) as LicenseRow[];
+      const jtis = licenseList.map((l) => l.jti).filter(Boolean);
+      const licIds = licenseList.map((l) => l.id).filter(Boolean);
+
+      const [devicesRes, paymentsRes, webhooksRes] = await Promise.all([
+        jtis.length > 0
+          ? supabase.from('cp_devices').select('*').in('license_jti', jtis)
+          : Promise.resolve({ data: [], error: null }),
+        licIds.length > 0
+          ? supabase
+              .from('cp_payments')
+              .select('*')
+              .in('license_id', licIds)
+              .order('created_at', { ascending: false })
+          : Promise.resolve({ data: [], error: null }),
+        supabase
+          .from('cp_webhook_events')
+          .select('*')
+          .order('processed_at', { ascending: false })
+          .limit(20)
+      ]);
+
+      if (devicesRes.error) throw devicesRes.error;
+      if (paymentsRes.error) throw paymentsRes.error;
+      if (webhooksRes.error) throw webhooksRes.error;
+
+      return {
+        customer: customer as CustomerRow,
+        licenses: licenseList,
+        devices: (devicesRes.data ?? []) as DeviceRow[],
+        payments: (paymentsRes.data ?? []) as PaymentRow[],
+        webhooks: (webhooksRes.data ?? []) as WebhookEventRow[]
+      };
+    },
+
+    async listLicenses(filters) {
+      let query = supabase
+        .from('cp_licenses')
+        .select('*')
+        .order('issued_at', { ascending: false });
+      if (filters?.status) query = query.eq('status', filters.status);
+      if (filters?.limit) query = query.limit(filters.limit);
+      const { data, error } = await query;
+      if (error) throw error;
+      return (data ?? []) as LicenseRow[];
+    },
+
+    async getLicenseByJti(jti: string) {
+      const { data, error } = await supabase
+        .from('cp_licenses')
+        .select('*')
+        .eq('jti', jti)
+        .maybeSingle();
+      if (error) throw error;
+      return (data as LicenseRow | null) ?? null;
+    },
+
+    async createLicense(row) {
+      const { data, error } = await supabase
+        .from('cp_licenses')
+        .insert(row)
+        .select('*')
+        .single();
+      if (error) throw error;
+      return data as LicenseRow;
+    },
+
+    async updateLicenseByJti(jti, updates) {
+      const { data, error } = await supabase
+        .from('cp_licenses')
+        .update(updates)
+        .eq('jti', jti)
+        .select('*')
+        .maybeSingle();
+      if (error) throw error;
+      return (data as LicenseRow | null) ?? null;
+    },
+
+    async upsertRevocation(row: RevocationRow) {
+      const { data, error } = await supabase
+        .from('cp_revocations')
+        .upsert(row, { onConflict: 'jti' })
+        .select('*')
+        .single();
+      if (error) throw error;
+      return data as RevocationRow;
+    },
+
+    async deleteRevocation(jti: string) {
+      const { data, error } = await supabase
+        .from('cp_revocations')
+        .delete()
+        .eq('jti', jti)
+        .select('*')
+        .maybeSingle();
+      if (error) throw error;
+      return (data as RevocationRow | null) ?? null;
+    },
+
+    async listRevocations() {
+      const { data, error } = await supabase
+        .from('cp_revocations')
+        .select('*')
+        .order('revoked_at', { ascending: false });
+      if (error) throw error;
+      return (data ?? []) as RevocationRow[];
+    },
+
+    async getDeviceById(id: string) {
+      const { data, error } = await supabase
+        .from('cp_devices')
+        .select('*')
+        .eq('id', id)
+        .maybeSingle();
+      if (error) throw error;
+      return (data as DeviceRow | null) ?? null;
+    },
+
+    async deleteDeviceById(id: string) {
+      const { data, error } = await supabase
+        .from('cp_devices')
+        .delete()
+        .eq('id', id)
+        .select('*')
+        .maybeSingle();
+      if (error) throw error;
+      return (data as DeviceRow | null) ?? null;
+    },
+
+    async listWebhooks({ limit = 25, offset = 0, eventType } = {}) {
+      let query = supabase
+        .from('cp_webhook_events')
+        .select('*', { count: 'exact' })
+        .order('processed_at', { ascending: false });
+      if (eventType) query = query.eq('event_type', eventType);
+      const { data, count, error } = await query.range(offset, offset + limit - 1);
+      if (error) throw error;
+      return { webhooks: (data ?? []) as WebhookEventRow[], total: count ?? 0 };
+    },
+
+    async getWebhookById(eventId: string) {
+      const { data, error } = await supabase
+        .from('cp_webhook_events')
+        .select('*')
+        .eq('event_id', eventId)
+        .maybeSingle();
+      if (error) throw error;
+      return (data as WebhookEventRow | null) ?? null;
+    },
+
+    async updateWebhookPayload(eventId: string, payload: Record<string, unknown>) {
+      const { data, error } = await supabase
+        .from('cp_webhook_events')
+        .update({ payload })
+        .eq('event_id', eventId)
+        .select('*')
+        .maybeSingle();
+      if (error) throw error;
+      return (data as WebhookEventRow | null) ?? null;
+    },
+
+    async insertAuditLog(entry: AuditLogInput) {
+      const { data, error } = await supabase
+        .from('cp_admin_audit_logs')
+        .insert(entry)
+        .select('*')
+        .single();
+      if (error) throw error;
+      return data as AuditLogRow;
+    },
+
+    async listAuditLogs({ action, targetId, limit = 25, offset = 0 } = {}) {
+      let query = supabase
+        .from('cp_admin_audit_logs')
+        .select('*', { count: 'exact' })
+        .order('created_at', { ascending: false });
+      if (action) query = query.eq('action', action);
+      if (targetId) query = query.eq('target_id', targetId);
+      const { data, count, error } = await query.range(offset, offset + limit - 1);
+      if (error) throw error;
+      return { logs: (data ?? []) as AuditLogRow[], total: count ?? 0 };
+    }
+  };
+
+  return handleAdminApiRequest(req, {
+    allowedOrigin,
+    allowedEmails,
+    verifyAuthUser: async (token: string) => {
+      const { data, error } = await supabase.auth.getUser(token);
+      if (error || !data?.user) return null;
+      return {
+        id: data.user.id,
+        email: data.user.email,
+        app_metadata: (data.user.app_metadata ?? {}) as Record<string, unknown>
+      };
+    },
+    db: dbAdapter,
+    signingKeyJwk: decodeSigningKeyJwk(),
+    kid,
+    rateLimiter,
+    checkRateLimit: async (adminUserId: string, nowMs: number) => {
+      const hashedKey = await hashRateLimitKey('admin_uid', adminUserId);
+      return checkDistributedRateLimit(supabase, {
+        hashedKey,
+        maxRequests: 60,
+        windowSeconds: 60,
+        fallbackLimiter: adminFallbackLimiter,
+        nowMs
+      });
+    }
+  });
+});

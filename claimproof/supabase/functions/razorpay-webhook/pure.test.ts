@@ -17,7 +17,11 @@ import {
   VALID_PLANS,
   MIN_MANUAL_SALES_FOR_SUBSCRIPTIONS,
   SUBSCRIPTION_GRACE_PERIOD_DAYS,
-  RAZORPAY_DOC_CITATIONS
+  RAZORPAY_DOC_CITATIONS,
+  MAX_WEBHOOK_BODY_BYTES,
+  CANONICAL_PLAN_PRICES_PAISE,
+  validatePlanPayment,
+  canTransitionStatus
 } from './pure.ts';
 import { LICENSE_JWT_PUBLIC_JWK, LICENSE_JWT_KID } from '../../../src/lib/licenseKeys';
 
@@ -784,6 +788,261 @@ describe('Pure License & Webhook Utilities', () => {
       expect(res2.ok).toBe(true);
       expect(res2.status).toBe(200);
       expect(res2.deduped).toBe(true);
+    });
+  });
+
+  describe('Financial Hardening (price/currency, payload cap, precedence & revocations)', () => {
+    const secret = 'webhook_secret_hardening_test';
+
+    async function computeSig(body: string): Promise<string> {
+      const key = await crypto.subtle.importKey(
+        'raw',
+        new TextEncoder().encode(secret),
+        { name: 'HMAC', hash: 'SHA-256' },
+        false,
+        ['sign']
+      );
+      const mac = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(body));
+      return Array.from(new Uint8Array(mac))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+    }
+
+    function createHardenedMockDb() {
+      const events = new Map<string, { eventType: string; alertReason?: string }>();
+      const licenses = new Map<
+        string,
+        {
+          id: string;
+          plan: string;
+          seats: number;
+          status: string;
+          razorpay_payment_id?: string;
+          jti?: string;
+          last_event_at?: number | null;
+        }
+      >();
+      const revocations = new Map<string, { jti: string; reason: string; source_event: string }>();
+      const audits: Array<{ action: string; event_type: string; new_status?: string; jti?: string }> = [];
+
+      const adapter: WebhookDatabaseAdapter = {
+        async isEventProcessed(id) {
+          return events.has(id);
+        },
+        async recordEvent(id, eventType) {
+          events.set(id, { eventType });
+        },
+        async flagEventAlert(id, alertReason) {
+          const existing = events.get(id);
+          if (existing) existing.alertReason = alertReason;
+        },
+        async upsertLicense(lic) {
+          const id = lic.id || `lic_${lic.razorpay_payment_id || Date.now()}`;
+          licenses.set(id, {
+            id,
+            plan: lic.plan,
+            seats: lic.seats,
+            status: lic.status,
+            razorpay_payment_id: lic.razorpay_payment_id,
+            jti: lic.jti,
+            last_event_at: lic.last_event_at
+          });
+          return { id, jti: lic.jti, status: lic.status };
+        },
+        async getLicenseBySubscriptionId() {
+          return null;
+        },
+        async getLicenseByPaymentId(paymentId) {
+          for (const lic of licenses.values()) {
+            if (lic.razorpay_payment_id === paymentId) return lic;
+          }
+          return null;
+        },
+        async updateLicense(id, updates) {
+          const existing = licenses.get(id);
+          if (existing) {
+            licenses.set(id, { ...existing, ...(updates as Partial<typeof existing>) });
+          }
+        },
+        async revokeLicenseByPaymentId(paymentId) {
+          for (const [id, lic] of licenses.entries()) {
+            if (lic.razorpay_payment_id === paymentId) {
+              licenses.set(id, { ...lic, status: 'revoked' });
+            }
+          }
+        },
+        async recordRevocation(entry) {
+          revocations.set(entry.jti, entry);
+        },
+        async recordAudit(entry) {
+          audits.push({
+            action: entry.action,
+            event_type: entry.event_type,
+            new_status: entry.new_status,
+            jti: entry.jti
+          });
+        },
+        async recordPayment() {
+          /* noop */
+        }
+      };
+
+      return { adapter, events, licenses, revocations, audits };
+    }
+
+    it('rejects oversized webhook payloads (>256 KB) with HTTP 413 before parsing', async () => {
+      const mock = createHardenedMockDb();
+      const oversized = 'x'.repeat(MAX_WEBHOOK_BODY_BYTES + 10);
+      const res = await processRazorpayWebhook(oversized, 'sig', secret, mock.adapter);
+      expect(res.ok).toBe(false);
+      expect(res.status).toBe(413);
+      expect(mock.events.size).toBe(0);
+    });
+
+    it('validates canonical integer-paise prices and INR currency strictly', () => {
+      expect(validatePlanPayment('starter', CANONICAL_PLAN_PRICES_PAISE.starter.monthly, 'INR').ok).toBe(true);
+      expect(validatePlanPayment('claimradar', CANONICAL_PLAN_PRICES_PAISE.claimradar.annual, 'INR').ok).toBe(true);
+      expect(validatePlanPayment('claimradar', 100, 'INR').ok).toBe(false); // underpaid
+      expect(validatePlanPayment('claimradar', 449900, 'USD').ok).toBe(false); // wrong currency
+      expect(validatePlanPayment('claimradar', 4499.5, 'INR').ok).toBe(false); // non-integer paise
+    });
+
+    it('rejects underpaid payment.captured and logs an alert in cp_webhook_events', async () => {
+      const mock = createHardenedMockDb();
+      const body = JSON.stringify({
+        event: 'payment.captured',
+        created_at: 1775000000,
+        payload: {
+          payment: {
+            entity: {
+              id: 'pay_underpaid_1',
+              amount: 100, // ₹1 instead of ₹599/₹4,499
+              currency: 'INR',
+              status: 'captured',
+              notes: { plan: 'claimradar', fingerprint: 'fp_test_1234' }
+            }
+          }
+        }
+      });
+      const sig = await computeSig(body);
+      const res = await processRazorpayWebhook(body, sig, secret, mock.adapter, {
+        eventIdHeader: 'evt_underpaid_1'
+      });
+
+      expect(res.ok).toBe(false);
+      expect(res.status).toBe(422);
+      expect(mock.licenses.size).toBe(0);
+      expect(mock.events.get('evt_underpaid_1')?.alertReason).toContain('Amount mismatch');
+      expect(mock.audits.some((a) => a.action === 'security_alert')).toBe(true);
+    });
+
+    it('rejects non-INR currency payment.captured and logs an alert', async () => {
+      const mock = createHardenedMockDb();
+      const body = JSON.stringify({
+        event: 'payment.captured',
+        created_at: 1775000010,
+        payload: {
+          payment: {
+            entity: {
+              id: 'pay_usd_1',
+              amount: 449900,
+              currency: 'USD',
+              status: 'captured',
+              notes: { plan: 'claimradar', fingerprint: 'fp_test_5678' }
+            }
+          }
+        }
+      });
+      const sig = await computeSig(body);
+      const res = await processRazorpayWebhook(body, sig, secret, mock.adapter, {
+        eventIdHeader: 'evt_usd_1'
+      });
+
+      expect(res.ok).toBe(false);
+      expect(res.status).toBe(422);
+      expect(mock.licenses.size).toBe(0);
+      expect(mock.events.get('evt_usd_1')?.alertReason).toContain('Unsupported payment currency');
+    });
+
+    it('enforces state precedence: late payment.captured NEVER reactivates a refunded/revoked license', async () => {
+      expect(canTransitionStatus('revoked', 'active', 200, 300)).toBe(false);
+      expect(canTransitionStatus('refunded', 'active', 200, 300)).toBe(false);
+      expect(canTransitionStatus('active', 'revoked', 200, 199)).toBe(true);
+
+      const mock = createHardenedMockDb();
+      await mock.adapter.upsertLicense({
+        id: 'lic_ooo_1',
+        plan: 'claimradar',
+        seats: 1,
+        status: 'revoked',
+        razorpay_payment_id: 'pay_ooo_1',
+        jti: 'jti_ooo_1',
+        expires_at: new Date().toISOString(),
+        last_event_at: 1775000500
+      });
+
+      const lateCapture = JSON.stringify({
+        event: 'payment.captured',
+        created_at: 1775000900, // even a newer retry timestamp must NOT revive revoked
+        payload: {
+          payment: {
+            entity: {
+              id: 'pay_ooo_1',
+              amount: 449900,
+              currency: 'INR',
+              status: 'captured',
+              notes: { plan: 'claimradar', fingerprint: 'fp_test_ooo' }
+            }
+          }
+        }
+      });
+      const sig = await computeSig(lateCapture);
+      const res = await processRazorpayWebhook(lateCapture, sig, secret, mock.adapter, {
+        eventIdHeader: 'evt_late_capture_1'
+      });
+
+      expect(res.ok).toBe(true);
+      expect(res.status).toBe(200);
+      expect(res.ignoredOutOfOrder).toBe(true);
+      expect(mock.licenses.get('lic_ooo_1')?.status).toBe('revoked');
+      expect(mock.audits.some((a) => a.action === 'out_of_order_ignored')).toBe(true);
+    });
+
+    it('revokes license, records jti in cp_revocations, and appends immutable audit on refund/dispute', async () => {
+      const mock = createHardenedMockDb();
+      await mock.adapter.upsertLicense({
+        id: 'lic_disp_1',
+        plan: 'claimradar',
+        seats: 1,
+        status: 'active',
+        razorpay_payment_id: 'pay_disp_1',
+        jti: 'jti_disp_1',
+        expires_at: new Date(Date.now() + 86400000).toISOString(),
+        last_event_at: 1775000000
+      });
+
+      const disputeBody = JSON.stringify({
+        event: 'payment.dispute.lost',
+        created_at: 1775001000,
+        payload: {
+          dispute: {
+            entity: {
+              id: 'disp_001',
+              payment_id: 'pay_disp_1'
+            }
+          }
+        }
+      });
+      const sig = await computeSig(disputeBody);
+      const res = await processRazorpayWebhook(disputeBody, sig, secret, mock.adapter, {
+        eventIdHeader: 'evt_dispute_lost_1'
+      });
+
+      expect(res.ok).toBe(true);
+      expect(res.revoked).toBe(true);
+      expect(mock.licenses.get('lic_disp_1')?.status).toBe('revoked');
+      expect(mock.revocations.get('jti_disp_1')?.source_event).toBe('payment.dispute.lost');
+      expect(mock.audits.some((a) => a.action === 'license_revoked' && a.jti === 'jti_disp_1')).toBe(true);
     });
   });
 });

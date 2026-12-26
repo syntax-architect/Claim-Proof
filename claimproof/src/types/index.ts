@@ -283,7 +283,41 @@ export type BillingInterval = 'monthly' | 'annual';
 export type LicensePlan = 'free' | PlanId;
 
 export type ProFeature =
-  'unlimitedLabels' | 'unlimitedRecording' | 'collage' | 'claimRadar' | 'matcher';
+  | 'unlimitedLabels'
+  | 'unlimitedRecording'
+  | 'smartLabelProPack'
+  | 'whiteLabelManifests'
+  | 'commandBarcodes'
+  | 'voiceCallouts'
+  | 'cancellationWatchlist'
+  | 'returnChecklist'
+  | 'collage'
+  | 'claimRadar'
+  | 'matcher'
+  | 'claimKitUnlimited'
+  | 'sideBySideComparison'
+  | 'sha256HashChain'
+  | 'bsaSection63Cert'
+  | 'sixAngleCapture'
+  | 'moneyLedger'
+  | 'settlementReconciliation'
+  | 'riskAnalytics'
+  | 'skuCogsPnl'
+  | 'volumetricWeight'
+  | 'grievanceEscalation'
+  | 'orderPackedCard'
+  | 'dualCameraPip'
+  | 'weighingScale'
+  | 'itemSerialSealVerify'
+  | 'operatorProfiles'
+  | 'handoverCustodyPdf'
+  | 'skuBinLocations'
+  | 'rtoPincodeWatchlist'
+  | 'returnRestockQueue'
+  | 'sessionAuditLog'
+  | 'phoneCompanion';
+
+export type PlanFeature = ProFeature;
 
 export type SubscriptionStatus =
   'active' | 'authenticated' | 'payment_failed' | 'halted' | 'cancelled' | 'expired' | 'revoked';
@@ -303,9 +337,21 @@ export interface LicenseState {
   expiresAt?: number | null;
   /** Raw ES256 license JWT (offline-verifiable). */
   token?: string;
+  /** JWT ID claim extracted from the verified license token. */
+  jti?: string;
+  /** Timestamp (ms) of the last successful license sync response. */
+  lastSyncedAt?: number;
+  /** Timestamp (ms) of the last license sync attempt (24h throttle). */
+  lastSyncAttemptAt?: number;
+  /** Plain-language reason if the license was remotely revoked. */
+  revocationReason?: string;
   /** True when activated via the in-app demo path instead of a signed token. */
   demo?: boolean;
   licenseeName?: string;
+  /** Monotonic high-water mark (epoch ms) for clock-rollback detection. */
+  lastSeenAt?: number;
+  /** True when system clock was rolled backward below lastSeenAt. */
+  clockRollbackDetected?: boolean;
 }
 
 export type ActivationErrorCode =
@@ -329,4 +375,6 @@ export interface DailyUsage {
   date: string;
   labelsCropped: number;
   awbsRecorded: number;
+  /** Monotonic high-water mark (epoch ms) preventing quota reset via clock rollback. */
+  lastSeenAt?: number;
 }

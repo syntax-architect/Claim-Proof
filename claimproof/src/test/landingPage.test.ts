@@ -133,7 +133,7 @@ describe('Static Landing Page & SEO Assets Verification', () => {
       const tryFreeMatches = html.match(/Try Free Forever/g);
       expect(tryFreeMatches).not.toBeNull();
       expect(tryFreeMatches!.length).toBeGreaterThanOrEqual(2);
-      expect(html).toContain('href="/#labels"');
+      expect(html).toContain('href="/#/labels"');
     });
 
     it('strictly avoids fake testimonials, invented stats, and unverified claim statistics', () => {

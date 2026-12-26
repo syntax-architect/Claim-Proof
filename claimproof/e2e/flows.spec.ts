@@ -240,19 +240,19 @@ test.describe('SABOOT Suite E2E Flows', () => {
       await page.context().setOffline(true);
 
       // 1. Navigate to Recorder offline via sidebar button
-      await page.locator('aside button', { hasText: 'AWB Recorder' }).click();
+      await page.locator('aside button', { hasText: 'Pack & Unbox' }).click();
       await expect(page.getByText('SABOOT AWB Recorder')).toBeVisible();
 
       // 2. Navigate to Vault offline
-      await page.locator('aside button', { hasText: 'Vault' }).click();
+      await page.locator('aside button', { hasText: 'Evidence Vault' }).click();
       await expect(page.getByRole('heading', { name: 'Vault', exact: true })).toBeVisible();
 
       // 3. Navigate to Pricing offline
-      await page.locator('aside button', { hasText: 'Pricing & License' }).click();
+      await page.locator('aside button', { hasText: 'Pricing' }).click();
       await expect(page.getByRole('heading', { name: 'Seller Protection Plans' })).toBeVisible();
 
       // 4. Navigate back to SmartLabel Studio offline
-      await page.locator('aside button', { hasText: 'SmartLabel Studio' }).click();
+      await page.locator('aside button', { hasText: 'Smart Labels' }).click();
       await expect(page.getByText('SmartLabel SKU+ Studio')).toBeVisible();
     } finally {
       // Restore network

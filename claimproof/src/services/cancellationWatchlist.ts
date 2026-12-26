@@ -4,6 +4,7 @@
  */
 
 import { db } from '../db/schema';
+import { assertPlanFeature } from './licenseService';
 import { parseCsvRows } from './settlementReconciliation';
 import type { CancelledAwbEntry } from '../types';
 
@@ -61,6 +62,7 @@ export function parseCancellationInput(rawText: string, now: number = Date.now()
 }
 
 export async function addCancelledAwbs(entries: CancelledAwbEntry[]): Promise<number> {
+  await assertPlanFeature('cancellationWatchlist');
   if (entries.length === 0) return 0;
   await db.cancelledAwbs.bulkPut(entries);
   return entries.length;

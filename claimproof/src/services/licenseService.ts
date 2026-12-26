@@ -166,6 +166,8 @@ function base64UrlToBytes(s: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
+const FORBIDDEN_PROTO_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
 function parseJsonSegment(s: string, what: string): Record<string, unknown> {
   let parsed: unknown;
   try {
@@ -174,8 +176,20 @@ function parseJsonSegment(s: string, what: string): Record<string, unknown> {
     throw new Error(`Malformed license token ${what}`);
   }
   if (!isRecord(parsed)) throw new Error('Malformed license token');
+  for (const key of Object.keys(parsed)) {
+    if (FORBIDDEN_PROTO_KEYS.has(key)) throw new Error('Malformed license token');
+  }
   return parsed;
 }
+
+const VALID_SUBSCRIPTION_STATUSES = new Set<SubscriptionStatus>([
+  'active',
+  'halted',
+  'cancelled',
+  'payment_failed',
+  'expired',
+  'revoked'
+]);
 
 /* ── Token verification + activation ─────────────────────────────────── */
 
@@ -354,8 +368,9 @@ export async function verifyAndActivateToken(
           ? payload.current_end * 1000
           : null;
 
-    let subscriptionStatus =
-      typeof payload.subscriptionStatus === 'string'
+    let subscriptionStatus: SubscriptionStatus | undefined =
+      typeof payload.subscriptionStatus === 'string' &&
+      VALID_SUBSCRIPTION_STATUSES.has(payload.subscriptionStatus as SubscriptionStatus)
         ? (payload.subscriptionStatus as SubscriptionStatus)
         : undefined;
     if (!subscriptionStatus) {
@@ -388,12 +403,12 @@ export async function verifyAndActivateToken(
 
 export async function getLicenseState(): Promise<LicenseState> {
   const row = await db.license_state.get('active');
-  const state = row?.value ?? FALLBACK;
-  if (state.expiresAt && Date.now() > state.expiresAt) {
-    if (state.subscriptionStatus !== 'expired' && state.subscriptionStatus !== 'revoked') {
-      state.subscriptionStatus = 'expired';
-    }
-  }
+  const raw = row?.value ?? FALLBACK;
+  const isExpired = Boolean(raw.expiresAt && Date.now() > raw.expiresAt);
+  const state: LicenseState =
+    isExpired && raw.subscriptionStatus !== 'expired' && raw.subscriptionStatus !== 'revoked'
+      ? { ...raw, subscriptionStatus: 'expired' }
+      : raw;
   remember(state);
   return state;
 }

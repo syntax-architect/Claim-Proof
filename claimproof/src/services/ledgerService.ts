@@ -12,6 +12,7 @@
 
 import { formatIST } from '../lib/dateUtils';
 import { paiseToRupees, rupeesToPaise } from '../lib/money';
+import { csvCell } from '../lib/utils';
 import type { ClaimAuditEntry, ClaimItem, ClaimStatus, Marketplace } from '../types';
 
 export type CanonicalClaimStatus = 'not_filed' | 'filed' | 'won' | 'partly_won' | 'lost';
@@ -365,15 +366,10 @@ export function computePlanRoi(
 }
 
 /**
- * Escapes a string field for standard RFC 4180 CSV export.
+ * Escapes a string field for standard RFC 4180 CSV export with formula-injection protection.
  */
 function escapeCSVField(str: string | number | null | undefined): string {
-  if (str === null || str === undefined) return '';
-  const s = String(str);
-  if (s.includes('"') || s.includes(',') || s.includes('\n') || s.includes('\r')) {
-    return `"${s.replace(/"/g, '""')}"`;
-  }
-  return s;
+  return csvCell(str);
 }
 
 /**

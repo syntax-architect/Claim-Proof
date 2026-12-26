@@ -19,6 +19,11 @@ import { vaultSubPath, videoFileName } from '../lib/vaultPaths';
 import { ZipBuilder } from '../lib/zipBuilder';
 import { generateClaimSummaryPdf } from './claimSummaryPdf';
 import { findDispatchEvidence, findReturnEvidence, generateDisputeText } from './claimEngine';
+import { sealRecordingIntegrity, type SabootVerificationCertificate } from './integrityService';
+import { generateSideBySideComparisonPng } from './sideBySideExporter';
+import { generateBsaSection63DraftPdf } from './bsaSection63Pdf';
+import { generateOrderPackedCardPng } from './orderPackedCard';
+import { isFeatureEnabled } from '../config/featureFlags';
 import {
   extractKeyFrames,
   getPreferredVideoFormat,
@@ -428,7 +433,50 @@ export async function createClaimKit(options: ClaimKitOptions): Promise<ClaimKit
 
   if (signal?.aborted) throw new Error(t('claimKit.error.cancelled'));
 
-  // 4. Progress: Generate Summary Sheet PDF
+  // 4. Progress: Generate SHA-256 integrity certificates (when enabled) + Summary Sheet PDF
+  let dispatchSha256 = dispatchRec?.sha256 || '';
+  let returnSha256 = returnRec?.sha256 || '';
+  const verificationCerts: SabootVerificationCertificate[] = [];
+
+  if (isFeatureEnabled('sha256HashChain')) {
+    if (processedDispatchBlob) {
+      const sealed = await sealRecordingIntegrity(
+        processedDispatchBlob,
+        {
+          awb,
+          orderId: effectiveClaim.orderId,
+          sku: effectiveClaim.sku,
+          type: 'dispatch',
+          startedAt: dispatchRec?.startedAt ?? Date.now(),
+          durationSec: dispatchRec?.durationSec ?? 0,
+          videoMime: processedDispatchBlob.type || dispatchRec?.videoMime || 'video/mp4',
+          dualCamera: dispatchRec?.dualCamera
+        },
+        dispatchRec?.prevHash || undefined
+      );
+      dispatchSha256 = sealed.sha256;
+      verificationCerts.push(sealed.certificate);
+    }
+
+    if (processedReturnBlob) {
+      const sealed = await sealRecordingIntegrity(
+        processedReturnBlob,
+        {
+          awb,
+          orderId: effectiveClaim.orderId,
+          sku: effectiveClaim.sku,
+          type: 'return',
+          startedAt: returnRec?.startedAt ?? Date.now(),
+          durationSec: returnRec?.durationSec ?? 0,
+          videoMime: processedReturnBlob.type || returnRec?.videoMime || 'video/mp4'
+        },
+        returnRec?.prevHash || dispatchSha256 || undefined
+      );
+      returnSha256 = sealed.sha256;
+      verificationCerts.push(sealed.certificate);
+    }
+  }
+
   onProgress?.({
     stage: 'generatingPdf',
     percent: 65,
@@ -444,7 +492,10 @@ export async function createClaimKit(options: ClaimKitOptions): Promise<ClaimKit
     dispatchRec,
     returnRec,
     checklistRows,
-    disputeText
+    disputeText,
+    dispatchSha256: dispatchSha256 || undefined,
+    returnSha256: returnSha256 || undefined,
+    prevChainHash: dispatchRec?.prevHash || returnRec?.prevHash || undefined
   });
 
   files.push({
@@ -457,6 +508,95 @@ export async function createClaimKit(options: ClaimKitOptions): Promise<ClaimKit
     path: `Dispute_Letter_${awb}.txt`,
     data: disputeText
   });
+
+  // Add portable offline SHA-256 Verification Certificate(s)
+  if (verificationCerts.length > 0) {
+    files.push({
+      path: `Verification_Cert_${awb}.json`,
+      data: JSON.stringify(
+        verificationCerts.length === 1 ? verificationCerts[0] : { schemaVersion: 1, awb, certificates: verificationCerts },
+        null,
+        2
+      )
+    });
+  }
+
+  // Add 1-click Side-by-Side Dispatch vs Return Comparison PNG (when enabled)
+  if (isFeatureEnabled('sideBySideComparison') && (dispatchRec || returnRec)) {
+    try {
+      const dispatchStillEntry = files.find((f) => f.path.startsWith('Key_Frames/Dispatch_'));
+      const returnStillEntry = files.find((f) => f.path.startsWith('Key_Frames/Return_'));
+      const comparisonPng = await generateSideBySideComparisonPng({
+        awb,
+        orderId: effectiveClaim.orderId,
+        marketplace: effectiveClaim.marketplace,
+        dispatchRec,
+        returnRec,
+        dispatchFrame: dispatchStillEntry?.data instanceof Blob ? dispatchStillEntry.data : null,
+        returnFrame: returnStillEntry?.data instanceof Blob ? returnStillEntry.data : null,
+        dispatchSealId: dispatchRec?.sealId,
+        returnSealId: returnRec?.sealId
+      });
+      if (comparisonPng) {
+        files.push({
+          path: `SideBySide_Comparison_${awb}.png`,
+          data: comparisonPng
+        });
+      }
+    } catch {
+      /* non-fatal comparison export */
+    }
+  }
+
+  // Add Draft Section 63 BSA (2023) Schedule Certificate PDF (when enabled)
+  if (isFeatureEnabled('bsaSection63Cert') && (dispatchSha256 || returnSha256)) {
+    try {
+      const primaryRec = dispatchRec ?? returnRec;
+      const primaryHash = dispatchSha256 || returnSha256;
+      const primaryFile = dispatchSha256
+        ? `Dispatch_Video_${awb}.${ext}`
+        : `Return_Video_${awb}.${ext}`;
+      const primaryBytes = dispatchSha256
+        ? (processedDispatchBlob?.size ?? primaryRec?.videoBytes ?? 0)
+        : (processedReturnBlob?.size ?? primaryRec?.videoBytes ?? 0);
+
+      const bsaBytes = await generateBsaSection63DraftPdf({
+        awb,
+        orderId: effectiveClaim.orderId,
+        sku: effectiveClaim.sku,
+        fileName: primaryFile,
+        fileBytes: primaryBytes,
+        recordedAt: primaryRec?.startedAt ?? Date.now(),
+        sha256: primaryHash,
+        prevHash: dispatchRec?.prevHash || returnRec?.prevHash || undefined
+      });
+      files.push({
+        path: `BSA_Section63_Draft_${awb}.pdf`,
+        data: bsaBytes
+      });
+    } catch {
+      /* non-fatal draft certificate generation */
+    }
+  }
+
+  // Add Privacy-Clean Deterrent "Order Packed" Card PNG (when enabled)
+  if (isFeatureEnabled('orderPackedCard') && dispatchRec) {
+    try {
+      const thumbEntry = files.find((f) => f.path.startsWith('Key_Frames/Dispatch_'));
+      const packedCard = await generateOrderPackedCardPng({
+        recording: { ...dispatchRec, sha256: dispatchSha256 || dispatchRec.sha256 },
+        thumbnailBlob: thumbEntry?.data instanceof Blob ? thumbEntry.data : null
+      });
+      if (packedCard) {
+        files.push({
+          path: `Order_Packed_Card_${awb}.png`,
+          data: packedCard
+        });
+      }
+    } catch {
+      /* non-fatal packed card export */
+    }
+  }
 
   if (signal?.aborted) throw new Error(t('claimKit.error.cancelled'));
 

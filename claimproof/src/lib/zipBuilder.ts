@@ -60,8 +60,21 @@ export class ZipBuilder {
    * Path separators should use forward slashes (e.g. `Key_Frames/frame1.jpg`).
    */
   addFile(name: string, data: Uint8Array | ArrayBuffer | string, date?: Date): this {
-    // Normalize path separators to standard forward slash
-    const normalizedName = name.replace(/\\/g, '/').replace(/^\/+/, '');
+    // Strip control/null chars, Windows drive letters, and dot-traversal segments (Zip Slip guard).
+    let cleaned = '';
+    for (let i = 0; i < name.length; i++) {
+      const code = name.charCodeAt(i);
+      if (code >= 0x20 && code !== 0x7f) cleaned += name[i];
+    }
+    const stripped = cleaned.replace(/\\/g, '/').replace(/^[A-Za-z]:/, '');
+    const safeSegments = stripped
+      .split('/')
+      .map((seg) => seg.trim())
+      .filter((seg) => seg.length > 0 && seg !== '.' && seg !== '..');
+    if (safeSegments.length === 0) {
+      throw new Error('Invalid ZIP entry path.');
+    }
+    const normalizedName = safeSegments.join('/');
     this.entries.push({ name: normalizedName, data, date });
     return this;
   }

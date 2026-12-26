@@ -24,12 +24,14 @@ export function UpdatePrompt() {
 
     window.addEventListener('cp-sw-update', handleUpdate);
 
+    let cancelled = false;
+
     // Also check registration directly if serviceWorker is available
     if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
       navigator.serviceWorker
         .getRegistration()
         .then((reg) => {
-          if (reg?.waiting && navigator.serviceWorker.controller) {
+          if (!cancelled && reg?.waiting && navigator.serviceWorker.controller) {
             workerRef.current = reg.waiting;
             setShow(true);
           }
@@ -40,6 +42,7 @@ export function UpdatePrompt() {
     }
 
     return () => {
+      cancelled = true;
       window.removeEventListener('cp-sw-update', handleUpdate);
     };
   }, []);
@@ -50,14 +53,23 @@ export function UpdatePrompt() {
     if (worker) {
       worker.postMessage({ type: 'SKIP_WAITING' });
     }
-    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
-      navigator.serviceWorker.addEventListener('controllerchange', () => {
-        window.location.reload();
-      });
-    }
-    setTimeout(() => {
+    let reloaded = false;
+    const doReload = () => {
+      if (reloaded) return;
+      reloaded = true;
       window.location.reload();
-    }, 200);
+    };
+    const fallbackTimer = window.setTimeout(doReload, 250);
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener(
+        'controllerchange',
+        () => {
+          window.clearTimeout(fallbackTimer);
+          doReload();
+        },
+        { once: true }
+      );
+    }
   };
 
   if (!show) return null;
@@ -66,7 +78,7 @@ export function UpdatePrompt() {
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-5 right-5 z-50 flex max-w-sm flex-col gap-2 rounded-xl border border-proof-500/50 bg-ink-900/95 p-4 text-white shadow-2xl backdrop-blur-md"
+      className="fixed bottom-4 left-4 z-[60] flex max-w-sm flex-col gap-2 rounded-xl border border-proof-500/50 bg-ink-900/95 p-4 text-white shadow-2xl backdrop-blur-md md:left-[16rem]"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">

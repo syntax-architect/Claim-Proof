@@ -52,6 +52,7 @@ export const hi: Record<I18nKey, string> = {
   'nav.recorder': 'पैकिंग और अनबॉक्सिंग',
   'nav.claims': 'क्लेम रडार',
   'nav.vault': 'सबूत वॉल्ट',
+  'nav.verify': 'प्रूफ सत्यापित करें',
   'nav.pricing': 'मूल्य निर्धारण',
   'nav.settings': 'सेटिंग्स',
   'nav.privacy': 'गोपनीयता नीति',
@@ -471,5 +472,329 @@ export const hi: Record<I18nKey, string> = {
   'phone.modeDispatch': 'डिस्पैच (Dispatch)',
   'phone.modeReturn': 'रिटर्न अनबॉक्सिंग (Return)',
   'phone.takePhoto': 'सबूत फोटो लें',
-  'phone.photoTaken': 'सबूत फोटो सहेजी गई'
+  'phone.photoTaken': 'सबूत फोटो सहेजी गई',
+
+  // ==========================================
+  // Accessibility & Shell Simplification
+  // ==========================================
+  'a11y.skipToContent': 'मुख्य सामग्री पर जाएं',
+  'sidebar.groupDaily': 'दैनिक कार्य',
+  'sidebar.groupTools': 'टूल और सेटअप',
+  'sidebar.guideAndTour': 'गाइड और वॉकथ्रू',
+  'topbar.help': 'सहायता और गाइड',
+  'topbar.offline': 'ऑफ़लाइन मोड',
+  'topbar.helpTour': 'निर्देशित वॉकथ्रू देखें',
+  'topbar.helpTourSub': 'हर स्क्रीन का सरल 5-चरणीय परिचय',
+  'topbar.helpSetup': 'त्वरित सेटअप गाइड',
+  'topbar.helpSetupSub': 'मार्केटप्लेस, वॉल्ट फ़ोल्डर और स्कैनर चुनें',
+  'topbar.helpShortcuts': 'कीबोर्ड शॉर्टकट',
+  'topbar.helpShortcutsSub': 'त्वरित कुंजियों के लिए कभी भी ? दबाएं',
+  'topbar.helpSupport': 'सहायता और डायग्नोस्टिक्स',
+  'topbar.helpSupportSub': 'मदद दस्तावेज़ और निजी सिस्टम जानकारी',
+
+  // ==========================================
+  // Calm First-Time Walkthrough (Non-Spammy)
+  // ==========================================
+  'walkthrough.bannerTitle': 'नए हैं? 1 मिनट का सरल परिचय देखें।',
+  'walkthrough.bannerSub': 'वैकल्पिक गाइड — अभी छोड़ें और बाद में सहायता (?) से कभी भी खोलें।',
+  'walkthrough.bannerStart': 'टूर शुरू करें',
+  'walkthrough.bannerSetup': 'त्वरित सेटअप',
+  'walkthrough.bannerDismiss': 'अभी नहीं',
+  'walkthrough.stepCounter': 'चरण {current} / {total}',
+  'walkthrough.back': 'पीछे',
+  'walkthrough.next': 'आगे',
+  'walkthrough.finish': 'पूर्ण',
+  'walkthrough.skip': 'टूर बंद करें',
+  'walkthrough.openSetupAfter': '3-चरणीय सेटअप खोलें',
+  'walkthrough.step1Title': 'आपका दैनिक होम स्क्रीन',
+  'walkthrough.step1Body':
+    'आज के लेबल, पैकिंग वीडियो और आने वाली रिटर्न क्लेम समय-सीमा एक ही शांत जगह पर देखें।',
+  'walkthrough.step2Title': 'कुछ सेकंड में लेबल क्रॉप करें',
+  'walkthrough.step2Body':
+    '4×6 थर्मल शीट बनाने, SKU छापने और पिकलिस्ट प्रिंट करने के लिए मार्केटप्लेस PDF यहां डालें।',
+  'walkthrough.step3Title': 'हैंड्स-फ़्री वीडियो सबूत',
+  'walkthrough.step3Body':
+    'लाइव IST समय के साथ अनकट वीडियो शुरू करने के लिए AWB बारकोड स्कैन करें। अगला स्कैन अपने-आप सेव करके आगे बढ़ता है।',
+  'walkthrough.step4Title': 'रिटर्न क्लेम की समय-सीमा ट्रैक करें',
+  'walkthrough.step4Body':
+    'खराब रिटर्न को फ़्लैग करें, समय-सीमा देखें और एक क्लिक में तैयार क्लेम किट बनाएं।',
+  'walkthrough.step5Title': 'आपके कंप्यूटर पर निजी संग्रहण',
+  'walkthrough.step5Body':
+    'आपके वीडियो और लेबल केवल इसी कंप्यूटर पर रहते हैं। यह टूर सहायता (?) बटन से कभी भी फिर देखा जा सकता है।',
+
+  // ==========================================
+  // Keyboard Shortcuts Cheat Sheet
+  // ==========================================
+  'shortcuts.title': 'कीबोर्ड शॉर्टकट',
+  'shortcuts.subtitle': 'पैकिंग, खोज और क्लेम में बिना माउस तेज़ी से काम करें।',
+  'shortcuts.groupGlobal': 'हर जगह',
+  'shortcuts.groupNavigate': 'त्वरित नेविगेशन (पहले G, फिर कुंजी दबाएं)',
+  'shortcuts.groupRecorder': 'पैकिंग और अनबॉक्सिंग स्टेशन',
+  'shortcuts.searchEvidence': 'सबूत और क्लेम खोजें (AWB / SKU / ऑर्डर)',
+  'shortcuts.commandPalette': 'कमांड पैलेट खोलें',
+  'shortcuts.openShortcuts': 'कीबोर्ड शॉर्टकट दिखाएं',
+  'shortcuts.closeModal': 'खुला डायलॉग या टूर बंद करें',
+  'shortcuts.goOverview': 'अवलोकन पर जाएं',
+  'shortcuts.goLabels': 'स्मार्ट लेबल्स पर जाएं',
+  'shortcuts.goRecorder': 'पैकिंग और अनबॉक्सिंग पर जाएं',
+  'shortcuts.goClaims': 'क्लेम रडार पर जाएं',
+  'shortcuts.goVault': 'सबूत वॉल्ट पर जाएं',
+  'shortcuts.goSettings': 'सेटिंग्स पर जाएं',
+  'shortcuts.flagReturn': 'रिकॉर्डर में खराब रिटर्न फ़्लैग करें',
+  'shortcuts.checklistSteps': 'रिटर्न अनबॉक्सिंग चेकलिस्ट चरण चुनें',
+
+  // ==========================================
+  // SHA-256 Offline Proof Verifier (/verify)
+  // ==========================================
+  'verify.title': 'सबूत की प्रामाणिकता जाँचें',
+  'verify.subtitle':
+    'किसी भी पैकिंग या रिटर्न अनबॉक्सिंग वीडियो को उसके SHA-256 फ़िंगरप्रिंट से जाँचें — 100% ऑफ़लाइन, बिना अपलोड किए।',
+  'verify.badge.zeroUpload': 'ज़ीरो अपलोड',
+  'verify.privacyNote': 'फ़ाइलें आपके ब्राउज़र में ही जाँची जाती हैं और इस डिवाइस से बाहर नहीं जातीं।',
+  'verify.disabledNotice': 'ऑफ़लाइन SHA-256 सत्यापन फ़ीचर फ़्लैग से बंद है।',
+  'verify.dropTitle': 'अपना वीडियो और Verification_Cert JSON यहाँ ड्रॉप करें',
+  'verify.dropHint': 'या नीचे से फ़ाइल चुनें, या 64-अक्षर का SHA-256 हैश पेस्ट करें।',
+  'verify.pickVideo': 'वीडियो चुनें',
+  'verify.pickCert': 'प्रमाणपत्र (.json) चुनें',
+  'verify.expectedHashLabel': 'अपेक्षित SHA-256 फ़िंगरप्रिंट',
+  'verify.expectedHashPlaceholder': '64-अक्षर का हेक्स हैश पेस्ट करें या Verification_Cert JSON लोड करें',
+  'verify.runButton': 'प्रामाणिकता जाँचें',
+  'verify.checking': 'SHA-256 गणना जारी है…',
+  'verify.status.certLoaded': 'प्रमाणपत्र लोड हो गया',
+  'verify.error.invalidCert':
+    'यह प्रमाणपत्र फ़ाइल नहीं पढ़ी जा सकी। SABOOT से एक्सपोर्ट किया गया सही Verification_Cert_*.json चुनें।',
+  'verify.error.missingVideo':
+    'कृपया पहले वीडियो फ़ाइल चुनें ताकि उसका SHA-256 फ़िंगरप्रिंट निकाला जा सके।',
+  'verify.error.invalidHash':
+    'सही 64-अक्षर का SHA-256 हैश दर्ज करें या प्रमाणपत्र JSON चुनें।',
+  'verify.error.verifyFailed':
+    'चुनी गई वीडियो फ़ाइल नहीं पढ़ी जा सकी। कृपया इसे अपने डिस्क से दोबारा चुनें।',
+  'verify.result.authentic': 'असली और सुरक्षित',
+  'verify.result.authenticDesc':
+    'SHA-256 फ़िंगरप्रिंट बिल्कुल मेल खाता है। इस वीडियो को संपादित, काटा या बदला नहीं गया है।',
+  'verify.result.tampered': 'मिलान नहीं हुआ — संभावित बदलाव',
+  'verify.result.tamperedDesc':
+    'वीडियो का फ़िंगरप्रिंट या आकार अपेक्षित मान से मेल नहीं खाता। कृपया मूल अनएडिटेड फ़ाइल चुनें।',
+
+  // ==========================================
+  // Claim Pre-Flight Quality Audit
+  // ==========================================
+  'claimKit.preflight.title': 'प्री-फ़्लाइट सबूत तैयारी जाँच',
+
+  // ==========================================
+  // Command Barcodes Sheet (Hands-Free Control)
+  // ==========================================
+  'commands.toolbarButton': 'कमांड शीट',
+  'commands.sheetTitle': 'पैकिंग स्टेशन कमांड बारकोड',
+  'commands.sheetSubtitle':
+    'इस शीट को प्रिंट और लेमिनेट करें और केवल स्कैनर गन से रिकॉर्डर नियंत्रित करें।',
+  'commands.printTip': 'पैकिंग के दौरान नीचे कोई भी बारकोड स्कैन करें — माउस या कीबोर्ड की ज़रूरत नहीं।',
+  'commands.printButton': 'शीट प्रिंट करें',
+  'commands.dispatch.label': 'डिस्पैच मोड में जाएँ',
+  'commands.dispatch.hint': 'आउटबाउंड पैकिंग रिकॉर्डिंग मोड सेट करता है',
+  'commands.return.label': 'रिटर्न अनबॉक्सिंग मोड में जाएँ',
+  'commands.return.hint': 'गाइडेड रिटर्न चेकलिस्ट मोड खोलता है',
+  'commands.stop.label': 'रिकॉर्डिंग रोकें और सेव करें',
+  'commands.stop.hint': 'वर्तमान क्लिप को सेव और हैश करता है',
+  'commands.flagDamaged.label': 'फ़्लैग: टूटा हुआ (Damaged)',
+  'commands.flagDamaged.hint': 'पार्सल को डैमेज्ड रिटर्न चिह्नित करता है',
+  'commands.flagEmpty.label': 'फ़्लैग: खाली पैकेट (Empty)',
+  'commands.flagEmpty.hint': 'पार्सल को खाली बॉक्स चिह्नित करता है',
+  'commands.flagWrong.label': 'फ़्लैग: गलत / बदला सामान',
+  'commands.flagWrong.hint': 'पार्सल को गलत आइटम चिह्नित करता है',
+  'commands.flagUsed.label': 'फ़्लैग: इस्तेमाल किया हुआ',
+  'commands.flagUsed.hint': 'पार्सल को पुराना/उपयोग किया चिह्नित करता है',
+  'commands.retake.label': 'इसी AWB की दोबारा रिकॉर्डिंग',
+  'commands.retake.hint': 'Take 1 सेव करके उसी AWB के लिए Take 2 शुरू करता है',
+  'commands.toast.dispatchMode': 'डिस्पैच मोड सक्रिय',
+  'commands.toast.returnMode': 'रिटर्न अनबॉक्सिंग मोड सक्रिय',
+  'commands.toast.flagged': 'कमांड बारकोड से पार्सल फ़्लैग हुआ',
+
+  // ==========================================
+  // Dual-Camera PiP Overlay
+  // ==========================================
+  'recorder.pip.selectLabel': 'दूसरा कैमरा चुनें (PiP)',
+  'recorder.pip.offOption': 'कैमरा 2: बंद',
+  'recorder.pip.connected': 'ड्यूल-कैमरा PiP सक्रिय',
+  'recorder.pip.failed':
+    'दूसरा कैमरा नहीं खुल सका। जाँचें कि कोई अन्य ऐप इसका उपयोग तो नहीं कर रहा।',
+
+  // ==========================================
+  // SmartLabel Pro Pack
+  // ==========================================
+  'smartLabel.duplicates.title': 'इस बैच में {count} डुप्लीकेट AWB मिले:',
+  'smartLabel.duplicates.hint': 'प्रिंट करने से पहले जाँच लें ताकि लेबल बर्बाद या डबल-डिस्पैच न हो।',
+  'smartLabel.invoiceMode.label': 'GST टैक्स इनवॉइस विकल्प',
+  'smartLabel.invoiceMode.remove': 'इनवॉइस हटाएँ (थर्मल रोल बचत)',
+  'smartLabel.invoiceMode.keepAfter': 'हर लेबल के तुरंत बाद पूरा पेज रखें',
+  'smartLabel.invoiceMode.groupEnd': 'सभी पूरे पेज PDF के अंत में जोड़ें',
+  'smartLabel.customCrop.label': 'कस्टम रोल साइज (mm)',
+  'smartLabel.customCrop.enable': 'कस्टम उपयोग करें',
+  'smartLabel.customCrop.widthMm': 'चौड़ाई (mm)',
+  'smartLabel.customCrop.heightMm': 'ऊँचाई (mm)',
+  'smartLabel.directPrint': 'सीधे प्रिंट करें',
+
+  // ==========================================
+  // Local Storage Protection & Station Health
+  // ==========================================
+  'storage.healthTitle': 'स्थानीय सबूत सुरक्षा',
+  'storage.healthSub': 'ब्राउज़र डिस्क स्थान जांचें और डेटा को स्वतः हटने से सुरक्षित रखें।',
+  'storage.protected': 'स्वतः हटने से सुरक्षित',
+  'storage.notProtected': 'अभी लॉक नहीं है',
+  'storage.unsupported': 'ब्राउज़र सुरक्षा स्वयं संभालता है',
+  'storage.protectButton': 'स्टोरेज लॉक करें',
+  'storage.protectGrantedToast': 'स्थानीय स्टोरेज अब ब्राउज़र की स्वतः सफ़ाई से सुरक्षित है।',
+  'storage.protectDeniedToast':
+    'ब्राउज़र ने सामान्य मोड रखा है। अधिक सुरक्षा के लिए ऐप को इंस्टॉल या बुकमार्क करें।',
+  'storage.protectUnsupportedToast':
+    'आपका ब्राउज़र मैनुअल स्टोरेज लॉक का समर्थन नहीं करता। वीडियो को डिस्क वॉल्ट फ़ोल्डर में सहेजें।',
+  'storage.usageLabel': '{quota} में से {used} उपयोग हुआ',
+  'storage.usageUnknown': 'इस ब्राउज़र में डिस्क अनुमान उपलब्ध नहीं है',
+  'storage.offlineReady': 'ऑफ़लाइन ऐप तैयार है',
+  'storage.offlinePending': 'ऑनलाइन मोड (ऑफ़लाइन उपयोग के लिए ऐप इंस्टॉल करें)',
+  'storage.permissionNeededTitle': 'फ़ोल्डर अनुमति की पुनः पुष्टि आवश्यक है',
+  'storage.permissionNeededBody':
+    'रीस्टार्ट के बाद ब्राउज़र ने सीधा लिखना रोक दिया है। डिस्क पर सहेजने के लिए वॉल्ट फ़ोल्डर दोबारा जोड़ें।',
+  'storage.reconnectButton': 'फ़ोल्डर दोबारा जोड़ें',
+  'storage.refreshButton': 'जांच ताज़ा करें',
+  'footer.moneyLedger': 'मनी लेजर',
+  'footer.verifyProof': 'सबूत जांचें',
+  'footer.takeTour': '1-मिनट टूर देखें',
+
+  // ==========================================
+  // Phase 2: Forensics (Scale, Seal, IMEI/Serial)
+  // ==========================================
+  'forensics.title': 'फ़ॉरेंसिक कैप्चर विवरण',
+  'forensics.weightLabel': 'पार्सल वजन (ग्राम)',
+  'forensics.scaleConnect': 'USB काँटा जोड़ें',
+  'forensics.scaleDisconnect': 'काँटा हटाएँ',
+  'forensics.scaleConnected': 'USB वेइंग स्केल जुड़ गया',
+  'forensics.scaleUnsupported':
+    'इस ब्राउज़र में Web Serial उपलब्ध नहीं है। Chrome/Edge उपयोग करें या वजन मैन्युअली लिखें।',
+  'forensics.scaleError': 'वेइंग स्केल त्रुटि',
+  'forensics.sealLabel': 'सिक्योरिटी बैग / टैगलूप सील ID',
+  'forensics.itemScanLabel': 'आइटम / SKU / IMEI स्कैन',
+  'forensics.duplicateSerial': 'यह IMEI या सीरियल नंबर इस पार्सल में पहले ही स्कैन हो चुका है।',
+  'forensics.operatorLabel': 'सक्रिय ऑपरेटर',
+  'forensics.operatorNone': 'अचयनित',
+
+  // ==========================================
+  // Phase 2: Courier Handover Custody Proof PDF
+  // ==========================================
+  'custody.openButton': 'हैंडओवर कस्टडी PDF',
+  'custody.title': 'कूरियर हैंडओवर कस्टडी प्रूफ़',
+  'custody.subtitle':
+    'पिकअप एजेंट विवरण, डिजिटल हस्ताक्षर और वैकल्पिक फोटो से ट्रांजिट कस्टडी साबित करें।',
+  'custody.courier': 'कूरियर पार्टनर',
+  'custody.agentName': 'पिकअप एजेंट का नाम',
+  'custody.agentPhone': 'एजेंट फ़ोन नंबर',
+  'custody.agentId': 'बैज / ID कोड',
+  'custody.signatureLabel': 'पिकअप एजेंट के डिजिटल हस्ताक्षर',
+  'custody.photoButton': 'एजेंट फोटो जोड़ें (PNG)',
+  'custody.notesPlaceholder': 'वैकल्पिक हैंडओवर नोट्स…',
+  'custody.generateButton': 'कस्टडी PDF डाउनलोड करें',
+  'custody.status.generated': 'कस्टडी प्रूफ़ PDF सेव हो गई',
+  'custody.error.noLabels': 'चुने गए कूरियर के लिए कोई लेबल उपलब्ध नहीं है।',
+  'custody.error.photoFailed': 'फोटो पढ़ी नहीं जा सकी। दूसरी PNG इमेज चुनें।',
+  'custody.error.generateFailed': 'कस्टडी प्रूफ़ PDF नहीं बन सकी।',
+
+  // ==========================================
+  // Phase 2: Local Operator Profiles & Shift KPIs
+  // ==========================================
+  'operators.title': 'ऑपरेटर और शिफ़्ट KPIs',
+  'operators.profilesCount': 'प्रोफ़ाइल',
+  'operators.namePlaceholder': 'पैकर / सुपरवाइज़र का नाम',
+  'operators.roleOperator': 'ऑपरेटर',
+  'operators.roleSupervisor': 'सुपरवाइज़र',
+  'operators.pinPlaceholder': '4-6 अंक का PIN',
+  'operators.addButton': 'प्रोफ़ाइल जोड़ें',
+  'operators.status.added': 'स्थानीय ऑपरेटर प्रोफ़ाइल सेव हो गई',
+  'operators.error.invalid': 'ऑपरेटर प्रोफ़ाइल नहीं जोड़ी जा सकी',
+  'operators.col.name': 'ऑपरेटर',
+  'operators.col.parcels': 'पार्सल',
+  'operators.col.avgSec': 'औसत समय',
+  'operators.col.flagged': 'फ़्लैग्ड',
+  'operators.col.claimRate': 'क्लेम दर',
+  'operators.col.reviewPending': 'ऑडिट लंबित',
+
+  // ==========================================
+  // Phase 3: Command Center (Reconcile, Risk, D2C Import, Escalation)
+  // ==========================================
+  'phase3.title': 'सेलर कमांड सेंटर',
+  'phase3.subtitle':
+    'स्थानीय सेटलमेंट ऑडिट, SKU/कूरियर जोखिम विश्लेषण और D2C CSV इम्पोर्ट — बिना क्लाउड या बैंक लॉगिन के।',
+  'phase3.tab.reconcile': 'सेटलमेंट ऑडिट',
+  'phase3.tab.risk': 'जोखिम विश्लेषण',
+  'phase3.tab.import': 'D2C CSV इम्पोर्ट',
+  'phase3.reconcile.uploadTitle': 'मार्केटप्लेस सेटलमेंट CSV चुनें',
+  'phase3.reconcile.uploadHint':
+    'अदत्त डिस्पैच, गायब RTO, कम भुगतान और नेगेटिव कटौती को अपने कंप्यूटर पर खोजें।',
+  'phase3.reconcile.uploadButton': 'सेटलमेंट CSV जाँचें',
+  'phase3.reconcile.noRows': 'इस CSV में कोई वैध सेटलमेंट पंक्ति नहीं मिली।',
+  'phase3.reconcile.done': 'सेटलमेंट ऑडिट पूर्ण',
+  'phase3.reconcile.error': 'सेटलमेंट CSV नहीं पढ़ी जा सकी। फ़ाइल एन्कोडिंग जाँचकर फिर प्रयास करें।',
+  'phase3.reconcile.alreadyClaimed': 'यह AWB पहले ही ClaimRadar में मौजूद है।',
+  'phase3.reconcile.pushed': 'ClaimRadar में जोड़ा गया',
+  'phase3.reconcile.pushError': 'यह अंतर ClaimRadar में नहीं जोड़ा जा सका।',
+  'phase3.risk.skuTitle': 'अधिक रिटर्न / क्लेम वाले SKUs',
+  'phase3.risk.courierTitle': 'कूरियर क्षति व हानि लीडरबोर्ड',
+  'phase3.risk.empty': 'अभी कोई क्लेम दर्ज नहीं है — विश्लेषण आपके अपने डेटा से अपने-आप बनता है।',
+  'phase3.import.uploadTitle': 'Shopify / WooCommerce / Shiprocket CSV इम्पोर्ट करें',
+  'phase3.import.uploadHint':
+    'तुरंत AWB बारकोड मैचिंग के लिए ऑर्डर सीधे स्थानीय IndexedDB मेमोरी में लोड करें।',
+  'phase3.import.uploadButton': 'ऑर्डर CSV इम्पोर्ट करें',
+  'phase3.import.done': 'D2C ऑर्डर इम्पोर्ट हुए',
+  'phase3.import.noRows': 'इस CSV में कोई वैध ऑर्डर पंक्ति नहीं मिली।',
+  'phase3.import.error': 'ऑर्डर CSV नहीं पढ़ी जा सकी। हेडर जाँचकर फिर प्रयास करें।',
+  'escalation.label': 'एस्केलेशन लैडर',
+  'escalation.whatsapp': 'WhatsApp प्रूफ़ कॉपी करें',
+
+  // ==========================================
+  // Phase 4: Voice TTS, Cancel Watchlist, 6-Angle, P&L, Volumetric, Stepper
+  // ==========================================
+  'voice.toggleLabel': 'वॉइस कॉलआउट चालू या बंद करें',
+  'voice.on': 'वॉइस चालू',
+  'voice.off': 'वॉइस बंद',
+  'cancelWatch.toolbarButton': 'कैंसल वॉचलिस्ट',
+  'cancelWatch.bannerTitle': 'शिप न करें — ऑर्डर रद्द / होल्ड पर है',
+  'cancelWatch.title': 'पोस्ट-प्रिंट कैंसिलेशन वॉचलिस्ट',
+  'cancelWatch.subtitle':
+    'लेबल प्रिंट के बाद रद्द हुए ऑर्डर शिप होने से रोकने के लिए AWB पेस्ट करें या CSV अपलोड करें।',
+  'cancelWatch.placeholder': 'AWB पेस्ट करें (प्रति लाइन एक या कॉमा से अलग) या AWB कॉलम वाली CSV…',
+  'cancelWatch.uploadCsv': 'कैंसल CSV अपलोड करें',
+  'cancelWatch.addButton': 'वॉचलिस्ट में जोड़ें',
+  'cancelWatch.activeList': 'सक्रिय होल्ड / रद्द AWBs',
+  'cancelWatch.none': 'अभी कोई रद्द AWB वॉचलिस्ट में नहीं है।',
+  'cancelWatch.empty': 'कम से कम एक वैध AWB पेस्ट करें या CSV अपलोड करें।',
+  'cancelWatch.added': 'वॉचलिस्ट अपडेट हुई',
+  'sixAngle.toolbarButton': '6-एंगल फोटो',
+  'sixAngle.title': '6-एंगल गाइडेड फोटो प्रूफ़',
+  'sixAngle.subtitle':
+    'आगे, पीछे, बाएँ, दाएँ, ऊपर और नीचे की फोटो लेकर एक 3×2 प्रूफ़ शीट PNG बनाएं।',
+  'sixAngle.exportButton': '3×2 शीट PNG डाउनलोड करें',
+  'sixAngle.empty': 'एक्सपोर्ट से पहले कम से कम एक फोटो जोड़ें।',
+  'sixAngle.failed': 'इस ब्राउज़र में प्रूफ़ शीट नहीं बनाई जा सकी।',
+  'sixAngle.exported': '6-एंगल प्रूफ़ शीट डाउनलोड हुई',
+  'pnl.title': 'SKU लागत (COGS) और शुद्ध लाभ',
+  'pnl.missingSku': 'लागत सेव करने से पहले SKU कोड दर्ज करें।',
+  'pnl.saved': 'SKU लागत प्रोफ़ाइल सेव हुई',
+  'volumetric.title': 'वॉल्यूमेट्रिक वजन ओवरचार्ज जाँच',
+  'volumetric.exportButton': 'वेट डिस्प्यूट PDF डाउनलोड करें',
+  'volumetric.exported': 'वेट डिस्प्यूट साक्ष्य PDF सेव हो गई',
+  'portalStepper.label': 'पोर्टल क्विक कॉपी',
+
+  // ==========================================
+  // Phase 5: Vault Ops (Restock Queue, Rack/Bin Map, RTO Pincodes)
+  // ==========================================
+  'vaultOps.restockTitle': 'रिटर्न रीस्टॉक और क्वारंटाइन',
+  'vaultOps.exportRestockCsv': 'रीस्टॉक शीट CSV डाउनलोड करें',
+  'vaultOps.restockExported': 'रीस्टॉक क्यू CSV एक्सपोर्ट हुई',
+  'vaultOps.binsTitle': 'SKU रैक/बिन और वजन मैप',
+  'vaultOps.binsHint': 'CSV अपलोड करें जिसमें कॉलम हों: SKU, Rack/Bin, Expected Weight (g)।',
+  'vaultOps.binsUpload': 'SKU बिन CSV इम्पोर्ट करें',
+  'vaultOps.binsEmpty': 'कोई वैध SKU पंक्ति नहीं मिली। SKU कॉलम हेडर शामिल करें।',
+  'vaultOps.binsSaved': 'SKU बिन लोकेशन अपडेट हुई',
+  'vaultOps.rtoTitle': 'हाई-RTO पिनकोड वॉचलिस्ट',
+  'vaultOps.rtoEmpty': 'कम से कम एक सही 6-अंक का भारतीय पिनकोड दर्ज करें।',
+  'vaultOps.rtoSaved': 'RTO पिनकोड वॉचलिस्ट अपडेट हुई'
 };

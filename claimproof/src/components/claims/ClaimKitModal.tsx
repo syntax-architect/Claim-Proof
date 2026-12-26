@@ -20,6 +20,10 @@ import {
 } from '../../services/claimKitBuilder';
 import { getPreferredVideoFormat, type PreferredFormat } from '../../services/videoProcessing';
 import { MARKETPLACE_LIMITS } from '../../config/marketplaceLimits';
+import { isFeatureEnabled } from '../../config/featureFlags';
+import { db } from '../../db/schema';
+import { findDispatchEvidence, findReturnEvidence, generateDisputeText } from '../../services/claimEngine';
+import { runClaimPreflightAudit, type ClaimPreflightReport } from '../../services/claimPreflight';
 import type { ClaimItem } from '../../types';
 
 export interface ClaimKitModalProps {
@@ -56,6 +60,7 @@ export function ClaimKitModal({ claim, open, onClose, onSuccess }: ClaimKitModal
     mime: 'video/mp4',
     label: 'MP4'
   });
+  const [preflight, setPreflight] = useState<ClaimPreflightReport | null>(null);
 
   useEffect(() => {
     if (open) {
@@ -63,13 +68,40 @@ export function ClaimKitModal({ claim, open, onClose, onSuccess }: ClaimKitModal
       setResult(null);
       setErrorInfo(null);
       setIsGenerating(false);
+      setPreflight(null);
       setProgress({
         stage: 'gathering',
         percent: 0,
         message: t('claimKit.progress.idle')
       });
+
+      if (claim && isFeatureEnabled('claimPreflightAudit')) {
+        void (async () => {
+          try {
+            const [dispatchRec, returnRec, checklistRows] = await Promise.all([
+              findDispatchEvidence(claim),
+              findReturnEvidence(claim),
+              db.checklistResults.where('awb').equals(claim.awb).toArray()
+            ]);
+            const disputeText = claim.disputeText?.trim()
+              ? claim.disputeText
+              : generateDisputeText(claim, dispatchRec, returnRec);
+            setPreflight(
+              runClaimPreflightAudit({
+                claim,
+                dispatchRec,
+                returnRec,
+                checklistRows,
+                disputeText
+              })
+            );
+          } catch {
+            setPreflight(null);
+          }
+        })();
+      }
     }
-  }, [open]);
+  }, [open, claim]);
 
   // Compute effective target bytes
   const targetSizeBytes = useMemo<number | null>(() => {
@@ -296,6 +328,62 @@ export function ClaimKitModal({ claim, open, onClose, onSuccess }: ClaimKitModal
         {/* Options Form (hidden while generating or after result) */}
         {!isGenerating && !result && (
           <div className="space-y-5">
+            {/* Pre-Flight Quality Audit */}
+            {preflight && (
+              <div
+                className={cn(
+                  'rounded-xl border p-3.5 space-y-2',
+                  preflight.level === 'ready'
+                    ? 'border-success-500/30 bg-success-500/5'
+                    : preflight.level === 'review'
+                      ? 'border-warn-500/30 bg-warn-500/5'
+                      : 'border-danger-500/30 bg-danger-500/5'
+                )}
+                data-testid="claim-preflight-panel"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-slate-200">
+                    <Shield className="h-4 w-4 text-proof-400" />
+                    <span>{t('claimKit.preflight.title')}</span>
+                  </div>
+                  <Badge
+                    tone={
+                      preflight.level === 'ready'
+                        ? 'proof'
+                        : preflight.level === 'review'
+                          ? 'warn'
+                          : 'danger'
+                    }
+                  >
+                    {preflight.score}/100 · {preflight.passCount}/{preflight.totalChecks}
+                  </Badge>
+                </div>
+                <div className="space-y-1.5">
+                  {preflight.checks.map((chk) => (
+                    <div key={chk.id} className="text-[11px] leading-snug text-slate-300">
+                      <span
+                        className={cn(
+                          'mr-1.5 font-bold',
+                          chk.status === 'pass'
+                            ? 'text-success-400'
+                            : chk.status === 'warn'
+                              ? 'text-warn-400'
+                              : 'text-danger-400'
+                        )}
+                      >
+                        {chk.status === 'pass' ? '✓' : chk.status === 'warn' ? '!' : '×'}
+                      </span>
+                      <span className="font-semibold text-slate-200">{chk.label}:</span>{' '}
+                      <span>{chk.detail}</span>
+                      {chk.nextStep && (
+                        <div className="ml-4 text-slate-400">→ {chk.nextStep}</div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* Target Video Size Preset */}
             <div className="space-y-2.5">
               <div className="flex items-center justify-between">

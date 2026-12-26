@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { BRAND } from '../../config/brand';
 import {
+  AlertTriangle,
   ArrowRight,
   CheckCircle2,
   Crop,
@@ -9,6 +10,7 @@ import {
   Grid2x2,
   Layers,
   ListChecks,
+  Printer,
   RefreshCw,
   Ruler,
   Search,
@@ -21,10 +23,14 @@ import {
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/schema';
 import {
+  findDuplicateAwbs,
   processLabelFiles,
   type CropOptions,
   type ProgressFn
 } from '../../services/pdfLabelProcessor';
+import { isFeatureEnabled } from '../../config/featureFlags';
+import { useI18n } from '../../lib/i18n';
+import { HandoverCustodyModal } from './HandoverCustodyModal';
 import { saveLabelBatch } from '../../services/labelDataStore';
 import {
   addLabelsCropped,
@@ -51,7 +57,7 @@ import {
   Toggle,
   useToast
 } from '../ui';
-import type { CourierPartner, CropPreset, ExtractedLabel } from '../../types';
+import type { CourierPartner, CropPreset, ExtractedLabel, InvoiceMode } from '../../types';
 import { useLicense } from '../../services/licenseService';
 
 type Stage = 'drop' | 'parsing' | 'review' | 'exporting' | 'done' | 'error';
@@ -119,7 +125,11 @@ const COURIER_TONE: Partial<
 };
 
 export function SmartLabelWorkbench() {
+  const { t } = useI18n();
   const { openPaywall } = usePaywall();
+  const proPackEnabled = isFeatureEnabled('smartLabelProPack');
+  const custodyEnabled = isFeatureEnabled('handoverCustodyPdf');
+  const [custodyOpen, setCustodyOpen] = useState(false);
   const toast = useToast();
   const license = useLicense();
   const usage = useLiveQuery(() => getTodayUsage(), []);
@@ -145,7 +155,9 @@ export function SmartLabelWorkbench() {
     stampSku: true,
     multiQtyGuard: true,
     valmoPlusAsValmo: false,
-    withManifest: true
+    withManifest: true,
+    invoiceMode: 'remove',
+    customSizeMm: { widthMm: 76, heightMm: 102 }
   });
 
   const inputRef = useRef<HTMLInputElement>(null);
@@ -312,6 +324,42 @@ export function SmartLabelWorkbench() {
   }, [displayLabels]);
 
   const multiQtyCount = useMemo(() => labels.filter((l) => l.qty > 1).length, [labels]);
+  const duplicateAwbs = useMemo(
+    () => (proPackEnabled ? findDuplicateAwbs(labels) : []),
+    [labels, proPackEnabled]
+  );
+
+  const handleDirectPrint = useCallback(() => {
+    if (!doneInfo) return;
+    try {
+      const blob = new Blob([doneInfo.bytes as BlobPart], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+      const iframe = document.createElement('iframe');
+      iframe.style.position = 'fixed';
+      iframe.style.width = '0';
+      iframe.style.height = '0';
+      iframe.style.border = '0';
+      iframe.src = url;
+      iframe.onload = () => {
+        try {
+          iframe.contentWindow?.focus();
+          iframe.contentWindow?.print();
+        } catch {
+          downloadBlob(blob, doneInfo.fileName);
+        }
+        setTimeout(() => {
+          URL.revokeObjectURL(url);
+          iframe.remove();
+        }, 60_000);
+      };
+      document.body.appendChild(iframe);
+    } catch {
+      downloadBlob(
+        new Blob([doneInfo.bytes as BlobPart], { type: 'application/pdf' }),
+        doneInfo.fileName
+      );
+    }
+  }, [doneInfo]);
 
   async function runExport() {
     if (labels.length === 0) return;
@@ -558,6 +606,24 @@ export function SmartLabelWorkbench() {
 
       {stage === 'review' && labels.length > 0 && (
         <div className="space-y-5">
+          {duplicateAwbs.length > 0 && (
+            <div
+              className="glass-soft flex flex-wrap items-center gap-2.5 border-warn-500/40 bg-warn-500/10 px-4 py-3 text-xs text-warn-200"
+              data-testid="duplicate-awb-warning"
+            >
+              <AlertTriangle className="h-4 w-4 shrink-0 text-warn-400" />
+              <span>
+                <strong>
+                  {t('smartLabel.duplicates.title', { count: String(duplicateAwbs.length) })}
+                </strong>{' '}
+                {duplicateAwbs
+                  .slice(0, 5)
+                  .map((d) => `${d.awb} (${d.count}x)`)
+                  .join(', ')}
+                {duplicateAwbs.length > 5 ? '…' : ''} — {t('smartLabel.duplicates.hint')}
+              </span>
+            </div>
+          )}
           <Stagger className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {[
               { label: 'Labels found', value: labels.length, icon: Layers },
@@ -639,6 +705,103 @@ export function SmartLabelWorkbench() {
                   label="Treat ValmoPlus as Valmo"
                   hint="Group both under one courier handover"
                 />
+
+                {proPackEnabled && (
+                  <div className="space-y-3 border-t border-line pt-3">
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="invoice-mode-select"
+                        className="block text-xs font-semibold text-slate-200"
+                      >
+                        {t('smartLabel.invoiceMode.label')}
+                      </label>
+                      <select
+                        id="invoice-mode-select"
+                        value={options.invoiceMode ?? 'remove'}
+                        onChange={(e) =>
+                          setOptions((o) => ({
+                            ...o,
+                            invoiceMode: e.target.value as InvoiceMode
+                          }))
+                        }
+                        className="w-full rounded-lg border border-line bg-ink-900 px-2.5 py-2 text-xs text-slate-200 focus:border-proof-400 focus:outline-none"
+                      >
+                        <option value="remove">{t('smartLabel.invoiceMode.remove')}</option>
+                        <option value="keep_after">{t('smartLabel.invoiceMode.keepAfter')}</option>
+                        <option value="group_end">{t('smartLabel.invoiceMode.groupEnd')}</option>
+                      </select>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold text-slate-200">
+                          {t('smartLabel.customCrop.label')}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setOptions((o) => ({
+                              ...o,
+                              preset: o.preset === 'custom' ? '4x6' : 'custom'
+                            }))
+                          }
+                          className={cn(
+                            'rounded-md border px-2 py-0.5 text-[10px] font-semibold transition-colors',
+                            options.preset === 'custom'
+                              ? 'border-proof-400 bg-proof-500/20 text-proof-300'
+                              : 'border-line bg-ink-850 text-slate-400 hover:text-slate-200'
+                          )}
+                        >
+                          {options.preset === 'custom'
+                            ? t('common.active')
+                            : t('smartLabel.customCrop.enable')}
+                        </button>
+                      </div>
+                      {options.preset === 'custom' && (
+                        <div className="grid grid-cols-2 gap-2">
+                          <label className="text-[10px] text-slate-400">
+                            {t('smartLabel.customCrop.widthMm')}
+                            <input
+                              type="number"
+                              min={50}
+                              max={297}
+                              value={options.customSizeMm?.widthMm ?? 76}
+                              onChange={(e) =>
+                                setOptions((o) => ({
+                                  ...o,
+                                  customSizeMm: {
+                                    widthMm: Number(e.target.value) || 76,
+                                    heightMm: o.customSizeMm?.heightMm ?? 102
+                                  }
+                                }))
+                              }
+                              className="mt-1 w-full rounded-lg border border-line bg-ink-900 px-2 py-1 text-xs text-slate-100"
+                            />
+                          </label>
+                          <label className="text-[10px] text-slate-400">
+                            {t('smartLabel.customCrop.heightMm')}
+                            <input
+                              type="number"
+                              min={50}
+                              max={420}
+                              value={options.customSizeMm?.heightMm ?? 102}
+                              onChange={(e) =>
+                                setOptions((o) => ({
+                                  ...o,
+                                  customSizeMm: {
+                                    widthMm: o.customSizeMm?.widthMm ?? 76,
+                                    heightMm: Number(e.target.value) || 102
+                                  }
+                                }))
+                              }
+                              className="mt-1 w-full rounded-lg border border-line bg-ink-900 px-2 py-1 text-xs text-slate-100"
+                            />
+                          </label>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
               <Button
                 variant="primary"
@@ -649,6 +812,18 @@ export function SmartLabelWorkbench() {
               >
                 Crop &amp; export {labels.length} labels
               </Button>
+              {custodyEnabled && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={FileText}
+                  className="w-full"
+                  onClick={() => setCustodyOpen(true)}
+                  data-testid="open-custody-modal-btn"
+                >
+                  {t('custody.openButton')}
+                </Button>
+              )}
               <button
                 type="button"
                 onClick={reset}
@@ -805,6 +980,17 @@ export function SmartLabelWorkbench() {
               It will auto-match these {doneInfo.count} AWBs during packing.
             </div>
             <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+              {proPackEnabled && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={Printer}
+                  onClick={handleDirectPrint}
+                  data-testid="smartlabel-direct-print-btn"
+                >
+                  {t('smartLabel.directPrint')}
+                </Button>
+              )}
               <Button
                 variant="secondary"
                 size="sm"
@@ -829,6 +1015,11 @@ export function SmartLabelWorkbench() {
           </div>
         </Card>
       )}
+      <HandoverCustodyModal
+        open={custodyOpen}
+        onClose={() => setCustodyOpen(false)}
+        labels={labels}
+      />
     </div>
   );
 }

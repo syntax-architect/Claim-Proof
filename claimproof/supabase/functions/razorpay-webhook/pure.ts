@@ -91,6 +91,20 @@ export const b64url = (bytes: Uint8Array): string => {
 };
 
 /**
+ * Cryptographically random JWT ID (jti) — compatible with Deno and Node.js >= 19.
+ */
+function randomJti(prefix: string): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `${prefix}_${crypto.randomUUID().replace(/-/g, '')}`;
+  }
+  const bytes = new Uint8Array(12);
+  crypto.getRandomValues(bytes);
+  return `${prefix}_${Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('')}`;
+}
+
+/**
  * Constant-time string equality check to mitigate timing attacks.
  */
 export const timingSafeEqual = (a: string, b: string): boolean => {
@@ -383,7 +397,7 @@ export async function processRazorpayWebhook(
     const customerId = String(subEntity.customer_id || notes.customerId || subId);
 
     const { expiresAtSec, expiresAtIso, renewsAtIso } = calculateSubscriptionExpiry(currentEnd, SUBSCRIPTION_GRACE_PERIOD_DAYS);
-    const jti = `jti_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const jti = randomJti('jti');
 
     const lic = await dbAdapter.upsertLicense({
       subscription_id: subId,
@@ -494,7 +508,7 @@ export async function processRazorpayWebhook(
           renewsAt: currentEnd,
           iat: Math.floor(Date.now() / 1000),
           exp: expiresAtSec,
-          jti: `jti_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+          jti: randomJti('jti')
         },
         options.signingKey,
         { kid }
@@ -644,7 +658,7 @@ export async function processRazorpayWebhook(
 
     const nowMs = Date.now();
     const { expiresAt, exp } = calculateLicenseExpiry(nowMs, LICENSE_DAYS);
-    const jti = `cp_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const jti = randomJti('cp');
 
     const lic = await dbAdapter.upsertLicense({
       plan,

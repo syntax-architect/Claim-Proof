@@ -15,10 +15,12 @@ import {
 } from 'lucide-react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/schema';
-import { formatBytes, formatRupees, truncate } from '../lib/utils';
+import { csvCell, downloadBlob, formatBytes, formatRupees, truncate } from '../lib/utils';
 import { formatIST, formatISTShort } from '../lib/dateUtils';
 import { recordingTypeLabel } from '../lib/claimRules';
 import { photoCollageFileName, vaultSubPath, videoFileName } from '../lib/vaultPaths';
+import { useI18n } from '../lib/i18n';
+import { StorageProtectionCard } from '../components/settings/StorageProtectionCard';
 import { loadRecordingMedia } from '../services/mediaLibrary';
 import {
   connectVault,
@@ -40,6 +42,10 @@ import {
   StaggerItem,
   useToast
 } from '../components/ui';
+import { isFeatureEnabled } from '../config/featureFlags';
+import { OperatorKpiPanel } from '../components/vault/OperatorKpiPanel';
+import { VaultOpsPanel } from '../components/vault/VaultOpsPanel';
+import { buildSessionAuditCsv, buildSessionAuditFileName } from '../services/sessionAuditLog';
 import type { RecordingMeta, StoredOrder } from '../types';
 import { cn } from '../lib/utils';
 
@@ -61,6 +67,16 @@ export function RecordingPlayer({
 
   const resolved = mediaState;
   const loadingMedia = mediaState === undefined;
+
+  // Revoke object URLs when clip changes or player closes to prevent RAM leaks.
+  useEffect(() => {
+    const vUrl = resolved?.videoUrl;
+    const pUrl = resolved?.photoUrl;
+    return () => {
+      if (vUrl) URL.revokeObjectURL(vUrl);
+      if (pUrl) URL.revokeObjectURL(pUrl);
+    };
+  }, [resolved?.videoUrl, resolved?.photoUrl]);
 
   if (!recording) return null;
 
@@ -188,6 +204,7 @@ export function RecordingPlayer({
 
 export default function VaultPage() {
   const toast = useToast();
+  const { t } = useI18n();
   const [tab, setTab] = useState<'recordings' | 'orders'>('recordings');
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<'all' | 'dispatch' | 'return'>('all');
@@ -280,17 +297,17 @@ export default function VaultPage() {
           o.courier,
           o.marketplace,
           o.invoiceTotal ?? '',
-          `"${o.sourceFile}"`,
+          o.sourceFile,
           o.page
-        ].join(',')
+        ]
+          .map(csvCell)
+          .join(',')
       )
       .join('\n');
-    const blob = new Blob([header + body], { type: 'text/csv' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `saboot_orders_${Date.now()}.csv`;
-    a.click();
-    URL.revokeObjectURL(a.href);
+    downloadBlob(
+      new Blob([header + body], { type: 'text/csv;charset=utf-8' }),
+      `saboot_orders_${Date.now()}.csv`
+    );
     toast.success('CSV exported', `${rows.length} rows`);
   }
 
@@ -341,6 +358,36 @@ export default function VaultPage() {
           </div>
         </Card>
       )}
+
+      {vaultStatus === 'permission' && (
+        <Card className="border-warn-500/40 bg-warn-500/10 p-5">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-warn-500/20 text-warn-300">
+              <FolderArchive className="h-6 w-6" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="font-display text-base font-bold text-white">
+                {t('storage.permissionNeededTitle')}
+              </div>
+              <div className="mt-1 text-xs leading-relaxed text-slate-300">
+                {t('storage.permissionNeededBody')}
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <Button
+                variant="primary"
+                size="sm"
+                icon={FolderArchive}
+                onClick={() => void handleConnectVault()}
+              >
+                {t('storage.reconnectButton')}
+              </Button>
+            </div>
+          </div>
+        </Card>
+      )}
+
+      <StorageProtectionCard compact />
 
       {tab === 'recordings' && (
         <>
@@ -633,6 +680,32 @@ export default function VaultPage() {
               ))}
           </div>
         </Card>
+      )}
+
+      {isFeatureEnabled('operatorProfiles') && <OperatorKpiPanel />}
+
+      <VaultOpsPanel />
+
+      {isFeatureEnabled('sessionAuditLog') && (
+        <div className="flex justify-end">
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={Download}
+            onClick={() => {
+              const rows = recordings ?? [];
+              const csv = buildSessionAuditCsv(rows);
+              downloadBlob(
+                new Blob([csv], { type: 'text/csv;charset=utf-8' }),
+                buildSessionAuditFileName()
+              );
+              toast.success('Audit CSV exported', `${rows.length} recording row(s)`);
+            }}
+            data-testid="export-session-csv-btn"
+          >
+            Export Session Audit CSV
+          </Button>
+        </div>
       )}
 
       <RecordingPlayer recording={selected} onClose={() => setSelected(null)} />

@@ -14,6 +14,8 @@
 import { PDFDocument, PDFPage, rgb, StandardFonts } from 'pdf-lib';
 import { BRAND } from '../config/brand';
 import { formatIST } from '../lib/dateUtils';
+import { compareParcelWeights } from './weighingScale';
+import { compareSealIds } from './packingVerification';
 import type { ChecklistResultRow, ClaimItem, RecordingMeta } from '../types';
 
 export interface ClaimSummaryPdfInput {
@@ -22,6 +24,85 @@ export interface ClaimSummaryPdfInput {
   returnRec?: RecordingMeta | null;
   checklistRows?: ChecklistResultRow[];
   disputeText: string;
+  /** Optional SHA-256 hex digest computed for the dispatch video during Claim Kit build. */
+  dispatchSha256?: string;
+  /** Optional SHA-256 hex digest computed for the return video during Claim Kit build. */
+  returnSha256?: string;
+  /** Optional previous chain hash reference. */
+  prevChainHash?: string;
+}
+
+function hasNonAsciiChars(str: string): boolean {
+  for (let i = 0; i < str.length; i++) {
+    if (str.charCodeAt(i) > 127) return true;
+  }
+  return false;
+}
+
+/**
+ * Renders Unicode text (e.g., Hindi Devanagari + ₹) to a crisp PNG byte buffer
+ * using the browser canvas & bundled Noto Sans Devanagari font so PDFs never
+ * lose non-ASCII scripts without adding fontkit (~500 KB) to the bundle.
+ * Returns null in headless Node/jsdom environments where 2D canvas is unavailable.
+ */
+async function renderUnicodeBlockPng(
+  text: string,
+  maxWidthPx: number
+): Promise<{ pngBytes: Uint8Array; widthPx: number; heightPx: number } | null> {
+  if (typeof document === 'undefined') return null;
+  try {
+    const scale = 2;
+    const fontSize = 11 * scale;
+    const lineHeight = 16 * scale;
+    const padding = 8 * scale;
+    const canvasW = Math.round(maxWidthPx * scale);
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    ctx.font = `${fontSize}px "Noto Sans Devanagari Variable", "Noto Sans Devanagari", sans-serif`;
+    const wrappedLines: string[] = [];
+    for (const rawLine of text.split('\n')) {
+      if (!rawLine.trim()) {
+        wrappedLines.push('');
+        continue;
+      }
+      let cur = '';
+      for (const word of rawLine.split(' ')) {
+        const test = cur ? `${cur} ${word}` : word;
+        if (ctx.measureText(test).width > canvasW - padding * 2 && cur) {
+          wrappedLines.push(cur);
+          cur = word;
+        } else {
+          cur = test;
+        }
+      }
+      if (cur) wrappedLines.push(cur);
+    }
+
+    const canvasH = Math.max(lineHeight + padding * 2, wrappedLines.length * lineHeight + padding * 2);
+    canvas.width = canvasW;
+    canvas.height = canvasH;
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, canvasW, canvasH);
+    ctx.fillStyle = '#15130F';
+    ctx.font = `${fontSize}px "Noto Sans Devanagari Variable", "Noto Sans Devanagari", sans-serif`;
+    ctx.textBaseline = 'top';
+
+    let cy = padding;
+    for (const l of wrappedLines) {
+      if (l) ctx.fillText(l, padding, cy);
+      cy += lineHeight;
+    }
+
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+    if (!blob) return null;
+    const ab = await blob.arrayBuffer();
+    return { pngBytes: new Uint8Array(ab), widthPx: canvasW, heightPx: canvasH };
+  } catch {
+    return null;
+  }
 }
 
 function sanitizePdfText(str: string): string {
@@ -44,7 +125,16 @@ function sanitizePdfText(str: string): string {
 }
 
 export async function generateClaimSummaryPdf(input: ClaimSummaryPdfInput): Promise<Uint8Array> {
-  const { claim, dispatchRec, returnRec, checklistRows = [], disputeText } = input;
+  const {
+    claim,
+    dispatchRec,
+    returnRec,
+    checklistRows = [],
+    disputeText,
+    dispatchSha256,
+    returnSha256,
+    prevChainHash
+  } = input;
 
   const pdfDoc = await PDFDocument.create();
   const helv = await pdfDoc.embedFont(StandardFonts.Helvetica);
@@ -387,7 +477,120 @@ export async function generateClaimSummaryPdf(input: ClaimSummaryPdfInput): Prom
     y -= 10;
   }
 
-  // 6. Complete Dispute Dossier Text
+  // 5a. Weight & Security Bag Seal Forensic Check (when recorded)
+  const weightCmp = compareParcelWeights(dispatchRec?.weightGrams, returnRec?.weightGrams);
+  const sealMatch = compareSealIds(dispatchRec?.sealId, returnRec?.sealId);
+  if (
+    dispatchRec?.weightGrams ||
+    returnRec?.weightGrams ||
+    dispatchRec?.sealId ||
+    returnRec?.sealId
+  ) {
+    checkPageBreak(64);
+    page.drawRectangle({
+      x: margin,
+      y: y - 42,
+      width: contentW,
+      height: 42,
+      color: lightBg,
+      borderColor: weightCmp.status === 'mismatch' || sealMatch === 'mismatch' ? red : goldDark,
+      borderWidth: 0.6
+    });
+    page.drawText(`WEIGHT CHECK: ${weightCmp.message}`, {
+      x: margin + 10,
+      y: y - 16,
+      size: 8.2,
+      font: helvBold,
+      color: weightCmp.status === 'mismatch' ? red : black
+    });
+    page.drawText(
+      `SECURITY SEAL: ${sealMatch.toUpperCase()} (Dispatch: ${dispatchRec?.sealId || '-'} | Return: ${returnRec?.sealId || '-'})` +
+        (dispatchRec?.itemScans?.length
+          ? `  |  Items Scanned: ${dispatchRec.itemScans.length}`
+          : ''),
+      {
+        x: margin + 10,
+        y: y - 31,
+        size: 7.8,
+        font: helv,
+        color: sealMatch === 'mismatch' ? red : slate
+      }
+    );
+    y -= 54;
+  }
+
+  // 5b. Cryptographic SHA-256 Integrity & Verification Chain
+  const effDispatchHash = dispatchSha256 || dispatchRec?.sha256 || '';
+  const effReturnHash = returnSha256 || returnRec?.sha256 || '';
+  const effPrevHash = prevChainHash || dispatchRec?.prevHash || returnRec?.prevHash || '';
+
+  if (effDispatchHash || effReturnHash) {
+    checkPageBreak(88);
+    page.drawText('CRYPTOGRAPHIC INTEGRITY (SHA-256 TAMPER-EVIDENCE SEAL)', {
+      x: margin,
+      y,
+      size: 10.5,
+      font: helvBold,
+      color: darkSlate
+    });
+    y -= 14;
+
+    const hashBoxH = 52 + (effPrevHash ? 12 : 0);
+    page.drawRectangle({
+      x: margin,
+      y: y - hashBoxH,
+      width: contentW,
+      height: hashBoxH,
+      color: lightBg,
+      borderColor: goldDark,
+      borderWidth: 0.6
+    });
+
+    let hy = y - 14;
+    if (effDispatchHash) {
+      page.drawText(`Dispatch SHA-256 : ${effDispatchHash}`, {
+        x: margin + 10,
+        y: hy,
+        size: 6.8,
+        font: mono,
+        color: black
+      });
+      hy -= 12;
+    }
+    if (effReturnHash) {
+      page.drawText(`Return SHA-256   : ${effReturnHash}`, {
+        x: margin + 10,
+        y: hy,
+        size: 6.8,
+        font: mono,
+        color: black
+      });
+      hy -= 12;
+    }
+    if (effPrevHash) {
+      page.drawText(`Prev Chain Hash  : ${effPrevHash}`, {
+        x: margin + 10,
+        y: hy,
+        size: 6.6,
+        font: mono,
+        color: slate
+      });
+      hy -= 12;
+    }
+    page.drawText(
+      'Verify locally with zero uploads: drop video + Verification_Cert JSON at /#/verify.',
+      {
+        x: margin + 10,
+        y: hy,
+        size: 7.2,
+        font: helv,
+        color: slate
+      }
+    );
+    y -= hashBoxH + 14;
+  }
+
+  // 6. Complete Dispute Dossier Text (with Unicode/Devanagari canvas rendering when needed)
   checkPageBreak(120);
   page.drawText('MARKETPLACE DISPUTE DOSSIER LETTER (FORMATTED SUBMISSION)', {
     x: margin,
@@ -398,31 +601,49 @@ export async function generateClaimSummaryPdf(input: ClaimSummaryPdfInput): Prom
   });
   y -= 14;
 
-  const disputeLines = disputeText.split('\n');
-  for (const line of disputeLines) {
-    checkPageBreak(14);
-    if (!line.trim()) {
-      y -= 6;
-      continue;
-    }
+  const unicodeBlock = hasNonAsciiChars(disputeText)
+    ? await renderUnicodeBlockPng(disputeText, contentW)
+    : null;
 
-    // Split line if it exceeds page width
-    const words = line.split(' ');
-    let currentLine = '';
-    for (const w of words) {
-      const testLine = currentLine ? `${currentLine} ${w}` : w;
-      if (helv.widthOfTextAtSize(testLine, 8.5) > contentW - 16) {
+  if (unicodeBlock) {
+    const drawW = contentW;
+    const drawH = (unicodeBlock.heightPx / unicodeBlock.widthPx) * drawW;
+    checkPageBreak(Math.min(drawH, pageH - margin * 2 - 80));
+    const pngImg = await pdfDoc.embedPng(unicodeBlock.pngBytes);
+    page.drawImage(pngImg, {
+      x: margin,
+      y: y - drawH,
+      width: drawW,
+      height: drawH
+    });
+    y -= drawH + 12;
+  } else {
+    const disputeLines = disputeText.split('\n');
+    for (const line of disputeLines) {
+      checkPageBreak(14);
+      if (!line.trim()) {
+        y -= 6;
+        continue;
+      }
+
+      // Split line if it exceeds page width
+      const words = line.split(' ');
+      let currentLine = '';
+      for (const w of words) {
+        const testLine = currentLine ? `${currentLine} ${w}` : w;
+        if (helv.widthOfTextAtSize(testLine, 8.5) > contentW - 16) {
+          page.drawText(currentLine, { x: margin + 8, y, size: 8.5, font: helv, color: black });
+          y -= 11;
+          checkPageBreak(14);
+          currentLine = w;
+        } else {
+          currentLine = testLine;
+        }
+      }
+      if (currentLine) {
         page.drawText(currentLine, { x: margin + 8, y, size: 8.5, font: helv, color: black });
         y -= 11;
-        checkPageBreak(14);
-        currentLine = w;
-      } else {
-        currentLine = testLine;
       }
-    }
-    if (currentLine) {
-      page.drawText(currentLine, { x: margin + 8, y, size: 8.5, font: helv, color: black });
-      y -= 11;
     }
   }
 

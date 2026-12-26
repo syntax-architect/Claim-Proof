@@ -23,16 +23,21 @@ import {
   type WebhookDatabaseAdapter
 } from './pure.ts';
 
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'Cache-Control': 'no-store'
+};
+
 const CORS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, content-type',
+  'Access-Control-Allow-Headers': 'content-type, x-razorpay-signature, x-razorpay-event-id',
   'Access-Control-Allow-Methods': 'POST, OPTIONS'
 };
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { ...CORS, 'Content-Type': 'application/json' }
+    headers: { ...CORS, ...SECURITY_HEADERS, 'Content-Type': 'application/json' }
   });
 
 Deno.serve(async (req: Request): Promise<Response> => {
@@ -78,8 +83,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
           .is('subscription_id', null)
           .eq('status', 'active');
         if (error) {
-          console.warn('[webhook] Could not count manual sales:', error.message);
-          return 20; // fallback to allow if counter unavailable
+          console.error('[webhook] Could not count manual sales (failing closed):', error.message);
+          throw error;
         }
         return count ?? 0;
       },
@@ -186,7 +191,15 @@ Deno.serve(async (req: Request): Promise<Response> => {
     }
 
     const kid = Deno.env.get('LICENSE_JWT_KID') ?? 'cp-dev-1';
-    eventId = req.headers.get('x-razorpay-event-id') ?? `event-${Date.now()}`;
+    const headerEventId = req.headers.get('x-razorpay-event-id')?.trim();
+    if (headerEventId) {
+      eventId = headerEventId;
+    } else {
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
+      eventId = `sha256-${Array.from(new Uint8Array(digest))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('')}`;
+    }
 
     const result = await processRazorpayWebhook(raw, signature, secret, dbAdapter, {
       signingKey: privateJwk,

@@ -359,3 +359,170 @@ The product mark is the **SABOOT Seal**: a champagne-gold postage-stamp silhouet
 ### 5.3 Page Header Pattern
 * `PageHeader` renders the module icon plate, the page title (leading), an optional one-line subtitle, and module identification as a quiet mono tag chip (e.g. `MODULE A`) aligned with the actions. Marketing kicker suffixes (e.g. "FREE FOREVER", "THE PROOF ENGINE") are retired; module IDs A/B/C/D remain the canonical taxonomy from this spec.
 
+### 5.4 Calm Walkthrough, Performance & Ease-of-Use Shell
+* **Non-Blocking First-Time Walkthrough (`src/components/onboarding/WalkthroughGuide.tsx`, flag `calmWalkthrough`):**
+  * First-time users are never interrupted by a fullscreen blocking modal on load. Instead, `OverviewPage` renders an optional, dismissible `WalkthroughBanner` (*"Start tour"*, *"Quick setup"*, *"Maybe later"*).
+  * The 5-step floating `WalkthroughCoachmark` gently guides users across Overview → Smart Labels → Pack & Unbox → ClaimRadar → Vault, persists progress in IndexedDB (`onboarding_state.tourStep`, `tourCompleted`, `tourDismissed`), supports keyboard navigation (`ArrowLeft`/`ArrowRight`/`Escape`), and optionally launches the 3-step setup guide (`OnboardingModal`) at the end.
+  * Anyone (new operators or returning staff) can replay the walkthrough anytime from 4 places: TopBar Help (`?`) menu, Sidebar footer (`Guide & Walkthrough`), Command Palette (`Ctrl+Shift+P`), and Settings (`Walkthrough & setup guide`).
+* **Keyboard Shortcuts & Accessibility (`src/components/shell/KeyboardShortcutsModal.tsx`, flag `keyboardShortcutsSheet`):**
+  * Pressing `?` (outside form fields) or selecting **Keyboard shortcuts** from the Help (`?`) menu opens the categorized shortcuts cheat sheet (`Ctrl+K` Search, `Ctrl+Shift+P` Command palette, `G` + `O/L/R/C/V/S` navigation chords, `F2`/`1–6` Recorder keys).
+  * Includes a keyboard-focusable **Skip to main content** link (`#main-content`) and `aria-current="page"` on active navigation items.
+* **Runtime Speed & Efficiency:**
+  * **Route Prefetching (`src/lib/routePrefetch.ts`, flag `routePrefetch`):** Prefetches module chunks on nav hover/focus and during browser idle time (`requestIdleCallback`).
+  * **On-Demand Modal Splitting:** `OnboardingModal`, `WalkthroughCoachmark`, `CommandPalette`, `GlobalEvidenceSearchModal`, and `KeyboardShortcutsModal` are lazy-loaded via `React.lazy` and mounted only when opened.
+  * **Split Chunks (`vite.config.ts`):** Removed the blanket `pages-main` chunk grouping so Vite emits leaner chunks.
+  * **Isolated Live Clock (`src/components/shell/LiveClock.tsx`):** Prevents the entire `TopBar` from re-rendering every second.
+  * **Cached IST Formatters (`src/lib/dateUtils.ts`, `src/lib/router.ts`):** Reuses module-level `Intl.DateTimeFormat` singletons and caches same-day `istDayStartEpoch()`. `formatISTShort()` now explicitly appends `"IST"` (Rule 7).
+  * **Batched Dashboard Queries (`OverviewPage.tsx`):** Consolidates the 7-day chart into a single `db.recordings` range query + `bulkGet` on `usage_counters`, and consolidates claims metrics into a single `db.claims` read.
+  * **Quiet Offline Indicator (`src/lib/useOnlineStatus.ts`):** Displays an `Offline mode` badge in `TopBar` only when disconnected.
+* **Simplified Shell Labels:** Sidebar groups use clear everyday labels (`Daily Work`, `Tools & Setup`) routed through i18n (`en.ts`, `hi.ts`, and `translation-metadata.json`).
+* **Local Evidence Protection & Safe Export (`src/services/storageHealth.ts`, `src/components/settings/StorageProtectionCard.tsx`, flag `storageProtection`):**
+  * Uses real browser APIs (`navigator.storage.estimate()`, `persisted()`, `persist()`, and active Service Worker registration) to show disk usage, offline readiness, and a 1-click **Lock Storage** action protecting IndexedDB metadata from silent cache eviction (Rule 11).
+  * Surfaces a plain-language **Folder access needs confirmation** banner with 1-click reconnect when `vaultStatus === 'permission'` after browser restarts (`VaultPage.tsx`).
+  * Upgrades Vault CSV export (`exportOrdersCsv`) to RFC 4180 escaping with spreadsheet formula-injection neutralization via `csvCell()` (`src/lib/utils.ts`).
+  * Removes the duplicate zero-data `"Start Here: The 3-Step Daily Loop"` card on `OverviewPage.tsx` (replaced by the calm `WalkthroughBanner`, 3-step pipeline cards, and `SetupChecklist`), and exposes `Money Ledger`, `Verify Proof`, and `Take 1-min tour` directly in `Footer.tsx`.
+
+### 5.5 Security Hardening Summary
+* **CSPRNG Pairing (`src/services/phonePairing.ts`):** Uses rejection-sampled `crypto.getRandomValues()` for 6-digit room codes and 128-bit (32 hex char) pairing tokens; fails closed if WebCrypto CSPRNG is absent (removed all `Math.random()` fallbacks).
+* **Constant-Time PIN Verification (`src/services/operatorService.ts`):** Uses `timingSafeEqualHex()` when comparing salted SHA-256 operator PIN hashes.
+* **Path Traversal & Windows Device Guards (`src/lib/vaultPaths.ts`, `src/lib/zipBuilder.ts`):** `sanitizeAwb()` guards Windows reserved device names (`CON`, `PRN`, `AUX`, `NUL`, `COM1–9`, `LPT1–9`). `ZipBuilder.addFile()` strips control/null bytes, drive letters, and `.`/`..` traversal segments (Zip Slip defense).
+* **JWT & State Hardening (`src/services/licenseService.ts`):** Rejects prototype-pollution keys (`__proto__`, `constructor`, `prototype`), allowlists `subscriptionStatus`, and avoids mutating IndexedDB objects in place.
+* **DataChannel Bounds Guard (`src/services/dataChannelTransfer.ts`):** Enforces `MAX_TRANSFER_BYTES = 500 MB`, `MAX_TRANSFER_CHUNKS = 10,000`, integer chunk index range checks, base64 chunk length caps, and buffer-overflow bounds checks before reassembly.
+* **CSV Formula Injection Defense (`src/services/ledgerService.ts`, `src/pages/VaultPage.tsx`):** All CSV exports neutralize cells starting with `=`, `+`, `-`, `@`, `\t`, or `\r`.
+* **Webhook Fail-Closed & Deterministic Idempotency (`supabase/functions/razorpay-webhook/index.ts`):** Throws on manual-sales count DB errors instead of failing open (`return 20`), derives a deterministic SHA-256 fallback `eventId` when `x-razorpay-event-id` is missing, and sends `X-Content-Type-Options: nosniff` + `Cache-Control: no-store`.
+* **HTTP Security Headers (`vercel.json`):** Adds `Cross-Origin-Opener-Policy: same-origin`, `X-Permitted-Cross-Domain-Policies: none`, and `X-DNS-Prefetch-Control: off`.
+* **HTML Escaping (`src/components/recorder/CommandBarcodesModal.tsx`):** Escapes all translated text and codes interpolated into the printable barcode sheet popup.
+
+---
+
+## 6. Phase 1 Competitive Upgrade Features (Dexie v5)
+
+All Phase 1 capabilities are zero-new-dependency, 100% local-first, and individually gated behind feature flags in `src/config/featureFlags.ts`:
+
+### 6.1 Per-Recording SHA-256 Hash Chain & Offline Verifier (`sha256HashChain`)
+* **Integrity Service (`src/services/integrityService.ts`):** Computes a 64-character hexadecimal SHA-256 digest via Web Crypto `crypto.subtle.digest('SHA-256', ...)` for every recording immediately on stop (dispatch, return unboxing, and emergency/partial saves).
+* **Local Hash Chain:** Links each clip to the prior recording's `sha256` digest via `prevHash` (`'GENESIS'` when no prior digest exists) and records `hashChainedAt`.
+* **Claim Kit Certificate:** Every Claim Kit exports `Verification_Cert_{AWB}.json` and embeds the Dispatch/Return SHA-256 digests and chain reference directly inside `Claim_Summary_{AWB}.pdf`.
+* **Zero-Upload Verifier Route (`/#/verify`, `src/pages/VerifyProofPage.tsx`):** Drag-and-drop any video file + `Verification_Cert_*.json` (or paste a 64-char SHA-256 hex digest) to verify file integrity 100% offline in the browser with zero network transmission.
+
+### 6.2 Claim Pre-Flight Readiness Audit & PDF Unicode Upgrade (`claimPreflightAudit`)
+* **Pre-Flight Audit (`src/services/claimPreflight.ts`):** Before exporting a Claim Kit, `ClaimKitModal` evaluates dispatch video presence, return video presence, SHA-256 seal status, file size vs marketplace limit (honoring `UNVERIFIED` labeling), checklist tick completion, IST claim deadline window, and dispute message `[MISSING: ...]` placeholders.
+* **Claim Summary PDF Upgrade (`src/services/claimSummaryPdf.ts`):** Embeds the Cryptographic Integrity block (Dispatch/Return SHA-256 + Prev Chain Hash) and renders non-ASCII Unicode text (e.g., Hindi Devanagari and `₹`) via an offscreen HTML canvas block using the bundled self-hosted Noto Sans Devanagari font — zero new PDF fontkit dependency. Gracefully falls back to ASCII sanitization when 2D canvas is unavailable (Node/jsdom).
+
+### 6.3 Printable Command Barcodes Sheet (`commandBarcodesSheet`)
+* **Zero-Dependency Code 128B Encoder (`src/lib/code128.ts`):** Generates ISO/IEC 15417 Code 128B vector SVG barcodes with XML-escaped labels.
+* **Supported Station Commands:** `CMD:DISPATCH`, `CMD:RETURN`, `CMD:STOP`, `CMD:FLAG:DAMAGED`, `CMD:FLAG:EMPTY`, `CMD:FLAG:WRONG`, `CMD:FLAG:USED`, `CMD:RETAKE`.
+* **Hands-Free Interception:** `VideoRecorderStation` intercepts `CMD:*` scans directly without creating false parcel recordings. Accessible via the printable A4 modal (`CommandBarcodesModal.tsx`).
+
+### 6.4 Dual-Camera Picture-in-Picture Recording (`dualCameraPip`)
+* **Pipeline Support (`src/services/recordingPipeline.ts`):** `attachSecondaryCamera(deviceId | MediaStream)` composites a secondary webcam feed as a bordered `CAM 2` PiP overlay inside the single 1280×720 uncut recording canvas.
+* **Metadata Tagging:** Persists `dualCamera: boolean` on `RecordingMeta` and inside `Verification_Cert_{AWB}.json`.
+
+### 6.5 SmartLabel Pro Pack (`smartLabelProPack`)
+* **Duplicate AWB Guard (`findDuplicateAwbs`):** Highlights duplicate AWBs inside uploaded batches before printing or double-dispatching.
+* **GST Tax Invoice Retention (`invoiceMode`):** Supports `remove` (thermal roll saver), `keep_after` (retains full original page immediately after each cropped label), and `group_end` (appends all full original pages at the end of the PDF).
+* **Custom Thermal Roll Size (`preset: 'custom'`):** Accepts custom width/height in millimeters (`customSizeMm`, converted via `1 mm = 2.83464567 pt`).
+* **Direct Browser Print:** Adds a 1-click Direct Print button using a hidden blob iframe with download fallback.
+
+### 6.6 Dexie Database Schema Version 5 (`DB_STORES_V5`)
+* **IndexedDB Upgrade:** Adds `sha256` indexes to `recordings` and `returnVideos`.
+* **Migration Handler:** Upgrades v4 → v5 records non-destructively, initializing `sha256: ''`, `prevHash: ''`, and `dualCamera: false` on legacy rows without dropping any user data.
+
+---
+
+## 7. Phase 2 Competitive Upgrade Features (Dexie v6)
+
+All Phase 2 capabilities are zero-new-dependency, 100% local-first, and individually gated behind feature flags in `src/config/featureFlags.ts`:
+
+### 7.1 Web Serial Digital Weighing Scale (`weighingScale`)
+* **Service (`src/services/weighingScale.ts`):** Reads live USB/RS232 digital bench scales via Chromium Web Serial API (`navigator.serial`), parses `kg`, `g`, `lb`, `oz`, and `ST/US` stability flags into integer grams, and falls back gracefully to manual entry.
+* **Fraud Delta Check:** `compareParcelWeights(dispatchGrams, returnGrams, toleranceGrams = 15)` detects empty/partial return discrepancies and feeds directly into `ClaimSummaryPdf`, `SideBySide_Comparison_{AWB}.png`, and `claimPreflight`.
+* **HUD Watermark:** Burns active `weightGrams` directly into the live recording overlay bar.
+
+### 7.2 Item-Level Scan-to-Verify, IMEI/Serial & Security Seal Pairing (`itemSerialSealVerify`)
+* **Service (`src/services/packingVerification.ts`):** ISO Luhn 15-digit IMEI checksum validation, serial/SKU classification, duplicate IMEI/serial rejection, and `compareSealIds(dispatchSealId, returnSealId)` returning `'match' | 'mismatch' | 'missing'`.
+* **Return Verification:** Live `MATCH`/`MISMATCH` badge inside `VideoRecorderStation` when scanning returned security bags/tagloops.
+
+### 7.3 1-Click Side-by-Side Comparison Exporter (`sideBySideComparison`)
+* **Service (`src/services/sideBySideExporter.ts`):** Builds a 1280×720 PNG pairing Dispatch vs Return stills, IST timestamps, weight delta, security seal match, and SHA-256 prefixes. Automatically included inside every Claim Kit as `SideBySide_Comparison_{AWB}.png`.
+
+### 7.4 Local Operator Profiles, Salted PINs & Shift KPIs (`operatorProfiles`)
+* **Service (`src/services/operatorService.ts`):** Zero-cloud local `operators` IndexedDB table storing salted Web Crypto SHA-256 PIN hashes (never plaintext). Computes real per-operator parcels packed, average duration, flagged counts, claim rate, and pending supervisor reviews (`OperatorKpiPanel.tsx` in `VaultPage`).
+
+### 7.5 Courier Handover Custody Proof PDF (`handoverCustodyPdf`)
+* **Service (`src/services/handoverCustodyPdf.ts`) & Modal (`HandoverCustodyModal.tsx`):** Accessible from SmartLabel Studio; generates a signed transit-custody PDF with courier AWB scan-out table, IST timestamp, pickup agent info, embedded canvas digital signature PNG, and optional agent photo PNG.
+
+### 7.6 Dexie Database Schema Version 6 (`DB_STORES_V6`)
+* **IndexedDB Upgrade:** Adds `operators` object store (`++id, name, role, active, createdAt`), indexes `operatorId`, `supervisorStatus`, `sealId` on `recordings`, and indexes `sealMatchStatus` on `returnVideos`.
+* **Migration Handler:** Non-destructively upgrades v5 → v6 rows, initializing `supervisorStatus: 'pending'`, `itemScans: []`, and `sealMatchStatus: 'missing'`.
+
+---
+
+## 8. Phase 3 Competitive Upgrade Features (Total Seller Command Center)
+
+All Phase 3 capabilities are zero-new-dependency, 100% local-first, and individually gated behind feature flags in `src/config/featureFlags.ts`:
+
+### 8.1 Local Marketplace Settlement CSV Reconciliation (`settlementReconciliation`)
+* **Service (`src/services/settlementReconciliation.ts`):** Zero-dep RFC 4180 CSV parser handling quoted fields and rupee strings converted strictly to integer paise (Rule 8).
+* **Discrepancy Buckets:** Detects `unpaid_dispatch`, `returned_not_received`, `negative_payout`, and `short_payout` against local `orders`, `recordings`, and `claims` — zero bank logins or cloud uploads. Includes 1-click **"Add to ClaimRadar"** action inside `CommandCenterPanel.tsx` (`MoneyPage`).
+
+### 8.2 High-Return SKU & Courier Risk Analytics (`riskAnalytics`)
+* **Service (`src/services/riskAnalytics.ts`):** Computes real on-device leaderboards for top claimed SKUs (claim count, claim rate %, total claimed ₹ paise, top reason) and courier damage/loss stats (dispatches, claims, weight mismatches, seal mismatches).
+
+### 8.3 D2C / Shopify / WooCommerce CSV Order Import (`csvOrderImport`)
+* **Service (`src/services/csvOrderImport.ts`):** Auto-detects tracking/AWB, order ID, SKU, quantity, total, courier, and channel columns to import non-marketplace orders straight into `db.orders` for instant barcode auto-matching.
+
+### 8.4 Grievance Escalation Templates & WhatsApp Proof (`grievanceEscalation`)
+* **Config (`src/config/grievanceTemplates.ts`):** Polite, factual English and Hindi templates for **L1 Initial Ticket → L2 Re-Appeal → L3 Grievance Officer Escalation** (zero accusatory wording; unverified policies marked `UNVERIFIED` per Rule 9), plus `buildWhatsAppProofText()` for quick buyer/courier proof messages. Wired into `DisputeMessageStudio.tsx`.
+
+### 8.5 Regional Indian Language Overlay Packs (`regionalLanguages`)
+* **Catalog (`src/locales/regional.ts`):** Core packing-station overlay dictionaries for **Gujarati (`gu`), Marathi (`mr`), Tamil (`ta`), Telugu (`te`), and Bengali (`bn`)** — all marked `"needs-review"` with graceful English fallback.
+
+---
+
+## 9. Phase 4 Competitive Upgrade Features (Dexie v7)
+
+All Phase 4 capabilities are zero-new-dependency, 100% local-first, and individually gated behind feature flags in `src/config/featureFlags.ts`:
+
+### 9.1 Spoken Voice Callouts (`voiceCallouts`)
+* **Helper (`src/lib/voiceCallouts.ts`):** Uses browser-native Web Speech API (`window.speechSynthesis`) to announce `qty`, `size`, `sku`, return mode, duplicate AWB warnings, and urgent `DO NOT SHIP` cancellation alerts hands-free. Toggleable from the Recorder toolbar.
+
+### 9.2 Post-Print Cancellation / Hold AWB Watchlist (`cancellationInterception`)
+* **Service (`src/services/cancellationWatchlist.ts`) & Modal (`CancellationWatchlistModal.tsx`):** Stores cancelled/hold AWBs in Dexie v7 `cancelledAwbs`. Checked in `<1ms` on every barcode scan **before** recording starts, triggering an audio alarm, spoken warning, and high-contrast red `DO NOT SHIP` intercept banner.
+
+### 9.3 Guided 6-Angle Photo Proof Mode (`sixAngleCapture`)
+* **Service (`src/services/sixAngleCapture.ts`) & Modal (`SixAngleCaptureModal.tsx`):** Captures Front, Back, Left, Right, Top, and Bottom stills and stitches them into a labeled 1440×960 (3×2) PNG proof sheet.
+
+### 9.4 Excel-Ready Daily Session Audit CSV Log (`sessionAuditLog`)
+* **Service (`src/services/sessionAuditLog.ts`):** Exports UTF-8 BOM RFC 4180 CSV (`SABOOT_Session_Log_YYYY-MM-DD.csv`) containing IST timestamps, mode, AWB, SKU, weight, seal ID, item scans, operator, supervisor status, SHA-256, prevHash, and vault path.
+
+### 9.5 Local SKU COGS & True Net Profit P&L (`skuCogsPnl`)
+* **Service (`src/services/skuPnlService.ts`) & Panel (`SkuPnlPanel.tsx`):** Dexie v7 `skuCosts` store (integer paise per unit for COGS, packaging, ads) combined with local orders and claim recoveries to compute per-SKU net profit and margin %.
+
+### 9.6 Volumetric Weight Overcharge Calculator & Portal Copy Stepper (`volumetricWeight`, `portalCopyStepper`)
+* **Config (`src/config/volumetricDivisors.ts`):** Calculates `(L × W × H / divisor) × 1000` vs actual/billed weight and estimated fee overcharge in integer paise. Default divisor (`5000`) is explicitly marked **`UNVERIFIED - check your carrier rate card`** per Rule 9.
+* **Component (`src/components/claims/PortalCopyStepper.tsx`):** Safe, zero-DOM-injection 1-click field copy chips inside `DisputeMessageStudio` for rapid manual claim filing.
+
+### 9.7 Dexie Database Schema Version 7 (`DB_STORES_V7`)
+* **IndexedDB Upgrade:** Adds `cancelledAwbs` (`awb, addedAt`) and `skuCosts` (`sku, updatedAt`) object stores additively without altering existing user data or recordings.
+
+---
+
+## 10. Phase 5 Competitive Upgrade Features (Dexie v8)
+
+All Phase 5 capabilities are zero-new-dependency, 100% local-first, and individually gated behind feature flags in `src/config/featureFlags.ts`:
+
+### 10.1 Draft Section 63 BSA (2023) Electronic Record Certificate (`bsaSection63Cert`)
+* **Service (`src/services/bsaSection63Pdf.ts`):** Generates a two-part Schedule draft PDF (`BSA_Section63_Draft_{AWB}.pdf`) auto-attached inside Claim Kits — **Part A (Custodian)** pre-filled with device metadata, AWB/Order/SKU, file bytes, IST timestamp, `SHA-256` digest, and `prevHash`, plus **Part B (Expert)** blank verification template.
+* **Mandatory Legal Guardrail:** Explicitly watermarked **`DRAFT TEMPLATE ONLY - NOT LEGAL ADVICE`**.
+
+### 10.2 1-Click Courier Weight Dispute Evidence Pack PDF (`weightDisputePack`)
+* **Service (`src/services/weightDisputePdf.ts`):** Exports `Weight_Dispute_Pack_YYYY-MM-DD.pdf` bundling `L × W × H`, actual dead weight, volumetric weight (`UNVERIFIED` divisor per Rule 9), billed weight, overcharge gap in grams and ₹, optional scale photo PNG, SHA-256 digest, and polite dispute letter.
+
+### 10.3 Privacy-Clean "Order Packed" Deterrent Card PNG (`orderPackedCard`)
+* **Service (`src/services/orderPackedCard.ts`):** Generates a 1080×720 shareable PNG (`Order_Packed_Card_{AWB}.png`) omitting all buyer PII (name, phone, street address) for high-value COD/D2C deterrence. Auto-included in Claim Kits.
+
+### 10.4 SKU Rack/Bin Map, High-RTO Pincodes & Return Restock Queue (`skuBinLocations`, `rtoPincodeWatchlist`, `returnRestockQueue`)
+* **Services:** `skuLocationService.ts`, `rtoWatchlist.ts`, `restockQueueService.ts`, unified inside `VaultOpsPanel.tsx` (`VaultPage`).
+* **Dexie v8 (`DB_STORES_V8`):** Adds `skuLocations` (`sku, rackBin, updatedAt`) and `rtoPincodes` (`pincode, addedAt`) object stores additively.
+

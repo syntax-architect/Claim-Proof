@@ -1,13 +1,18 @@
 import Dexie, { type Table } from 'dexie';
 import { BRAND } from '../config/brand';
 import type {
+  CancelledAwbEntry,
   ChecklistResultRow,
   ClaimItem,
   DailyUsage,
   LabelBatchSummary,
   LicenseState,
+  OperatorProfile,
   RecordingMeta,
   ReturnVideoMeta,
+  RtoPincodeEntry,
+  SkuCostEntry,
+  SkuLocationEntry,
   StoredOrder
 } from '../types';
 
@@ -52,6 +57,34 @@ const DB_STORES_V4 = {
     '++id, awb, status, marketplace, deadlineAt, returnScanAt, filedAt, resolvedAt, claimKitGeneratedAt'
 };
 
+const DB_STORES_V5 = {
+  ...DB_STORES_V4,
+  recordings: '++id, awb, orderId, type, startedAt, flagged, courier, sku, marketplace, sha256',
+  returnVideos:
+    '++id, awb, orderId, condition, startedAt, linkedDispatchRecordingId, partial, sha256'
+};
+
+const DB_STORES_V6 = {
+  ...DB_STORES_V5,
+  recordings:
+    '++id, awb, orderId, type, startedAt, flagged, courier, sku, marketplace, sha256, operatorId, supervisorStatus, sealId',
+  returnVideos:
+    '++id, awb, orderId, condition, startedAt, linkedDispatchRecordingId, partial, sha256, sealMatchStatus',
+  operators: '++id, name, role, active, createdAt'
+};
+
+const DB_STORES_V7 = {
+  ...DB_STORES_V6,
+  cancelledAwbs: 'awb, addedAt',
+  skuCosts: 'sku, updatedAt'
+};
+
+const DB_STORES_V8 = {
+  ...DB_STORES_V7,
+  skuLocations: 'sku, rackBin, updatedAt',
+  rtoPincodes: 'pincode, addedAt'
+};
+
 export class SabootDB extends Dexie {
   /** SmartLabel SKU+ extracted labels (the AWB "memory" the recorder matches against). */
   orders!: Table<StoredOrder, number>;
@@ -71,6 +104,16 @@ export class SabootDB extends Dexie {
   vault!: Table<KVRow<FileSystemDirectoryHandle>, string>;
   /** Rolling blob cache so evidence can be replayed without touching the disk. */
   media_cache!: Table<MediaCacheRow, number>;
+  /** Local warehouse operator profiles (zero-cloud, salted SHA-256 PINs). */
+  operators!: Table<OperatorProfile, number>;
+  /** Post-print cancelled / hold AWB watchlist for instant scan interception. */
+  cancelledAwbs!: Table<CancelledAwbEntry, string>;
+  /** Local SKU COGS, packaging & ads cost sheet (integer paise). */
+  skuCosts!: Table<SkuCostEntry, string>;
+  /** Warehouse SKU rack/bin location & expected single-unit weight map. */
+  skuLocations!: Table<SkuLocationEntry, string>;
+  /** Local high-RTO 6-digit pincode watchlist. */
+  rtoPincodes!: Table<RtoPincodeEntry, string>;
 
   constructor(dbName: string = BRAND.dbName) {
     super(dbName);
@@ -105,6 +148,52 @@ export class SabootDB extends Dexie {
               claim.claimKitGeneratedAt = 0;
             }
           });
+      });
+    this.version(5)
+      .stores(DB_STORES_V5)
+      .upgrade(async (tx) => {
+        await tx
+          .table('recordings')
+          .toCollection()
+          .modify((rec) => {
+            if (rec.sha256 === undefined) rec.sha256 = '';
+            if (rec.prevHash === undefined) rec.prevHash = '';
+            if (rec.dualCamera === undefined) rec.dualCamera = false;
+          });
+        await tx
+          .table('returnVideos')
+          .toCollection()
+          .modify((rv) => {
+            if (rv.sha256 === undefined) rv.sha256 = '';
+            if (rv.prevHash === undefined) rv.prevHash = '';
+          });
+      });
+    this.version(6)
+      .stores(DB_STORES_V6)
+      .upgrade(async (tx) => {
+        await tx
+          .table('recordings')
+          .toCollection()
+          .modify((rec) => {
+            if (rec.supervisorStatus === undefined) rec.supervisorStatus = 'pending';
+            if (!Array.isArray(rec.itemScans)) rec.itemScans = [];
+          });
+        await tx
+          .table('returnVideos')
+          .toCollection()
+          .modify((rv) => {
+            if (rv.sealMatchStatus === undefined) rv.sealMatchStatus = 'missing';
+          });
+      });
+    this.version(7)
+      .stores(DB_STORES_V7)
+      .upgrade(async () => {
+        // Additive schema: introduces cancelledAwbs and skuCosts without altering existing tables.
+      });
+    this.version(8)
+      .stores(DB_STORES_V8)
+      .upgrade(async () => {
+        // Additive schema: introduces skuLocations and rtoPincodes without altering existing tables.
       });
   }
 }

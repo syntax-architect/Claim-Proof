@@ -4,7 +4,7 @@
  * stamps, multi-quantity guards, courier sorting and a handover manifest. */
 
 import { BRAND } from '../config/brand';
-import type { CropPreset, CourierPartner, ExtractedLabel, Marketplace } from '../types';
+import type { CropPreset, CourierPartner, ExtractedLabel, InvoiceMode, Marketplace } from '../types';
 import { ddMmm, formatIST, istDateKey } from '../lib/dateUtils';
 
 type PdfLib = typeof import('pdf-lib');
@@ -18,6 +18,32 @@ export interface CropOptions {
   valmoPlusAsValmo: boolean;
   withManifest: boolean;
   isFree?: boolean;
+  /** How to handle original full-page GST tax invoices bundled in marketplace PDFs. */
+  invoiceMode?: InvoiceMode;
+  /** Custom thermal roll size in millimeters when preset === 'custom'. */
+  customSizeMm?: { widthMm: number; heightMm: number };
+}
+
+export interface DuplicateAwbGroup {
+  awb: string;
+  count: number;
+}
+
+/**
+ * Identifies duplicate AWBs inside a parsed batch so sellers catch double-printed
+ * labels or merged PDFs before wasting thermal rolls or double-dispatching.
+ */
+export function findDuplicateAwbs(labels: Pick<ExtractedLabel, 'awb'>[]): DuplicateAwbGroup[] {
+  const counts = new Map<string, number>();
+  for (const label of labels) {
+    const key = (label.awb || '').trim().toUpperCase();
+    if (!key) continue;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return Array.from(counts.entries())
+    .filter(([, count]) => count > 1)
+    .map(([awb, count]) => ({ awb, count }))
+    .sort((a, b) => b.count - a.count || a.awb.localeCompare(b.awb));
 }
 
 export interface ProcessResult {
@@ -36,6 +62,21 @@ let pdfjsPromise: Promise<typeof import('pdfjs-dist')> | null = null;
 async function getPdfjs(): Promise<typeof import('pdfjs-dist')> {
   if (!pdfjsPromise) {
     pdfjsPromise = (async () => {
+      // pdfjs-dist 6.x relies on ES2025 Uint8Array.prototype.toHex; polyfill when absent (Node / older browsers).
+      const u8Proto = Uint8Array.prototype as Uint8Array & { toHex?: () => string };
+      if (typeof u8Proto.toHex !== 'function') {
+        Object.defineProperty(Uint8Array.prototype, 'toHex', {
+          value: function toHex(this: Uint8Array): string {
+            let out = '';
+            for (let i = 0; i < this.length; i++) {
+              out += this[i].toString(16).padStart(2, '0');
+            }
+            return out;
+          },
+          configurable: true,
+          writable: true
+        });
+      }
       const pdfjs = await import('pdfjs-dist');
       if (typeof process !== 'undefined' && process.versions?.node) {
         try {
@@ -606,10 +647,22 @@ function sortParsed(parsed: ParsedLabel[], valmoPlusAsValmo: boolean): ParsedLab
 
 /* ── pdf-lib build pass ──────────────────────────────────────────────── */
 
+const MM_TO_PT = 2.83464567;
+
 const PRESET_SIZE: Record<'4x6' | '4x4', [number, number]> = {
   '4x6': [288, 432], // 4 × 6 inches in points
   '4x4': [288, 288]
 };
+
+function resolvePresetSize(opts: CropOptions): [number, number] {
+  if (opts.preset === 'custom' && opts.customSizeMm) {
+    const w = clamp(Math.round(opts.customSizeMm.widthMm * MM_TO_PT), 144, 842);
+    const h = clamp(Math.round(opts.customSizeMm.heightMm * MM_TO_PT), 144, 1190);
+    return [w, h];
+  }
+  if (opts.preset === '4x4') return PRESET_SIZE['4x4'];
+  return PRESET_SIZE['4x6'];
+}
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
@@ -644,6 +697,13 @@ async function buildOutput(
 
   const ink = rgb(0.07, 0.09, 0.12);
   const guardRed = rgb(0.85, 0.1, 0.1);
+  const invoiceMode: InvoiceMode = opts.invoiceMode ?? 'remove';
+  const deferredInvoices: Array<{
+    embedded: Awaited<ReturnType<OutDoc['embedPage']>>;
+    pageW: number;
+    pageH: number;
+    awb: string;
+  }> = [];
 
   for (let i = 0; i < parsed.length; i++) {
     const p = parsed[i];
@@ -675,12 +735,12 @@ async function buildOutput(
       cropX = col * outW;
       cropY = row === 0 ? p.pageH / 2 : 0;
     } else {
-      const [W, H] = PRESET_SIZE[opts.preset];
+      const [W, H] = resolvePresetSize(opts);
       const cb = p.label.contentBox;
       const paddedW = Math.min(p.pageW, cb.w + 30);
       const paddedH = Math.min(p.pageH, cb.h + 40);
-      outW = Math.max(W, paddedW);
-      outH = Math.max(H, paddedH);
+      outW = opts.preset === 'custom' ? W : Math.max(W, paddedW);
+      outH = opts.preset === 'custom' ? H : Math.max(H, paddedH);
       cropX = clamp(cb.x + cb.w / 2 - outW / 2, 0, Math.max(0, p.pageW - outW));
       cropY = clamp(cb.y + cb.h / 2 - outH / 2, 0, Math.max(0, p.pageH - outH));
     }
@@ -737,6 +797,21 @@ async function buildOutput(
         font: helvBold,
         color: rgb(1, 1, 1)
       });
+    }
+
+    /* Optional invoice retention: append full original page (contains GST tax invoice). */
+    if (invoiceMode === 'keep_after') {
+      const invPage = outDoc.addPage([p.pageW, p.pageH]);
+      invPage.drawPage(embedded, { x: 0, y: 0 });
+    } else if (invoiceMode === 'group_end') {
+      deferredInvoices.push({ embedded, pageW: p.pageW, pageH: p.pageH, awb: p.label.awb });
+    }
+  }
+
+  if (invoiceMode === 'group_end' && deferredInvoices.length > 0) {
+    for (const inv of deferredInvoices) {
+      const invPage = outDoc.addPage([inv.pageW, inv.pageH]);
+      invPage.drawPage(inv.embedded, { x: 0, y: 0 });
     }
   }
 

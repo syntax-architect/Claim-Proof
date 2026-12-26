@@ -50,6 +50,7 @@ export const en = {
   'nav.recorder': 'Pack & Unbox',
   'nav.claims': 'ClaimRadar',
   'nav.vault': 'Evidence Vault',
+  'nav.verify': 'Verify Proof',
   'nav.pricing': 'Pricing',
   'nav.settings': 'Settings',
   'nav.privacy': 'Privacy Policy',
@@ -471,7 +472,331 @@ export const en = {
   'phone.modeDispatch': 'Dispatch',
   'phone.modeReturn': 'Return Unboxing',
   'phone.takePhoto': 'Snap Evidence Still',
-  'phone.photoTaken': 'Evidence photo captured'
+  'phone.photoTaken': 'Evidence photo captured',
+
+  // ==========================================
+  // SHA-256 Offline Proof Verifier (/verify)
+  // ==========================================
+  'verify.title': 'Verify Proof Integrity',
+  'verify.subtitle':
+    'Check any packing or return unboxing video against its SHA-256 fingerprint — 100% offline with zero uploads.',
+  'verify.badge.zeroUpload': 'ZERO UPLOAD',
+  'verify.privacyNote': 'Files are hashed inside your browser and never leave this device.',
+  'verify.disabledNotice': 'Offline SHA-256 verification is disabled via feature flag.',
+  'verify.dropTitle': 'Drop your video file and Verification_Cert JSON here',
+  'verify.dropHint': 'Or pick files manually below, or paste a 64-character SHA-256 hash.',
+  'verify.pickVideo': 'Select Video',
+  'verify.pickCert': 'Select Certificate (.json)',
+  'verify.expectedHashLabel': 'Expected SHA-256 Fingerprint',
+  'verify.expectedHashPlaceholder': 'Paste 64-character hex hash or load a Verification_Cert JSON',
+  'verify.runButton': 'Verify Integrity',
+  'verify.checking': 'Computing SHA-256…',
+  'verify.status.certLoaded': 'Certificate loaded',
+  'verify.error.invalidCert':
+    'Could not read this certificate file. Choose a valid Verification_Cert_*.json exported by SABOOT.',
+  'verify.error.missingVideo':
+    'Select a video file first so we can compute its SHA-256 fingerprint.',
+  'verify.error.invalidHash':
+    'Enter a valid 64-character hexadecimal SHA-256 hash or attach a certificate JSON.',
+  'verify.error.verifyFailed':
+    'Could not read the selected video file. Try selecting it again from your disk.',
+  'verify.result.authentic': 'Authentic & Unmodified',
+  'verify.result.authenticDesc':
+    'The SHA-256 fingerprint matches exactly. This video has not been edited, trimmed, or altered.',
+  'verify.result.tampered': 'Mismatch — Possible Modification',
+  'verify.result.tamperedDesc':
+    'The video does not match the expected fingerprint or size. Verify you selected the original unedited file.',
+
+  // ==========================================
+  // Claim Pre-Flight Quality Audit
+  // ==========================================
+  'claimKit.preflight.title': 'Pre-Flight Evidence Readiness Audit',
+
+  // ==========================================
+  // Command Barcodes Sheet (Hands-Free Control)
+  // ==========================================
+  'commands.toolbarButton': 'Command Sheet',
+  'commands.sheetTitle': 'Packing Station Command Barcodes',
+  'commands.sheetSubtitle':
+    'Print & laminate this sheet beside your table to control the recorder strictly with your scanner gun.',
+  'commands.printTip': 'Scan any barcode below during packing — zero mouse or keyboard needed.',
+  'commands.printButton': 'Print Sheet',
+  'commands.dispatch.label': 'Switch to Dispatch Mode',
+  'commands.dispatch.hint': 'Sets outbound packing recording mode',
+  'commands.return.label': 'Switch to Return Unboxing Mode',
+  'commands.return.hint': 'Opens guided return checklist mode',
+  'commands.stop.label': 'Stop & Save Clip',
+  'commands.stop.hint': 'Finalizes & hashes the current recording',
+  'commands.flagDamaged.label': 'Flag: Damaged',
+  'commands.flagDamaged.hint': 'Marks current parcel as damaged return',
+  'commands.flagEmpty.label': 'Flag: Empty Package',
+  'commands.flagEmpty.hint': 'Marks current parcel as empty box',
+  'commands.flagWrong.label': 'Flag: Wrong / Swapped Item',
+  'commands.flagWrong.hint': 'Marks current parcel as wrong/swapped item',
+  'commands.flagUsed.label': 'Flag: Used / Worn',
+  'commands.flagUsed.hint': 'Marks current parcel as used or worn',
+  'commands.retake.label': 'Retake Current AWB',
+  'commands.retake.hint': 'Saves Take 1 and starts Take 2 for same AWB',
+  'commands.toast.dispatchMode': 'Switched to Dispatch Mode',
+  'commands.toast.returnMode': 'Switched to Return Unboxing Mode',
+  'commands.toast.flagged': 'Parcel flagged via command barcode',
+
+  // ==========================================
+  // Dual-Camera PiP Overlay
+  // ==========================================
+  'recorder.pip.selectLabel': 'Select secondary camera (PiP)',
+  'recorder.pip.offOption': 'Cam 2: Off',
+  'recorder.pip.connected': 'Dual-camera PiP active',
+  'recorder.pip.failed':
+    'Could not open the second camera. Check that no other app is using it and retry.',
+
+  // ==========================================
+  // SmartLabel Pro Pack
+  // ==========================================
+  'smartLabel.duplicates.title': '{count} duplicate AWB(s) found in this batch:',
+  'smartLabel.duplicates.hint': 'Check before printing to avoid wasting labels or double-shipping.',
+  'smartLabel.invoiceMode.label': 'GST Tax Invoice Handling',
+  'smartLabel.invoiceMode.remove': 'Remove invoices (thermal roll saver)',
+  'smartLabel.invoiceMode.keepAfter': 'Keep full page right after each label',
+  'smartLabel.invoiceMode.groupEnd': 'Group all full pages at end of PDF',
+  'smartLabel.customCrop.label': 'Custom roll size (mm)',
+  'smartLabel.customCrop.enable': 'Use custom',
+  'smartLabel.customCrop.widthMm': 'Width (mm)',
+  'smartLabel.customCrop.heightMm': 'Height (mm)',
+  'smartLabel.directPrint': 'Direct Print',
+
+  // ==========================================
+  // Accessibility & Shell Simplification
+  // ==========================================
+  'a11y.skipToContent': 'Skip to main content',
+  'sidebar.groupDaily': 'Daily Work',
+  'sidebar.groupTools': 'Tools & Setup',
+  'sidebar.guideAndTour': 'Guide & Walkthrough',
+  'topbar.help': 'Help & Guide',
+  'topbar.offline': 'Offline mode',
+  'topbar.helpTour': 'Take guided walkthrough',
+  'topbar.helpTourSub': 'Quick 5-step tour across every screen',
+  'topbar.helpSetup': 'Quick setup guide',
+  'topbar.helpSetupSub': 'Pick marketplaces, vault folder & scanner',
+  'topbar.helpShortcuts': 'Keyboard shortcuts',
+  'topbar.helpShortcutsSub': 'Press ? anytime for quick keys',
+  'topbar.helpSupport': 'Support & diagnostics',
+  'topbar.helpSupportSub': 'Help docs and zero-PII system info',
+
+  // ==========================================
+  // Calm First-Time Walkthrough (Non-Spammy)
+  // ==========================================
+  'walkthrough.bannerTitle': 'New here? Take a calm 1-minute tour.',
+  'walkthrough.bannerSub': 'Optional walkthrough — skip now and launch it anytime from Help (?).',
+  'walkthrough.bannerStart': 'Start tour',
+  'walkthrough.bannerSetup': 'Quick setup',
+  'walkthrough.bannerDismiss': 'Maybe later',
+  'walkthrough.stepCounter': 'Step {current} of {total}',
+  'walkthrough.back': 'Back',
+  'walkthrough.next': 'Next',
+  'walkthrough.finish': 'Done',
+  'walkthrough.skip': 'Close tour',
+  'walkthrough.openSetupAfter': 'Run 3-step setup',
+  'walkthrough.step1Title': 'Your daily home screen',
+  'walkthrough.step1Body':
+    'See today’s labels, packing videos, and any upcoming return claim deadlines in one calm place.',
+  'walkthrough.step2Title': 'Crop labels in seconds',
+  'walkthrough.step2Body':
+    'Drop marketplace shipping label PDFs here to auto-crop 4×6 thermal sheets, stamp SKUs, and print picklists.',
+  'walkthrough.step3Title': 'Hands-free video proof',
+  'walkthrough.step3Body':
+    'Scan an AWB barcode to start an uncut video with a live IST timestamp. Scan the next parcel to auto-save and continue.',
+  'walkthrough.step4Title': 'Track return claim deadlines',
+  'walkthrough.step4Body':
+    'Flag bad returns to watch marketplace filing countdowns and build a ready-to-upload Claim Kit in one click.',
+  'walkthrough.step5Title': 'Private on-device storage',
+  'walkthrough.step5Body':
+    'Your videos and labels stay strictly on this computer. You can replay this tour anytime from the Help (?) button.',
+
+  // ==========================================
+  // Keyboard Shortcuts Cheat Sheet
+  // ==========================================
+  'shortcuts.title': 'Keyboard Shortcuts',
+  'shortcuts.subtitle': 'Move faster across packing, search, and claims — zero mouse needed.',
+  'shortcuts.groupGlobal': 'Everywhere',
+  'shortcuts.groupNavigate': 'Quick navigation (press G, then key)',
+  'shortcuts.groupRecorder': 'Packing & Unboxing Station',
+  'shortcuts.searchEvidence': 'Search evidence & claims (AWB / SKU / Order)',
+  'shortcuts.commandPalette': 'Open command palette',
+  'shortcuts.openShortcuts': 'Show keyboard shortcuts',
+  'shortcuts.closeModal': 'Close active dialog or tour',
+  'shortcuts.goOverview': 'Go to Overview',
+  'shortcuts.goLabels': 'Go to Smart Labels',
+  'shortcuts.goRecorder': 'Go to Pack & Unbox Recorder',
+  'shortcuts.goClaims': 'Go to ClaimRadar',
+  'shortcuts.goVault': 'Go to Evidence Vault',
+  'shortcuts.goSettings': 'Go to Settings',
+  'shortcuts.flagReturn': 'Flag bad return in Recorder',
+  'shortcuts.checklistSteps': 'Tick return unboxing checklist steps',
+
+  // ==========================================
+  // Local Storage Protection & Station Health
+  // ==========================================
+  'storage.healthTitle': 'Local Evidence Protection',
+  'storage.healthSub': 'Checks browser disk space and locks local storage against auto-cleanup.',
+  'storage.protected': 'Protected from auto-cleanup',
+  'storage.notProtected': 'Not locked yet',
+  'storage.unsupported': 'Browser manages persistence automatically',
+  'storage.protectButton': 'Lock Storage',
+  'storage.protectGrantedToast': 'Local storage is now protected from browser auto-cleanup.',
+  'storage.protectDeniedToast':
+    'Browser kept standard storage mode. Bookmark or install this app to increase protection.',
+  'storage.protectUnsupportedToast':
+    'Your browser does not expose manual storage locking. Keep videos inside your disk Vault folder.',
+  'storage.usageLabel': '{used} used of {quota}',
+  'storage.usageUnknown': 'Disk estimate unavailable in this browser',
+  'storage.offlineReady': 'Offline app ready',
+  'storage.offlinePending': 'Online mode (install app for offline launch)',
+  'storage.permissionNeededTitle': 'Folder access needs confirmation',
+  'storage.permissionNeededBody':
+    'Your browser paused direct writes after a restart. Reconnect your Vault folder to continue saving straight to disk.',
+  'storage.reconnectButton': 'Reconnect folder',
+  'storage.refreshButton': 'Refresh check',
+  'footer.moneyLedger': 'Money Ledger',
+  'footer.verifyProof': 'Verify Proof',
+  'footer.takeTour': 'Take 1-min tour',
+
+  // ==========================================
+  // Phase 2: Forensics (Scale, Seal, IMEI/Serial)
+  // ==========================================
+  'forensics.title': 'Forensic Capture Details',
+  'forensics.weightLabel': 'Parcel Weight (grams)',
+  'forensics.scaleConnect': 'Connect USB Scale',
+  'forensics.scaleDisconnect': 'Disconnect Scale',
+  'forensics.scaleConnected': 'USB weighing scale connected',
+  'forensics.scaleUnsupported':
+    'Web Serial is not supported in this browser. Use Chrome/Edge or enter grams manually.',
+  'forensics.scaleError': 'Weighing scale error',
+  'forensics.sealLabel': 'Security Bag / Tagloop Seal ID',
+  'forensics.itemScanLabel': 'Item / SKU / IMEI Scan',
+  'forensics.duplicateSerial': 'This IMEI or serial number was already scanned for this parcel.',
+  'forensics.operatorLabel': 'Active Operator',
+  'forensics.operatorNone': 'Unassigned',
+
+  // ==========================================
+  // Phase 2: Courier Handover Custody Proof PDF
+  // ==========================================
+  'custody.openButton': 'Handover Custody PDF',
+  'custody.title': 'Courier Handover Custody Proof',
+  'custody.subtitle':
+    'Capture pickup agent details, digital signature, and optional photo to prove transit custody.',
+  'custody.courier': 'Courier Partner',
+  'custody.agentName': 'Pickup Agent Name',
+  'custody.agentPhone': 'Agent Phone',
+  'custody.agentId': 'Badge / ID Code',
+  'custody.signatureLabel': 'Pickup Agent Digital Signature',
+  'custody.photoButton': 'Attach Agent Photo (PNG)',
+  'custody.notesPlaceholder': 'Optional handover notes…',
+  'custody.generateButton': 'Download Custody PDF',
+  'custody.status.generated': 'Custody proof PDF saved',
+  'custody.error.noLabels': 'No labels available for the selected courier.',
+  'custody.error.photoFailed': 'Could not read the selected photo. Try another PNG image.',
+  'custody.error.generateFailed': 'Could not generate Custody Proof PDF.',
+
+  // ==========================================
+  // Phase 2: Local Operator Profiles & Shift KPIs
+  // ==========================================
+  'operators.title': 'Operators & Shift KPIs',
+  'operators.profilesCount': 'profiles',
+  'operators.namePlaceholder': 'Packer / Supervisor name',
+  'operators.roleOperator': 'Operator',
+  'operators.roleSupervisor': 'Supervisor',
+  'operators.pinPlaceholder': '4-6 digit PIN',
+  'operators.addButton': 'Add Profile',
+  'operators.status.added': 'Local operator profile saved',
+  'operators.error.invalid': 'Could not add operator profile',
+  'operators.col.name': 'Operator',
+  'operators.col.parcels': 'Parcels',
+  'operators.col.avgSec': 'Avg Time',
+  'operators.col.flagged': 'Flagged',
+  'operators.col.claimRate': 'Claim Rate',
+  'operators.col.reviewPending': 'Pending Audit',
+
+  // ==========================================
+  // Phase 3: Command Center (Reconcile, Risk, D2C Import, Escalation)
+  // ==========================================
+  'phase3.title': 'Seller Command Center',
+  'phase3.subtitle':
+    'Local-only settlement auditing, SKU/courier risk tracking, and D2C CSV imports — zero cloud or bank logins.',
+  'phase3.tab.reconcile': 'Settlement Audit',
+  'phase3.tab.risk': 'Risk Analytics',
+  'phase3.tab.import': 'D2C CSV Import',
+  'phase3.reconcile.uploadTitle': 'Drop marketplace settlement CSV',
+  'phase3.reconcile.uploadHint':
+    'Finds unpaid dispatches, missing RTOs, short payouts, and negative deductions locally.',
+  'phase3.reconcile.uploadButton': 'Audit Settlement CSV',
+  'phase3.reconcile.noRows': 'No valid settlement rows found in this CSV.',
+  'phase3.reconcile.done': 'Settlement audit completed',
+  'phase3.reconcile.error': 'Could not read the settlement CSV. Check file encoding and retry.',
+  'phase3.reconcile.alreadyClaimed': 'This AWB is already tracked in ClaimRadar.',
+  'phase3.reconcile.pushed': 'Added to ClaimRadar',
+  'phase3.reconcile.pushError': 'Could not add discrepancy to ClaimRadar.',
+  'phase3.risk.skuTitle': 'High-Return / High-Claim SKUs',
+  'phase3.risk.courierTitle': 'Courier Damage & Loss Leaderboard',
+  'phase3.risk.empty': 'No claims logged yet — analytics populate automatically from your own data.',
+  'phase3.import.uploadTitle': 'Import Shopify / WooCommerce / Shiprocket CSV',
+  'phase3.import.uploadHint':
+    'Loads orders directly into local IndexedDB memory for instant AWB barcode matching.',
+  'phase3.import.uploadButton': 'Import Orders CSV',
+  'phase3.import.done': 'D2C orders imported',
+  'phase3.import.noRows': 'No valid order rows found in this CSV.',
+  'phase3.import.error': 'Could not read the orders CSV. Verify headers and retry.',
+  'escalation.label': 'Escalation Ladder',
+  'escalation.whatsapp': 'Copy WhatsApp Proof',
+
+  // ==========================================
+  // Phase 4: Voice TTS, Cancel Watchlist, 6-Angle, P&L, Volumetric, Stepper
+  // ==========================================
+  'voice.toggleLabel': 'Toggle spoken voice callouts',
+  'voice.on': 'Voice On',
+  'voice.off': 'Voice Off',
+  'cancelWatch.toolbarButton': 'Cancel Watchlist',
+  'cancelWatch.bannerTitle': 'DO NOT SHIP — CANCELLED / HOLD ORDER',
+  'cancelWatch.title': 'Post-Print Cancellation Watchlist',
+  'cancelWatch.subtitle':
+    'Paste cancelled AWBs or upload a marketplace cancellation CSV to block shipping after label print.',
+  'cancelWatch.placeholder': 'Paste AWBs (one per line or comma-separated) OR CSV with AWB column…',
+  'cancelWatch.uploadCsv': 'Upload Cancellation CSV',
+  'cancelWatch.addButton': 'Add to Watchlist',
+  'cancelWatch.activeList': 'Active Hold / Cancelled AWBs',
+  'cancelWatch.none': 'No cancelled AWBs currently on hold.',
+  'cancelWatch.empty': 'Paste at least one valid AWB or upload a CSV file.',
+  'cancelWatch.added': 'Watchlist updated',
+  'sixAngle.toolbarButton': '6-Angle Photos',
+  'sixAngle.title': '6-Angle Guided Photo Proof',
+  'sixAngle.subtitle':
+    'Capture Front, Back, Left, Right, Top, and Bottom stills stitched into one 3×2 proof sheet PNG.',
+  'sixAngle.exportButton': 'Export 3×2 Sheet PNG',
+  'sixAngle.empty': 'Add at least one angle photo before exporting.',
+  'sixAngle.failed': 'Could not stitch proof sheet in this browser.',
+  'sixAngle.exported': '6-angle proof sheet downloaded',
+  'pnl.title': 'SKU COGS & True Net Profit',
+  'pnl.missingSku': 'Enter a SKU code before saving costs.',
+  'pnl.saved': 'SKU cost profile saved',
+  'volumetric.title': 'Volumetric Weight Overcharge Guard',
+  'volumetric.exportButton': 'Export Weight Dispute PDF',
+  'volumetric.exported': 'Weight dispute evidence PDF saved',
+  'portalStepper.label': 'Quick Portal Copy',
+
+  // ==========================================
+  // Phase 5: Vault Ops (Restock Queue, Rack/Bin Map, RTO Pincodes)
+  // ==========================================
+  'vaultOps.restockTitle': 'Return Restock & Quarantine',
+  'vaultOps.exportRestockCsv': 'Export Restock Sheet CSV',
+  'vaultOps.restockExported': 'Restock queue CSV exported',
+  'vaultOps.binsTitle': 'SKU Rack/Bin & Weight Map',
+  'vaultOps.binsHint': 'Upload CSV with columns: SKU, Rack/Bin, Expected Weight (g).',
+  'vaultOps.binsUpload': 'Import SKU Bins CSV',
+  'vaultOps.binsEmpty': 'No valid SKU rows found. Include a SKU column header.',
+  'vaultOps.binsSaved': 'SKU bin locations updated',
+  'vaultOps.rtoTitle': 'High-RTO Pincode Watchlist',
+  'vaultOps.rtoEmpty': 'Enter at least one valid 6-digit Indian pincode.',
+  'vaultOps.rtoSaved': 'RTO pincode watchlist updated'
 };
 
 export type I18nKey = keyof typeof en;

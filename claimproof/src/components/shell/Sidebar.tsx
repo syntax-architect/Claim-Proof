@@ -1,4 +1,5 @@
 import {
+  Compass,
   FolderArchive,
   IndianRupee,
   LayoutDashboard,
@@ -14,6 +15,8 @@ import type { LucideIcon } from 'lucide-react';
 import { db } from '../../db/schema';
 import { cn } from '../../lib/utils';
 import { ROUTE_LABELS, type Route } from '../../lib/router';
+import { prefetchRoute } from '../../lib/routePrefetch';
+import { startWalkthroughTour } from '../../services/onboardingService';
 import { BRAND } from '../../config/brand';
 import { Badge, Logo } from '../ui';
 import { useI18n, type I18nKey } from '../../lib/i18n';
@@ -26,6 +29,15 @@ interface NavEntry {
   badgeTone?: 'proof' | 'danger' | 'warn' | 'neutral';
 }
 
+const SHORTCUT_HINTS: Partial<Record<Route, string>> = {
+  overview: 'G then O',
+  labels: 'G then L',
+  recorder: 'G then R',
+  claims: 'G then C',
+  vault: 'G then V',
+  settings: 'G then S'
+};
+
 function NavItem({
   entry,
   active,
@@ -36,10 +48,15 @@ function NavItem({
   onClick: () => void;
 }) {
   const Icon = entry.icon;
+  const hint = SHORTCUT_HINTS[entry.route];
   return (
     <button
       type="button"
       onClick={onClick}
+      onMouseEnter={() => prefetchRoute(entry.route)}
+      onFocus={() => prefetchRoute(entry.route)}
+      aria-current={active ? 'page' : undefined}
+      title={hint ? `${entry.label} (${hint})` : entry.label}
       className={cn(
         'group relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors duration-150',
         active ? 'text-proof-300' : 'text-slate-400 hover:bg-ink-800/60 hover:text-slate-200'
@@ -117,6 +134,7 @@ export default function Sidebar({
 
   const manage: NavEntry[] = [
     { route: 'vault', label: getLabel('vault'), icon: FolderArchive },
+    { route: 'verify', label: getLabel('verify'), icon: ShieldCheck },
     { route: 'pricing', label: getLabel('pricing'), icon: IndianRupee },
     { route: 'settings', label: getLabel('settings'), icon: Settings }
   ];
@@ -130,7 +148,7 @@ export default function Sidebar({
       <div className="space-y-6 overflow-y-auto">
         <div>
           <div className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">
-            Operate
+            {t('sidebar.groupDaily')}
           </div>
           <nav className="space-y-1">
             {operate.map((entry) => (
@@ -145,7 +163,7 @@ export default function Sidebar({
         </div>
         <div>
           <div className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">
-            Manage
+            {t('sidebar.groupTools')}
           </div>
           <nav className="space-y-1">
             {manage.map((entry) => (
@@ -160,7 +178,16 @@ export default function Sidebar({
         </div>
       </div>
 
-      <div className="mt-auto space-y-3 pt-6">
+      <div className="mt-auto space-y-2.5 pt-6">
+        <button
+          type="button"
+          onClick={() => startWalkthroughTour()}
+          data-testid="sidebar-walkthrough-button"
+          className="flex w-full items-center gap-2.5 rounded-xl border border-line bg-ink-800/40 px-3 py-2 text-xs font-medium text-slate-300 transition-colors hover:border-proof-400/40 hover:bg-proof-500/10 hover:text-proof-300"
+        >
+          <Compass className="h-4 w-4 shrink-0 text-proof-400" />
+          <span className="truncate">{t('sidebar.guideAndTour')}</span>
+        </button>
         <div className="glass-soft flex items-center gap-2.5 p-3">
           <ShieldCheck className="h-4 w-4 shrink-0 text-proof-400" />
           <div className="min-w-0">
@@ -199,12 +226,15 @@ export function MobileNav({ route, navigate }: { route: Route; navigate: (r: Rou
     { route: 'settings', label: getLabel('settings'), icon: Settings }
   ];
   return (
-    <div className="flex gap-1 overflow-x-auto border-b border-line bg-ink-900 px-3 py-2 md:hidden">
+    <div className="no-scrollbar flex gap-1 overflow-x-auto border-b border-line bg-ink-900 px-3 py-2 md:hidden">
       {entries.map(({ route: r, label, icon: Icon }) => (
         <button
           key={r}
           type="button"
           onClick={() => navigate(r)}
+          onMouseEnter={() => prefetchRoute(r)}
+          onFocus={() => prefetchRoute(r)}
+          aria-current={route === r ? 'page' : undefined}
           className={cn(
             'relative flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors',
             route === r ? 'text-proof-300' : 'text-slate-400'

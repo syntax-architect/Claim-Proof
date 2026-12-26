@@ -45,6 +45,12 @@ export const ROUTE_SEO: Record<string, RouteSeoMetadata> = {
       'Browse, search, and replay uncut packing videos and photo collages stored directly on your computer. Zero cloud uploads or storage fees.',
     canonical: `https://${BRAND.domain}/#/vault`
   },
+  verify: {
+    title: 'Verify Proof — Offline SHA-256 Video Verifier',
+    description:
+      'Verify any packing or return unboxing video against its SHA-256 hash certificate 100% locally in your browser with zero uploads.',
+    canonical: `https://${BRAND.domain}/#/verify`
+  },
   pricing: {
     title: 'Pricing & Plans — Transparent One-Time & Sub',
     description:

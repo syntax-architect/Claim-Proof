@@ -15,7 +15,9 @@ export type CourierPartner =
   | 'Ekart'
   | 'Unknown';
 
-export type CropPreset = '4x6' | '4x4' | 'grid4';
+export type CropPreset = '4x6' | '4x4' | 'grid4' | 'custom';
+
+export type InvoiceMode = 'remove' | 'keep_after' | 'group_end';
 
 /** Confidence score (0.0 to 1.0) for individual extracted label fields. */
 export interface FieldConfidence {
@@ -76,6 +78,59 @@ export interface LabelBatchSummary {
   valmoPlusAsValmo: boolean;
 }
 
+export type SealMatchStatus = 'match' | 'mismatch' | 'missing';
+
+export type SupervisorReviewStatus = 'pending' | 'approved' | 'flagged';
+
+export interface ItemScanEntry {
+  code: string;
+  kind: 'sku' | 'imei' | 'serial';
+  scannedAt: number;
+}
+
+export interface OperatorProfile {
+  id?: number;
+  name: string;
+  role: 'operator' | 'supervisor';
+  /** Salted SHA-256 hash of 4–6 digit PIN (never plaintext). */
+  pinHash: string;
+  pinSalt: string;
+  active: boolean;
+  createdAt: number;
+}
+
+export interface CancelledAwbEntry {
+  awb: string;
+  reason: string;
+  addedAt: number;
+}
+
+export interface SkuCostEntry {
+  sku: string;
+  /** Cost of goods sold per unit in integer paise. */
+  cogsPaise: number;
+  /** Packaging material cost per unit in integer paise. */
+  packagingPaise: number;
+  /** Estimated ad/marketing cost per unit in integer paise. */
+  adsPaise: number;
+  updatedAt: number;
+}
+
+export interface SkuLocationEntry {
+  sku: string;
+  /** Warehouse rack / shelf / bin location code (e.g. B-04). */
+  rackBin: string;
+  /** Expected single-unit dead weight in integer grams. */
+  expectedGrams: number;
+  updatedAt: number;
+}
+
+export interface RtoPincodeEntry {
+  pincode: string;
+  note: string;
+  addedAt: number;
+}
+
 export type RecordingType = 'dispatch' | 'return';
 
 export interface RecordingMeta {
@@ -100,6 +155,26 @@ export interface RecordingMeta {
   /** Recorded with the synthetic demo camera (no physical webcam). */
   demo: boolean;
   flagged: boolean;
+  /** Hexadecimal SHA-256 tamper-evidence hash computed immediately on stop. */
+  sha256?: string;
+  /** Previous recording's SHA-256 digest in the local evidence hash chain ('GENESIS' for first). */
+  prevHash?: string;
+  /** Epoch ms when the cryptographic digest was computed. */
+  hashChainedAt?: number;
+  /** True when recorded with dual-camera Picture-in-Picture compositing. */
+  dualCamera?: boolean;
+  /** Measured parcel weight in integer grams (from USB scale or manual input). */
+  weightGrams?: number;
+  /** Unique tamper-evident security bag / tagloop seal ID scanned during packing or return. */
+  sealId?: string;
+  /** Per-item SKU / EAN / IMEI / Serial scans captured during packing. */
+  itemScans?: ItemScanEntry[];
+  /** Local operator who recorded this parcel. */
+  operatorId?: number;
+  operatorName?: string;
+  /** Supervisor audit status for quality review queues. */
+  supervisorStatus?: SupervisorReviewStatus;
+  supervisorNote?: string;
 }
 
 export type FlagReason =
@@ -177,6 +252,16 @@ export interface ReturnVideoMeta {
   checklistCompletedCount: number;
   checklistTotalCount: number;
   demo: boolean;
+  /** Hexadecimal SHA-256 tamper-evidence hash computed immediately on stop. */
+  sha256?: string;
+  /** Previous recording's SHA-256 digest in the local evidence hash chain. */
+  prevHash?: string;
+  /** Measured returned parcel weight in integer grams. */
+  weightGrams?: number;
+  /** Security bag / tagloop seal ID scanned on the returned flyer. */
+  returnSealId?: string;
+  /** Automated comparison against original dispatch sealId. */
+  sealMatchStatus?: SealMatchStatus;
 }
 
 export interface ChecklistResultRow {

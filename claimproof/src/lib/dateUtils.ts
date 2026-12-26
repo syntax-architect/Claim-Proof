@@ -13,6 +13,20 @@ const partsFmt = new Intl.DateTimeFormat('en-GB', {
   hour12: false
 });
 
+const monthShortFmt = new Intl.DateTimeFormat('en-GB', {
+  timeZone: IST,
+  month: 'short'
+});
+
+const istShortFmt = new Intl.DateTimeFormat('en-GB', {
+  timeZone: IST,
+  day: 'numeric',
+  month: 'short',
+  hour: 'numeric',
+  minute: '2-digit',
+  hour12: true
+});
+
 function istParts(d: Date = new Date()): Record<string, string> {
   const map: Record<string, string> = {};
   for (const p of partsFmt.formatToParts(d)) map[p.type] = p.value;
@@ -28,25 +42,17 @@ export function istDateKey(d: Date = new Date()): string {
 
 /** `31-Oct-2026 16:35:12 IST` — the live overlay timestamp format. */
 export function formatIST(ms: number): string {
-  const p = istParts(new Date(ms));
-  const month = new Intl.DateTimeFormat('en-GB', { timeZone: IST, month: 'short' }).format(
-    new Date(ms)
-  );
+  const d = new Date(ms);
+  const p = istParts(d);
+  const month = monthShortFmt.format(d);
   const h12 = String(Number(p.hour) % 12 === 0 ? 12 : Number(p.hour) % 12).padStart(2, '0');
   const ampm = Number(p.hour) < 12 ? 'AM' : 'PM';
   return `${p.day}-${month}-${p.year} ${h12}:${p.minute}:${p.second} ${ampm} IST`;
 }
 
-/** `31 Oct, 4:35 PM`. */
+/** `31 Oct, 4:35 pm IST`. */
 export function formatISTShort(ms: number): string {
-  return new Intl.DateTimeFormat('en-GB', {
-    timeZone: IST,
-    day: 'numeric',
-    month: 'short',
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true
-  }).format(new Date(ms));
+  return `${istShortFmt.format(new Date(ms))} IST`;
 }
 
 /**
@@ -72,10 +78,9 @@ export function parseISTDateTime(dateTimeStr: string): number {
 
 /** `31-Oct`. */
 export function ddMmm(ms: number): string {
-  const p = istParts(new Date(ms));
-  const month = new Intl.DateTimeFormat('en-GB', { timeZone: IST, month: 'short' }).format(
-    new Date(ms)
-  );
+  const d = new Date(ms);
+  const p = istParts(d);
+  const month = monthShortFmt.format(d);
   return `${p.day}-${month}`;
 }
 

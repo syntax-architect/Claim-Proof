@@ -35,6 +35,70 @@ export interface FeatureFlags {
   claimNotifications: boolean;
   /** WebRTC phone companion for live video streaming, local phone recording, and chunked transfer. */
   phoneCompanion: boolean;
+  /** Per-recording SHA-256 hash, local hash chain, verification.json cert, and offline /verify tool. */
+  sha256HashChain: boolean;
+  /** Pre-flight evidence audit before Claim Kit export plus SHA-256 & Unicode PDF upgrades. */
+  claimPreflightAudit: boolean;
+  /** Printable Code 128 laminated command barcodes sheet for hands-free station control. */
+  commandBarcodesSheet: boolean;
+  /** Simultaneous dual-camera Picture-in-Picture (PiP) recording into 1 uncut video. */
+  dualCameraPip: boolean;
+  /** SmartLabel Pro Pack: invoice retention, custom mm crop size, direct print, duplicate AWB guard. */
+  smartLabelProPack: boolean;
+  /** Calm, non-blocking first-time walkthrough banner and anytime re-takeable guided tour. */
+  calmWalkthrough: boolean;
+  /** Global keyboard shortcuts cheat sheet (? key / Help menu) for faster station control. */
+  keyboardShortcutsSheet: boolean;
+  /** Idle and hover/focus prefetching of route chunks for instant page transitions. */
+  routePrefetch: boolean;
+  /** Real browser persistent storage protection & local disk quota health card. */
+  storageProtection: boolean;
+  /** Web Serial API digital weighing scale integration + manual weight delta fraud check. */
+  weighingScale: boolean;
+  /** Item-level multi-qty scan-to-verify, IMEI/serial Luhn validation, and security bag seal pairing. */
+  itemSerialSealVerify: boolean;
+  /** 1-click Side-by-Side Dispatch vs Return comparison image/video exporter. */
+  sideBySideComparison: boolean;
+  /** Local operator profiles with salted SHA-256 PINs, shift KPIs, and supervisor review queue. */
+  operatorProfiles: boolean;
+  /** Courier Handover Custody Proof PDF with digital signature pad & pickup agent photo. */
+  handoverCustodyPdf: boolean;
+  /** 100% local marketplace settlement CSV reconciliation & discrepancy detector. */
+  settlementReconciliation: boolean;
+  /** Local high-return SKU & courier risk analytics leaderboards. */
+  riskAnalytics: boolean;
+  /** D2C / Shopify / WooCommerce CSV order import into IndexedDB label memory. */
+  csvOrderImport: boolean;
+  /** L1 → L2 → L3 Grievance Escalation Templates & WhatsApp proof summary formatter. */
+  grievanceEscalation: boolean;
+  /** Regional Indian language packing-station overlay packs (GU, MR, TA, TE, BN). */
+  regionalLanguages: boolean;
+  /** Hands-free spoken TTS voice callouts via Web Speech API (Qty, Size, Cancel/Mismatch alerts). */
+  voiceCallouts: boolean;
+  /** Post-print cancelled/hold AWB watchlist with instant scan interception & alarm. */
+  cancellationInterception: boolean;
+  /** Guided 6-angle photo capture (Front/Back/Left/Right/Top/Bottom) stitched into 3×2 PNG sheet. */
+  sixAngleCapture: boolean;
+  /** Excel-ready UTF-8 BOM daily session audit CSV log export. */
+  sessionAuditLog: boolean;
+  /** Local SKU COGS, packaging & ads cost sheet + true net profit P&L calculator (integer paise). */
+  skuCogsPnl: boolean;
+  /** Volumetric weight (L×W×H) overcharge calculator with UNVERIFIED divisor guard. */
+  volumetricWeight: boolean;
+  /** Safe in-app 1-click portal field copy stepper (zero DOM injection / credentials). */
+  portalCopyStepper: boolean;
+  /** Draft Section 63 Bharatiya Sakshya Adhiniyam (2023) 2-part electronic evidence PDF. */
+  bsaSection63Cert: boolean;
+  /** Local SKU rack/bin location & expected weight map for pre-seal mismatch alerts. */
+  skuBinLocations: boolean;
+  /** 1-click Courier Weight Dispute Evidence Pack PDF (dimensions, volumetric calc, fee gap). */
+  weightDisputePack: boolean;
+  /** Privacy-clean deterrent Order Packed Card PNG for high-value COD/D2C buyers. */
+  orderPackedCard: boolean;
+  /** Local High-RTO 6-digit pincode watchlist manager & risk checker. */
+  rtoPincodeWatchlist: boolean;
+  /** Return condition grading summary (Restock vs Quarantine vs Dispute) + Restock CSV. */
+  returnRestockQueue: boolean;
 }
 
 export const DEFAULT_FEATURE_FLAGS: FeatureFlags = {
@@ -51,7 +115,39 @@ export const DEFAULT_FEATURE_FLAGS: FeatureFlags = {
   claimRadarUrgencyBanner: true,
   claimCalendarExport: true,
   claimNotifications: true,
-  phoneCompanion: true
+  phoneCompanion: true,
+  sha256HashChain: true,
+  claimPreflightAudit: true,
+  commandBarcodesSheet: true,
+  dualCameraPip: true,
+  smartLabelProPack: true,
+  calmWalkthrough: true,
+  keyboardShortcutsSheet: true,
+  routePrefetch: true,
+  storageProtection: true,
+  weighingScale: true,
+  itemSerialSealVerify: true,
+  sideBySideComparison: true,
+  operatorProfiles: true,
+  handoverCustodyPdf: true,
+  settlementReconciliation: true,
+  riskAnalytics: true,
+  csvOrderImport: true,
+  grievanceEscalation: true,
+  regionalLanguages: true,
+  voiceCallouts: true,
+  cancellationInterception: true,
+  sixAngleCapture: true,
+  sessionAuditLog: true,
+  skuCogsPnl: true,
+  volumetricWeight: true,
+  portalCopyStepper: true,
+  bsaSection63Cert: true,
+  skuBinLocations: true,
+  weightDisputePack: true,
+  orderPackedCard: true,
+  rtoPincodeWatchlist: true,
+  returnRestockQueue: true
 };
 
 const STORAGE_PREFIX = 'saboot_flag_';

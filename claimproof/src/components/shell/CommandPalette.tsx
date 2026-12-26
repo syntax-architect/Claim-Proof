@@ -3,10 +3,12 @@
 import { BRAND } from '../../config/brand';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  Compass,
   CornerDownLeft,
   FileText,
   FolderOpen,
   IndianRupee,
+  Keyboard,
   LayoutDashboard,
   LifeBuoy,
   MonitorDown,
@@ -15,6 +17,7 @@ import {
   ScanBarcode,
   Search,
   Settings,
+  Settings2,
   ShieldCheck,
   SunMoon,
   Video,
@@ -33,6 +36,11 @@ import { isBeepsMuted, setBeepsMuted } from '../../lib/audioBeeps';
 import { ROUTES, ROUTE_LABELS, navigateTo } from '../../lib/router';
 import { currentTheme, toggleTheme } from '../../lib/theme';
 import { connectVault } from '../../services/vaultWriter';
+import {
+  openOnboardingModal,
+  openShortcutsModal,
+  startWalkthroughTour
+} from '../../services/onboardingService';
 import { cn } from '../../lib/utils';
 import { EmptyState, Kbd, useToast } from '../ui';
 
@@ -88,6 +96,27 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         run: () => {
           window.dispatchEvent(new CustomEvent('cp-open-search'));
         }
+      },
+      {
+        id: 'start-tour',
+        label: 'Take guided walkthrough (1-minute tour)',
+        icon: Compass,
+        group: 'Actions',
+        run: () => startWalkthroughTour()
+      },
+      {
+        id: 'open-setup',
+        label: 'Quick setup guide (Marketplaces, Vault, Scanner)',
+        icon: Settings2,
+        group: 'Actions',
+        run: () => openOnboardingModal()
+      },
+      {
+        id: 'keyboard-shortcuts',
+        label: 'Show keyboard shortcuts (?)',
+        icon: Keyboard,
+        group: 'Actions',
+        run: () => openShortcutsModal()
       },
       {
         id: 'theme',

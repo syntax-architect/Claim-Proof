@@ -9,6 +9,7 @@ export const ROUTES = [
   'claims',
   'money',
   'vault',
+  'verify',
   'pricing',
   'settings',
   'scanner-test',
@@ -29,6 +30,7 @@ export const ROUTE_LABELS: Record<Route, string> = {
   claims: 'ClaimRadar',
   money: 'Money Ledger',
   vault: 'Vault',
+  verify: 'Verify Proof',
   pricing: 'Pricing & License',
   settings: 'Settings',
   'scanner-test': 'Scanner Test Workbench',
@@ -91,13 +93,22 @@ export function useHashRoute(): [Route, (route: Route) => void] {
   return [route, navigate];
 }
 
-/** Epoch ms of the most recent IST midnight. */
+const istDateFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Kolkata',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit'
+});
+
+let cachedDayKey = '';
+let cachedDayEpoch = 0;
+
+/** Epoch ms of the most recent IST midnight (cached formatter & same-day epoch). */
 export function istDayStartEpoch(now: number = Date.now()): number {
-  const key = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Kolkata',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit'
-  }).format(new Date(now));
-  return new Date(`${key}T00:00:00+05:30`).getTime();
+  const key = istDateFormatter.format(new Date(now));
+  if (key === cachedDayKey) return cachedDayEpoch;
+  const epoch = new Date(`${key}T00:00:00+05:30`).getTime();
+  cachedDayKey = key;
+  cachedDayEpoch = epoch;
+  return epoch;
 }

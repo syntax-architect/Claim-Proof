@@ -10,6 +10,8 @@
  */
 
 export const CHUNK_SIZE = 64 * 1024; // 64 KB chunks
+export const MAX_TRANSFER_BYTES = 500 * 1024 * 1024; // 500 MB safety ceiling
+export const MAX_TRANSFER_CHUNKS = 10_000;
 
 export interface TransferMetadata {
   awb: string;
@@ -172,9 +174,15 @@ export async function sendVideoOverDataChannel(
   const totalChunks = Math.max(1, Math.ceil(totalSize / chunkSize));
   const fullSha256 = await computeSha256(arrayBuffer);
   const transferId =
-    typeof crypto !== 'undefined' && crypto.randomUUID
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
       ? crypto.randomUUID()
-      : `tx-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      : (() => {
+          const bytes = new Uint8Array(8);
+          crypto.getRandomValues(bytes);
+          return `tx-${Date.now()}-${Array.from(bytes)
+            .map((b) => b.toString(16).padStart(2, '0'))
+            .join('')}`;
+        })();
 
   // Slice all chunks and precompute checksums
   const chunkData: { index: number; bytes: Uint8Array; chunkSha256: string }[] = [];
@@ -371,11 +379,23 @@ export function setupDataChannelReceiver(
 
     currentTransfer.finalizing = true;
 
-    // Reassemble full array
+    // Reassemble full array with strict bounds check
     const combined = new Uint8Array(start.totalSize);
     let offset = 0;
     for (let i = 0; i < start.totalChunks; i++) {
       const c = chunks.get(i)!;
+      if (offset + c.byteLength > combined.byteLength) {
+        channel.send(
+          JSON.stringify({
+            type: 'transfer_failed',
+            id: start.id,
+            reason: 'Transferred chunk size exceeds declared file size'
+          } as TransferFailedMessage)
+        );
+        options.onError?.(new Error('Transferred chunk size exceeds declared file size'));
+        currentTransfer = null;
+        return;
+      }
       combined.set(c, offset);
       offset += c.byteLength;
     }
@@ -421,6 +441,24 @@ export function setupDataChannelReceiver(
     }
 
     if (msg.type === 'transfer_start') {
+      if (
+        !Number.isSafeInteger(msg.totalSize) ||
+        msg.totalSize <= 0 ||
+        msg.totalSize > MAX_TRANSFER_BYTES ||
+        !Number.isSafeInteger(msg.totalChunks) ||
+        msg.totalChunks <= 0 ||
+        msg.totalChunks > MAX_TRANSFER_CHUNKS
+      ) {
+        channel.send(
+          JSON.stringify({
+            type: 'transfer_failed',
+            id: msg.id,
+            reason: 'Transfer size or chunk count exceeds safety limits'
+          } as TransferFailedMessage)
+        );
+        options.onError?.(new Error('Transfer size or chunk count exceeds safety limits'));
+        return;
+      }
       currentTransfer = {
         start: msg,
         chunks: new Map(),
@@ -435,6 +473,15 @@ export function setupDataChannelReceiver(
     }
 
     if (msg.type === 'transfer_chunk') {
+      if (
+        !Number.isSafeInteger(msg.index) ||
+        msg.index < 0 ||
+        msg.index >= currentTransfer.start.totalChunks ||
+        typeof msg.data !== 'string' ||
+        msg.data.length > CHUNK_SIZE * 2
+      ) {
+        return;
+      }
       const bytes = base64ToUint8Array(msg.data);
       const chunkSha = await computeSha256(bytes);
 

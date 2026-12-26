@@ -84,7 +84,7 @@ describe('Reduced Motion Honoring', () => {
 });
 
 describe('Page Route Transitions Render Correct Content', () => {
-  it('renders right content when changing route without broken layout', () => {
+  it('renders right content when changing route without broken layout', async () => {
     const navigate = vi.fn();
 
     const { rerender } = render(
@@ -94,7 +94,7 @@ describe('Page Route Transitions Render Correct Content', () => {
         </PaywallProvider>
       </ToastProvider>
     );
-    expect(screen.getByText(/Every parcel, proven\./i)).toBeInTheDocument();
+    expect(await screen.findByText(/Every parcel, proven\./i)).toBeInTheDocument();
 
     rerender(
       <ToastProvider>
@@ -103,7 +103,7 @@ describe('Page Route Transitions Render Correct Content', () => {
         </PaywallProvider>
       </ToastProvider>
     );
-    expect(screen.getByText(/SmartLabel/i)).toBeInTheDocument();
+    expect(await screen.findByText(/SmartLabel/i)).toBeInTheDocument();
 
     rerender(
       <ToastProvider>
@@ -112,7 +112,7 @@ describe('Page Route Transitions Render Correct Content', () => {
         </PaywallProvider>
       </ToastProvider>
     );
-    expect(screen.getByText(/Seller Protection Plans/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Seller Protection Plans/i)).toBeInTheDocument();
 
     rerender(
       <ToastProvider>
@@ -121,7 +121,7 @@ describe('Page Route Transitions Render Correct Content', () => {
         </PaywallProvider>
       </ToastProvider>
     );
-    expect(screen.getByRole('heading', { name: /Privacy Policy/i })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /Privacy Policy/i })).toBeInTheDocument();
   });
 });
 

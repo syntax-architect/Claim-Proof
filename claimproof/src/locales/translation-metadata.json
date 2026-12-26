@@ -2674,6 +2674,582 @@
       "status": "needs-review",
       "reviewedBy": null,
       "domain": "phone"
+    },
+    {
+      "key": "a11y.skipToContent",
+      "en": "Skip to main content",
+      "hi": "मुख्य सामग्री पर जाएं",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "a11y"
+    },
+    {
+      "key": "sidebar.groupDaily",
+      "en": "Daily Work",
+      "hi": "दैनिक कार्य",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "sidebar"
+    },
+    {
+      "key": "sidebar.groupTools",
+      "en": "Tools & Setup",
+      "hi": "टूल और सेटअप",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "sidebar"
+    },
+    {
+      "key": "sidebar.guideAndTour",
+      "en": "Guide & Walkthrough",
+      "hi": "गाइड और वॉकथ्रू",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "sidebar"
+    },
+    {
+      "key": "topbar.help",
+      "en": "Help & Guide",
+      "hi": "सहायता और गाइड",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "topbar"
+    },
+    {
+      "key": "topbar.offline",
+      "en": "Offline mode",
+      "hi": "ऑफ़लाइन मोड",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "topbar"
+    },
+    {
+      "key": "topbar.helpTour",
+      "en": "Take guided walkthrough",
+      "hi": "निर्देशित वॉकथ्रू देखें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "topbar"
+    },
+    {
+      "key": "topbar.helpTourSub",
+      "en": "Quick 5-step tour across every screen",
+      "hi": "हर स्क्रीन का सरल 5-चरणीय परिचय",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "topbar"
+    },
+    {
+      "key": "topbar.helpSetup",
+      "en": "Quick setup guide",
+      "hi": "त्वरित सेटअप गाइड",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "topbar"
+    },
+    {
+      "key": "topbar.helpSetupSub",
+      "en": "Pick marketplaces, vault folder & scanner",
+      "hi": "मार्केटप्लेस, वॉल्ट फ़ोल्डर और स्कैनर चुनें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "topbar"
+    },
+    {
+      "key": "topbar.helpShortcuts",
+      "en": "Keyboard shortcuts",
+      "hi": "कीबोर्ड शॉर्टकट",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "topbar"
+    },
+    {
+      "key": "topbar.helpShortcutsSub",
+      "en": "Press ? anytime for quick keys",
+      "hi": "त्वरित कुंजियों के लिए कभी भी ? दबाएं",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "topbar"
+    },
+    {
+      "key": "topbar.helpSupport",
+      "en": "Support & diagnostics",
+      "hi": "सहायता और डायग्नोस्टिक्स",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "topbar"
+    },
+    {
+      "key": "topbar.helpSupportSub",
+      "en": "Help docs and zero-PII system info",
+      "hi": "मदद दस्तावेज़ और निजी सिस्टम जानकारी",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "topbar"
+    },
+    {
+      "key": "walkthrough.bannerTitle",
+      "en": "New here? Take a calm 1-minute tour.",
+      "hi": "नए हैं? 1 मिनट का सरल परिचय देखें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "walkthrough"
+    },
+    {
+      "key": "walkthrough.bannerSub",
+      "en": "Optional walkthrough — skip now and launch it anytime from Help (?).",
+      "hi": "वैकल्पिक गाइड — अभी छोड़ें और बाद में सहायता (?) से कभी भी खोलें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "walkthrough"
+    },
+    {
+      "key": "walkthrough.bannerStart",
+      "en": "Start tour",
+      "hi": "टूर शुरू करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "walkthrough"
+    },
+    {
+      "key": "walkthrough.bannerSetup",
+      "en": "Quick setup",
+      "hi": "त्वरित सेटअप",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "walkthrough"
+    },
+    {
+      "key": "walkthrough.bannerDismiss",
+      "en": "Maybe later",
+      "hi": "अभी नहीं",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "walkthrough"
+    },
+    {
+      "key": "walkthrough.stepCounter",
+      "en": "Step {current} of {total}",
+      "hi": "चरण {current} / {total}",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "walkthrough"
+    },
+    {
+      "key": "walkthrough.back",
+      "en": "Back",
+      "hi": "पीछे",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "walkthrough"
+    },
+    {
+      "key": "walkthrough.next",
+      "en": "Next",
+      "hi": "आगे",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "walkthrough"
+    },
+    {
+      "key": "walkthrough.finish",
+      "en": "Done",
+      "hi": "पूर्ण",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "walkthrough"
+    },
+    {
+      "key": "walkthrough.skip",
+      "en": "Close tour",
+      "hi": "टूर बंद करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "walkthrough"
+    },
+    {
+      "key": "walkthrough.openSetupAfter",
+      "en": "Run 3-step setup",
+      "hi": "3-चरणीय सेटअप खोलें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "walkthrough"
+    },
+    {
+      "key": "walkthrough.step1Title",
+      "en": "Your daily home screen",
+      "hi": "आपका दैनिक होम स्क्रीन",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "walkthrough"
+    },
+    {
+      "key": "walkthrough.step1Body",
+      "en": "See today’s labels, packing videos, and any upcoming return claim deadlines in one calm place.",
+      "hi": "आज के लेबल, पैकिंग वीडियो और आने वाली रिटर्न क्लेम समय-सीमा एक ही शांत जगह पर देखें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "walkthrough"
+    },
+    {
+      "key": "walkthrough.step2Title",
+      "en": "Crop labels in seconds",
+      "hi": "कुछ सेकंड में लेबल क्रॉप करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "walkthrough"
+    },
+    {
+      "key": "walkthrough.step2Body",
+      "en": "Drop marketplace shipping label PDFs here to auto-crop 4×6 thermal sheets, stamp SKUs, and print picklists.",
+      "hi": "4×6 थर्मल शीट बनाने, SKU छापने और पिकलिस्ट प्रिंट करने के लिए मार्केटप्लेस PDF यहां डालें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "walkthrough"
+    },
+    {
+      "key": "walkthrough.step3Title",
+      "en": "Hands-free video proof",
+      "hi": "हैंड्स-फ़्री वीडियो सबूत",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "walkthrough"
+    },
+    {
+      "key": "walkthrough.step3Body",
+      "en": "Scan an AWB barcode to start an uncut video with a live IST timestamp. Scan the next parcel to auto-save and continue.",
+      "hi": "लाइव IST समय के साथ अनकट वीडियो शुरू करने के लिए AWB बारकोड स्कैन करें। अगला स्कैन अपने-आप सेव करके आगे बढ़ता है।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "walkthrough"
+    },
+    {
+      "key": "walkthrough.step4Title",
+      "en": "Track return claim deadlines",
+      "hi": "रिटर्न क्लेम की समय-सीमा ट्रैक करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "walkthrough"
+    },
+    {
+      "key": "walkthrough.step4Body",
+      "en": "Flag bad returns to watch marketplace filing countdowns and build a ready-to-upload Claim Kit in one click.",
+      "hi": "खराब रिटर्न को फ़्लैग करें, समय-सीमा देखें और एक क्लिक में तैयार क्लेम किट बनाएं।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "walkthrough"
+    },
+    {
+      "key": "walkthrough.step5Title",
+      "en": "Private on-device storage",
+      "hi": "आपके कंप्यूटर पर निजी संग्रहण",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "walkthrough"
+    },
+    {
+      "key": "walkthrough.step5Body",
+      "en": "Your videos and labels stay strictly on this computer. You can replay this tour anytime from the Help (?) button.",
+      "hi": "आपके वीडियो और लेबल केवल इसी कंप्यूटर पर रहते हैं। यह टूर सहायता (?) बटन से कभी भी फिर देखा जा सकता है।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "walkthrough"
+    },
+    {
+      "key": "shortcuts.title",
+      "en": "Keyboard Shortcuts",
+      "hi": "कीबोर्ड शॉर्टकट",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "shortcuts"
+    },
+    {
+      "key": "shortcuts.subtitle",
+      "en": "Move faster across packing, search, and claims — zero mouse needed.",
+      "hi": "पैकिंग, खोज और क्लेम में बिना माउस तेज़ी से काम करें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "shortcuts"
+    },
+    {
+      "key": "shortcuts.groupGlobal",
+      "en": "Everywhere",
+      "hi": "हर जगह",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "shortcuts"
+    },
+    {
+      "key": "shortcuts.groupNavigate",
+      "en": "Quick navigation (press G, then key)",
+      "hi": "त्वरित नेविगेशन (पहले G, फिर कुंजी दबाएं)",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "shortcuts"
+    },
+    {
+      "key": "shortcuts.groupRecorder",
+      "en": "Packing & Unboxing Station",
+      "hi": "पैकिंग और अनबॉक्सिंग स्टेशन",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "shortcuts"
+    },
+    {
+      "key": "shortcuts.searchEvidence",
+      "en": "Search evidence & claims (AWB / SKU / Order)",
+      "hi": "सबूत और क्लेम खोजें (AWB / SKU / ऑर्डर)",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "shortcuts"
+    },
+    {
+      "key": "shortcuts.commandPalette",
+      "en": "Open command palette",
+      "hi": "कमांड पैलेट खोलें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "shortcuts"
+    },
+    {
+      "key": "shortcuts.openShortcuts",
+      "en": "Show keyboard shortcuts",
+      "hi": "कीबोर्ड शॉर्टकट दिखाएं",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "shortcuts"
+    },
+    {
+      "key": "shortcuts.closeModal",
+      "en": "Close active dialog or tour",
+      "hi": "खुला डायलॉग या टूर बंद करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "shortcuts"
+    },
+    {
+      "key": "shortcuts.goOverview",
+      "en": "Go to Overview",
+      "hi": "अवलोकन पर जाएं",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "shortcuts"
+    },
+    {
+      "key": "shortcuts.goLabels",
+      "en": "Go to Smart Labels",
+      "hi": "स्मार्ट लेबल्स पर जाएं",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "shortcuts"
+    },
+    {
+      "key": "shortcuts.goRecorder",
+      "en": "Go to Pack & Unbox Recorder",
+      "hi": "पैकिंग और अनबॉक्सिंग पर जाएं",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "shortcuts"
+    },
+    {
+      "key": "shortcuts.goClaims",
+      "en": "Go to ClaimRadar",
+      "hi": "क्लेम रडार पर जाएं",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "shortcuts"
+    },
+    {
+      "key": "shortcuts.goVault",
+      "en": "Go to Evidence Vault",
+      "hi": "सबूत वॉल्ट पर जाएं",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "shortcuts"
+    },
+    {
+      "key": "shortcuts.goSettings",
+      "en": "Go to Settings",
+      "hi": "सेटिंग्स पर जाएं",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "shortcuts"
+    },
+    {
+      "key": "shortcuts.flagReturn",
+      "en": "Flag bad return in Recorder",
+      "hi": "रिकॉर्डर में खराब रिटर्न फ़्लैग करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "shortcuts"
+    },
+    {
+      "key": "shortcuts.checklistSteps",
+      "en": "Tick return unboxing checklist steps",
+      "hi": "रिटर्न अनबॉक्सिंग चेकलिस्ट चरण चुनें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "shortcuts"
+    },
+    {
+      "key": "storage.healthTitle",
+      "en": "Local Evidence Protection",
+      "hi": "स्थानीय सबूत सुरक्षा",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "storage"
+    },
+    {
+      "key": "storage.healthSub",
+      "en": "Checks browser disk space and locks local storage against auto-cleanup.",
+      "hi": "ब्राउज़र डिस्क स्थान जांचें और डेटा को स्वतः हटने से सुरक्षित रखें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "storage"
+    },
+    {
+      "key": "storage.protected",
+      "en": "Protected from auto-cleanup",
+      "hi": "स्वतः हटने से सुरक्षित",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "storage"
+    },
+    {
+      "key": "storage.notProtected",
+      "en": "Not locked yet",
+      "hi": "अभी लॉक नहीं है",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "storage"
+    },
+    {
+      "key": "storage.unsupported",
+      "en": "Browser manages persistence automatically",
+      "hi": "ब्राउज़र सुरक्षा स्वयं संभालता है",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "storage"
+    },
+    {
+      "key": "storage.protectButton",
+      "en": "Lock Storage",
+      "hi": "स्टोरेज लॉक करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "storage"
+    },
+    {
+      "key": "storage.protectGrantedToast",
+      "en": "Local storage is now protected from browser auto-cleanup.",
+      "hi": "स्थानीय स्टोरेज अब ब्राउज़र की स्वतः सफ़ाई से सुरक्षित है।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "storage"
+    },
+    {
+      "key": "storage.protectDeniedToast",
+      "en": "Browser kept standard storage mode. Bookmark or install this app to increase protection.",
+      "hi": "ब्राउज़र ने सामान्य मोड रखा है। अधिक सुरक्षा के लिए ऐप को इंस्टॉल या बुकमार्क करें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "storage"
+    },
+    {
+      "key": "storage.protectUnsupportedToast",
+      "en": "Your browser does not expose manual storage locking. Keep videos inside your disk Vault folder.",
+      "hi": "आपका ब्राउज़र मैनुअल स्टोरेज लॉक का समर्थन नहीं करता। वीडियो को डिस्क वॉल्ट फ़ोल्डर में सहेजें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "storage"
+    },
+    {
+      "key": "storage.usageLabel",
+      "en": "{used} used of {quota}",
+      "hi": "{quota} में से {used} उपयोग हुआ",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "storage"
+    },
+    {
+      "key": "storage.usageUnknown",
+      "en": "Disk estimate unavailable in this browser",
+      "hi": "इस ब्राउज़र में डिस्क अनुमान उपलब्ध नहीं है",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "storage"
+    },
+    {
+      "key": "storage.offlineReady",
+      "en": "Offline app ready",
+      "hi": "ऑफ़लाइन ऐप तैयार है",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "storage"
+    },
+    {
+      "key": "storage.offlinePending",
+      "en": "Online mode (install app for offline launch)",
+      "hi": "ऑनलाइन मोड (ऑफ़लाइन उपयोग के लिए ऐप इंस्टॉल करें)",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "storage"
+    },
+    {
+      "key": "storage.permissionNeededTitle",
+      "en": "Folder access needs confirmation",
+      "hi": "फ़ोल्डर अनुमति की पुनः पुष्टि आवश्यक है",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "storage"
+    },
+    {
+      "key": "storage.permissionNeededBody",
+      "en": "Your browser paused direct writes after a restart. Reconnect your Vault folder to continue saving straight to disk.",
+      "hi": "रीस्टार्ट के बाद ब्राउज़र ने सीधा लिखना रोक दिया है। डिस्क पर सहेजने के लिए वॉल्ट फ़ोल्डर दोबारा जोड़ें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "storage"
+    },
+    {
+      "key": "storage.reconnectButton",
+      "en": "Reconnect folder",
+      "hi": "फ़ोल्डर दोबारा जोड़ें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "storage"
+    },
+    {
+      "key": "storage.refreshButton",
+      "en": "Refresh check",
+      "hi": "जांच ताज़ा करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "storage"
+    },
+    {
+      "key": "footer.moneyLedger",
+      "en": "Money Ledger",
+      "hi": "मनी लेजर",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "footer"
+    },
+    {
+      "key": "footer.verifyProof",
+      "en": "Verify Proof",
+      "hi": "सबूत जांचें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "footer"
+    },
+    {
+      "key": "footer.takeTour",
+      "en": "Take 1-min tour",
+      "hi": "1-मिनट टूर देखें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "footer"
     }
   ]
 }

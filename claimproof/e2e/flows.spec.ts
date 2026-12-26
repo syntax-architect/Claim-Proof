@@ -16,7 +16,11 @@ test.describe('SABOOT Suite E2E Flows', () => {
   }) => {
     await page.goto('/');
 
-    // 1. First-run onboarding modal must appear
+    // 1. Calm first-run walkthrough banner appears (non-blocking) -> open setup guide
+    const banner = page.locator('[data-testid="walkthrough-banner"]');
+    await expect(banner).toBeVisible({ timeout: 10000 });
+    await page.locator('[data-testid="walkthrough-banner-setup"]').click();
+
     const onboarding = page.locator('[data-testid="onboarding-modal"]');
     await expect(onboarding).toBeVisible({ timeout: 10000 });
     await expect(page.getByText(/Step 1 of 3: Marketplaces/i)).toBeVisible();

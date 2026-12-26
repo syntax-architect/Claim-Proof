@@ -23,6 +23,7 @@ import {
   useRef,
   useState,
   type ButtonHTMLAttributes,
+  type HTMLAttributes,
   type ReactNode
 } from 'react';
 import { cn } from '../../lib/utils';
@@ -33,13 +34,14 @@ export function Card({
   className,
   children,
   hover = false,
-  glow = false
+  glow = false,
+  ...rest
 }: {
   className?: string;
   children: ReactNode;
   hover?: boolean;
   glow?: boolean;
-}) {
+} & HTMLAttributes<HTMLDivElement>) {
   return (
     <div
       className={cn(
@@ -50,6 +52,7 @@ export function Card({
           'border-proof-500/35 shadow-[0_10px_36px_-16px_color-mix(in_srgb,var(--cp-accentsolid)_45%,transparent)]',
         className
       )}
+      {...rest}
     >
       {children}
     </div>
@@ -229,13 +232,14 @@ export function Badge({
   tone = 'neutral',
   className,
   title,
-  children
+  children,
+  ...rest
 }: {
   tone?: BadgeTone;
   className?: string;
   title?: string;
   children: ReactNode;
-}) {
+} & HTMLAttributes<HTMLSpanElement>) {
   return (
     <span
       title={title}
@@ -244,6 +248,7 @@ export function Badge({
         BADGE_TONES[tone],
         className
       )}
+      {...rest}
     >
       {children}
     </span>
@@ -553,23 +558,32 @@ export function Segmented<T extends string>({
   onChange: (next: T) => void;
   className?: string;
 }) {
+  const segId = useId();
   return (
     <div className={cn('glass-soft inline-flex items-center gap-1 p-1', className)}>
-      {options.map((opt) => (
-        <button
-          key={opt.value}
-          type="button"
-          onClick={() => onChange(opt.value)}
-          className={cn(
-            'rounded-lg px-3 py-1.5 text-[13px] font-medium transition-all',
-            value === opt.value
-              ? 'bg-ink-600 text-white shadow'
-              : 'text-slate-400 hover:text-slate-200'
-          )}
-        >
-          {opt.label}
-        </button>
-      ))}
+      {options.map((opt) => {
+        const active = value === opt.value;
+        return (
+          <button
+            key={opt.value}
+            type="button"
+            onClick={() => onChange(opt.value)}
+            className={cn(
+              'relative rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors duration-150',
+              active ? 'text-white' : 'text-slate-400 hover:text-slate-200'
+            )}
+          >
+            {active && (
+              <motion.span
+                layoutId={`seg-pill-${segId}`}
+                className="absolute inset-0 rounded-lg border border-line-bright bg-ink-600 shadow-sm"
+                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              />
+            )}
+            <span className="relative z-10">{opt.label}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -628,11 +642,16 @@ export function Modal({
 
   useEffect(() => {
     if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
   }, [open, onClose]);
 
   const maxW =

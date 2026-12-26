@@ -15,6 +15,10 @@ export interface OnboardingState {
   lastScannedCode?: string;
   completed: boolean;
   skipped: boolean;
+  /** Non-blocking guided walkthrough tour state (can be taken or re-taken anytime). */
+  tourStep: number;
+  tourCompleted: boolean;
+  tourDismissed: boolean;
   updatedAt: number;
 }
 
@@ -27,6 +31,9 @@ export const DEFAULT_ONBOARDING_STATE: OnboardingState = {
   scannerTested: false,
   completed: false,
   skipped: false,
+  tourStep: 0,
+  tourCompleted: false,
+  tourDismissed: false,
   updatedAt: 0
 };
 
@@ -72,5 +79,34 @@ export async function resetOnboarding(): Promise<OnboardingState> {
 export function openOnboardingModal(): void {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new Event('cp-open-onboarding'));
+  }
+}
+
+export async function saveTourProgress(step: number): Promise<OnboardingState> {
+  return saveOnboardingProgress({ tourStep: step, tourDismissed: false });
+}
+
+export async function completeTour(): Promise<OnboardingState> {
+  void trackEvent('onboarding_completed');
+  return saveOnboardingProgress({
+    tourCompleted: true,
+    tourDismissed: false,
+    tourStep: 0
+  });
+}
+
+export async function dismissTour(): Promise<OnboardingState> {
+  return saveOnboardingProgress({ tourDismissed: true });
+}
+
+export function startWalkthroughTour(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('cp-start-walkthrough'));
+  }
+}
+
+export function openShortcutsModal(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('cp-open-shortcuts'));
   }
 }

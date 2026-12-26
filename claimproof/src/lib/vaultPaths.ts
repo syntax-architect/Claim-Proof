@@ -4,9 +4,12 @@
 import type { RecordingType } from '../types';
 import { istDateKey } from './dateUtils';
 
+const WINDOWS_RESERVED_NAMES = /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i;
+
 export function sanitizeAwb(awb: string): string {
   const clean = awb.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
-  return clean || 'UNKNOWN_AWB';
+  if (!clean) return 'UNKNOWN_AWB';
+  return WINDOWS_RESERVED_NAMES.test(clean) ? `AWB_${clean}` : clean;
 }
 
 /** `<YYYY-MM-DD>/<Dispatch|Return>/<AWB>` relative to the vault root. */

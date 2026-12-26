@@ -339,7 +339,7 @@ function EditClaimWindowsModal({ open, onClose }: { open: boolean; onClose: () =
                       <a
                         href={config.sourceUrl}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 text-proof-300 underline hover:text-proof-200"
                       >
                         Official policy <ExternalLink className="h-3 w-3" />

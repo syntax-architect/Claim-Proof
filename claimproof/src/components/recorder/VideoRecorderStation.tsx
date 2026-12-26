@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BRAND } from '../../config/brand';
 import {
+  Ban,
   Camera,
   CameraOff,
   CheckCircle2,
   Flag,
   Flashlight,
+  Grid3x3,
   Keyboard,
   Lock,
   Play,
@@ -14,6 +16,8 @@ import {
   Square,
   Usb,
   Video,
+  Volume2,
+  VolumeX,
   ZoomIn
 } from 'lucide-react';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -53,7 +57,22 @@ import { usePaywall } from '../../providers/PaywallProvider';
 import { registerActiveRecording } from '../../services/recorderCrashGuard';
 import { trackFirstRecordingSaved } from '../../services/telemetry';
 import { RECORDER_CONFIG } from '../../config/recorderConfig';
+import { isFeatureEnabled } from '../../config/featureFlags';
 import { setRecordingActive } from '../../lib/motion';
+import { parseCommandBarcode } from '../../lib/code128';
+import { sealRecordingIntegrity } from '../../services/integrityService';
+import {
+  connectSerialScale,
+  isWebSerialSupported,
+  type ScaleConnectionHandle
+} from '../../services/weighingScale';
+import { addItemScan, compareSealIds } from '../../services/packingVerification';
+import { formatParcelCallout, speakVoiceCallout } from '../../lib/voiceCallouts';
+import { findCancelledAwb } from '../../services/cancellationWatchlist';
+import { CommandBarcodesModal } from './CommandBarcodesModal';
+import { CancellationWatchlistModal } from './CancellationWatchlistModal';
+import { SixAngleCaptureModal } from './SixAngleCaptureModal';
+import { useI18n } from '../../lib/i18n';
 import {
   AnimatedCheckDraw,
   Badge,
@@ -71,6 +90,7 @@ import type {
   ChecklistResultRow,
   CourierPartner,
   FlagReason,
+  ItemScanEntry,
   Marketplace,
   RecordingMeta,
   RecordingType
@@ -269,6 +289,7 @@ function CameraDiagnostic({ errorType, onRetry }: CameraDiagnosticProps) {
 }
 
 export function VideoRecorderStation({ className }: { className?: string }) {
+  const { t } = useI18n();
   const toast = useToast();
   const { openPaywall } = usePaywall();
   const license = useLicense();
@@ -311,6 +332,60 @@ export function VideoRecorderStation({ className }: { className?: string }) {
 
   const [targetSizeMB, setTargetSizeMB] = useState(RECORDER_CONFIG.defaultTargetSizeMB);
   const [maxDurationSec, setMaxDurationSec] = useState(RECORDER_CONFIG.defaultMaxDurationSec);
+  const [commandSheetOpen, setCommandSheetOpen] = useState(false);
+  const [cancelModalOpen, setCancelModalOpen] = useState(false);
+  const [sixAngleOpen, setSixAngleOpen] = useState(false);
+  const [voiceEnabled, setVoiceEnabled] = useState(true);
+  const [cancelledAlert, setCancelledAlert] = useState<{ awb: string; reason: string } | null>(null);
+  const voiceEnabledRef = useRef(true);
+  useEffect(() => {
+    voiceEnabledRef.current = voiceEnabled;
+  }, [voiceEnabled]);
+  const [availableCameras, setAvailableCameras] = useState<MediaDeviceInfo[]>([]);
+  const [secondaryCamId, setSecondaryCamId] = useState<string>('');
+  const [pipActive, setPipActive] = useState(false);
+
+  // Phase 2 Forensic Controls (Weight Scale, Security Seal, Item/IMEI Scans, Active Operator)
+  const operators = useLiveQuery(() => db.operators.toArray(), []) ?? [];
+  const [weightGrams, setWeightGrams] = useState<string>('');
+  const [scaleHandle, setScaleHandle] = useState<ScaleConnectionHandle | null>(null);
+  const [sealId, setSealId] = useState<string>('');
+  const [itemScanInput, setItemScanInput] = useState<string>('');
+  const [itemScans, setItemScans] = useState<ItemScanEntry[]>([]);
+  const [activeOperatorId, setActiveOperatorId] = useState<number | ''>('');
+
+  const weightGramsRef = useRef<number | undefined>(undefined);
+  const sealIdRef = useRef<string>('');
+  const itemScansRef = useRef<ItemScanEntry[]>([]);
+  const activeOperatorRef = useRef<{ id?: number; name?: string }>({});
+
+  useEffect(() => {
+    const parsed = Number(weightGrams);
+    const val = Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed) : undefined;
+    weightGramsRef.current = val;
+    pipelineRef.current?.updateOverlayMeta({ weightGrams: val });
+  }, [weightGrams]);
+
+  useEffect(() => {
+    const clean = sealId.trim().toUpperCase();
+    sealIdRef.current = clean;
+    pipelineRef.current?.updateOverlayMeta({ sealId: clean || undefined });
+  }, [sealId]);
+
+  useEffect(() => {
+    itemScansRef.current = itemScans;
+  }, [itemScans]);
+
+  useEffect(() => {
+    const found = operators.find((o) => o.id === activeOperatorId);
+    activeOperatorRef.current = found ? { id: found.id, name: found.name } : {};
+  }, [activeOperatorId, operators]);
+
+  useEffect(() => {
+    return () => {
+      void scaleHandle?.disconnect();
+    };
+  }, [scaleHandle]);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -496,7 +571,9 @@ export function VideoRecorderStation({ className }: { className?: string }) {
           qty: nextParcel.qty,
           courier: nextParcel.courier,
           type: returnModeRef.current ? 'return' : 'dispatch',
-          freeTier: licenseRef.current.plan === 'free'
+          freeTier: licenseRef.current.plan === 'free',
+          weightGrams: weightGramsRef.current,
+          sealId: sealIdRef.current || undefined
         },
         {
           onPhotoTaken: (index, dataUrl) =>
@@ -572,6 +649,28 @@ export function VideoRecorderStation({ className }: { className?: string }) {
         };
 
         const startedAt = pipeline.recordingSince ?? Date.now() - result.durationSec * 1000;
+        let integrityFields: { sha256?: string; prevHash?: string; hashChainedAt?: number } = {};
+        if (isFeatureEnabled('sha256HashChain')) {
+          try {
+            const sealed = await sealRecordingIntegrity(result.videoBlob, {
+              awb: p.awb,
+              orderId: p.orderId,
+              sku: p.sku,
+              type,
+              startedAt,
+              durationSec: result.durationSec,
+              videoMime: result.videoMime,
+              dualCamera: result.dualCamera
+            });
+            integrityFields = {
+              sha256: sealed.sha256,
+              prevHash: sealed.prevHash,
+              hashChainedAt: sealed.hashChainedAt
+            };
+          } catch {
+            /* preserve recording save even if hashing unavailable */
+          }
+        }
         const id = await db.recordings.add({
           awb: p.awb,
           orderId: p.orderId,
@@ -590,7 +689,15 @@ export function VideoRecorderStation({ className }: { className?: string }) {
           photoCollage: canCollage && result.photoCollage !== null,
           vaultPath: vaultSubPath(type, startedAt, p.awb),
           demo: pipeline.bound === 'demo',
-          flagged: wasFlagged
+          flagged: wasFlagged,
+          dualCamera: Boolean(result.dualCamera),
+          weightGrams: weightGramsRef.current,
+          sealId: sealIdRef.current || undefined,
+          itemScans: itemScansRef.current.length > 0 ? itemScansRef.current : undefined,
+          operatorId: activeOperatorRef.current.id,
+          operatorName: activeOperatorRef.current.name,
+          supervisorStatus: 'pending',
+          ...integrityFields
         });
 
         await cacheRecordingMedia(id, result.videoBlob, canCollage ? result.photoCollage : null);
@@ -630,7 +737,12 @@ export function VideoRecorderStation({ className }: { className?: string }) {
             partial: true,
             checklistCompletedCount: completedCount,
             checklistTotalCount: profile.steps.length,
-            demo: pipeline.bound === 'demo'
+            demo: pipeline.bound === 'demo',
+            sha256: integrityFields.sha256,
+            prevHash: integrityFields.prevHash,
+            weightGrams: weightGramsRef.current,
+            returnSealId: sealIdRef.current || undefined,
+            sealMatchStatus: compareSealIds(linkedDispatchRef.current?.sealId, sealIdRef.current)
           });
 
           const checklistRows: ChecklistResultRow[] = profile.steps.map((step) => {
@@ -729,6 +841,28 @@ export function VideoRecorderStation({ className }: { className?: string }) {
     };
     try {
       const startedAt = pipeline.recordingSince ?? Date.now() - result.durationSec * 1000;
+      let integrityFields: { sha256?: string; prevHash?: string; hashChainedAt?: number } = {};
+      if (isFeatureEnabled('sha256HashChain')) {
+        try {
+          const sealed = await sealRecordingIntegrity(result.videoBlob, {
+            awb: p.awb,
+            orderId: p.orderId,
+            sku: p.sku,
+            type,
+            startedAt,
+            durationSec: result.durationSec,
+            videoMime: result.videoMime,
+            dualCamera: result.dualCamera
+          });
+          integrityFields = {
+            sha256: sealed.sha256,
+            prevHash: sealed.prevHash,
+            hashChainedAt: sealed.hashChainedAt
+          };
+        } catch {
+          /* preserve recording save even if hashing unavailable */
+        }
+      }
       const id = await db.recordings.add({
         awb: p.awb,
         orderId: p.orderId,
@@ -747,7 +881,15 @@ export function VideoRecorderStation({ className }: { className?: string }) {
         photoCollage: canCollage && result.photoCollage !== null,
         vaultPath: vaultSubPath(type, startedAt, p.awb),
         demo: pipeline.bound === 'demo',
-        flagged: wasFlagged
+        flagged: wasFlagged,
+        dualCamera: Boolean(result.dualCamera),
+        weightGrams: weightGramsRef.current,
+        sealId: sealIdRef.current || undefined,
+        itemScans: itemScansRef.current.length > 0 ? itemScansRef.current : undefined,
+        operatorId: activeOperatorRef.current.id,
+        operatorName: activeOperatorRef.current.name,
+        supervisorStatus: 'pending',
+        ...integrityFields
       });
       await cacheRecordingMedia(id, result.videoBlob, canCollage ? result.photoCollage : null);
       const save = await saveRecordingFiles({
@@ -791,7 +933,12 @@ export function VideoRecorderStation({ className }: { className?: string }) {
           partial: false,
           checklistCompletedCount: completedCount,
           checklistTotalCount: profile.steps.length,
-          demo: pipeline.bound === 'demo'
+          demo: pipeline.bound === 'demo',
+          sha256: integrityFields.sha256,
+          prevHash: integrityFields.prevHash,
+          weightGrams: weightGramsRef.current,
+          returnSealId: sealIdRef.current || undefined,
+          sealMatchStatus: compareSealIds(linkedDispatchRef.current?.sealId, sealIdRef.current)
         });
 
         const checklistRows: ChecklistResultRow[] = profile.steps.map((step) => {
@@ -894,6 +1041,89 @@ export function VideoRecorderStation({ className }: { className?: string }) {
     async (raw: string) => {
       const code = raw.trim().toUpperCase();
       if (!code) return;
+
+      // Phase 4: Post-print cancellation / hold interception BEFORE starting recording
+      if (isFeatureEnabled('cancellationInterception')) {
+        const holdEntry = await findCancelledAwb(code);
+        if (holdEntry) {
+          playErrorBeep();
+          setInvalidScanFlash(true);
+          setTimeout(() => setInvalidScanFlash(false), 600);
+          setCancelledAlert({ awb: holdEntry.awb, reason: holdEntry.reason });
+          if (isFeatureEnabled('voiceCallouts')) {
+            speakVoiceCallout(`STOP! Do not ship. Order ${holdEntry.awb} is cancelled.`, {
+              enabled: voiceEnabledRef.current,
+              urgent: true
+            });
+          }
+          toast.error('DO NOT SHIP — Cancelled / Hold', `${holdEntry.awb}: ${holdEntry.reason}`);
+          return;
+        }
+      }
+      setCancelledAlert(null);
+
+      if (isFeatureEnabled('commandBarcodesSheet')) {
+        const cmd = parseCommandBarcode(code);
+        if (cmd) {
+          playScanBeep();
+          setScanFlash(true);
+          setTimeout(() => setScanFlash(false), 280);
+          switch (cmd.action) {
+            case 'DISPATCH_MODE':
+              setReturnMode(false);
+              toast.info(t('commands.toast.dispatchMode'));
+              return;
+            case 'RETURN_MODE':
+              if (!planHasFeature(license.plan, 'claimRadar')) {
+                openPaywall({ scope: 'claimRadar', plan: 'claimradar' });
+                return;
+              }
+              setReturnMode(true);
+              toast.info(t('commands.toast.returnMode'));
+              return;
+            case 'STOP_AND_SAVE':
+              if (stageRef.current === 'recording') {
+                requestStop();
+              }
+              return;
+            case 'FLAG_DAMAGED':
+              reasonRef.current = 'Damaged';
+              flaggedRef.current = true;
+              setFlagged(true);
+              playFlagBeep();
+              toast.warn(t('commands.toast.flagged'), 'Damaged');
+              return;
+            case 'FLAG_EMPTY':
+              reasonRef.current = 'Empty package';
+              flaggedRef.current = true;
+              setFlagged(true);
+              playFlagBeep();
+              toast.warn(t('commands.toast.flagged'), 'Empty package');
+              return;
+            case 'FLAG_WRONG':
+              reasonRef.current = 'Wrong/Swapped item';
+              flaggedRef.current = true;
+              setFlagged(true);
+              playFlagBeep();
+              toast.warn(t('commands.toast.flagged'), 'Wrong/Swapped item');
+              return;
+            case 'FLAG_USED':
+              reasonRef.current = 'Used/Worn';
+              flaggedRef.current = true;
+              setFlagged(true);
+              playFlagBeep();
+              toast.warn(t('commands.toast.flagged'), 'Used/Worn');
+              return;
+            case 'RETAKE':
+              if (stageRef.current === 'recording' && parcelRef.current?.awb) {
+                const awb = parcelRef.current.awb;
+                void stopAndPersist().then(() => void startRecordingFor(awb));
+              }
+              return;
+          }
+        }
+      }
+
       setScanFlash(true);
       setTimeout(() => setScanFlash(false), 280);
       if (stageRef.current === 'recording') {
@@ -923,13 +1153,26 @@ export function VideoRecorderStation({ className }: { className?: string }) {
               `AWB ${code} was already recorded ${priorCount} time${priorCount > 1 ? 's' : ''} previously. Starting additional proof recording.`
             );
           }
+          if (isFeatureEnabled('voiceCallouts')) {
+            const matchedOrder = await db.orders.where('awb').equals(code).first();
+            speakVoiceCallout(
+              formatParcelCallout({
+                qty: matchedOrder?.qty ?? 1,
+                sku: matchedOrder?.sku,
+                size: matchedOrder?.size,
+                isReturn: returnModeRef.current,
+                duplicateCount: priorCount
+              }),
+              { enabled: voiceEnabledRef.current }
+            );
+          }
         } catch {
           /* best effort check */
         }
         void startRecordingFor(code);
       }
     },
-    [requestStop, startRecordingFor, stopAndPersist, toast]
+    [requestStop, startRecordingFor, stopAndPersist, toast, license.plan, openPaywall, t]
   );
 
   const handleScanRef = useRef(handleScan);
@@ -1301,21 +1544,126 @@ export function VideoRecorderStation({ className }: { className?: string }) {
         title={`${BRAND.name} AWB Recorder`}
         subtitle="Scan → uncut video starts itself → scan the next parcel to chain instantly"
         actions={
-          <div className="glass-soft flex items-center gap-3 px-3 py-2">
-            <Toggle
-              checked={returnMode}
-              onChange={(next) => {
-                if (next && !planHasFeature(license.plan, 'claimRadar')) {
-                  openPaywall({ scope: 'claimRadar', plan: 'claimradar' });
-                  return;
-                }
-                setReturnMode(next);
-              }}
-              label={<span className="text-xs">Return Unboxing Mode</span>}
-            />
+          <div className="flex flex-wrap items-center gap-2">
+            {isFeatureEnabled('dualCameraPip') && (
+              <div className="glass-soft flex items-center gap-2 px-2.5 py-1.5">
+                <Camera className={cn('h-3.5 w-3.5', pipActive ? 'text-proof-400' : 'text-slate-400')} />
+                <select
+                  aria-label={t('recorder.pip.selectLabel')}
+                  value={secondaryCamId}
+                  onFocus={() => {
+                    void pipelineRef.current?.listVideoDevices().then(setAvailableCameras);
+                  }}
+                  onChange={(e) => {
+                    const nextId = e.target.value;
+                    setSecondaryCamId(nextId);
+                    if (!nextId) {
+                      pipelineRef.current?.detachSecondaryCamera();
+                      setPipActive(false);
+                      return;
+                    }
+                    void pipelineRef.current?.attachSecondaryCamera(nextId).then((ok) => {
+                      setPipActive(ok);
+                      if (ok) {
+                        toast.success(t('recorder.pip.connected'));
+                      } else {
+                        toast.error(t('recorder.pip.failed'));
+                      }
+                    });
+                  }}
+                  className="max-w-[140px] bg-transparent text-[11px] text-slate-200 focus:outline-none"
+                >
+                  <option value="" className="bg-ink-900">
+                    {t('recorder.pip.offOption')}
+                  </option>
+                  {availableCameras.map((cam, idx) => (
+                    <option key={cam.deviceId || idx} value={cam.deviceId} className="bg-ink-900">
+                      {cam.label || `Camera ${idx + 1}`}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            {isFeatureEnabled('commandBarcodesSheet') && (
+              <Button
+                variant="outline"
+                size="sm"
+                icon={QrCode}
+                onClick={() => setCommandSheetOpen(true)}
+                data-testid="open-command-sheet-btn"
+              >
+                {t('commands.toolbarButton')}
+              </Button>
+            )}
+            {isFeatureEnabled('cancellationInterception') && (
+              <Button
+                variant="outline"
+                size="sm"
+                icon={Ban}
+                onClick={() => setCancelModalOpen(true)}
+                data-testid="open-cancel-watch-btn"
+              >
+                {t('cancelWatch.toolbarButton')}
+              </Button>
+            )}
+            {isFeatureEnabled('sixAngleCapture') && (
+              <Button
+                variant="outline"
+                size="sm"
+                icon={Grid3x3}
+                onClick={() => setSixAngleOpen(true)}
+                data-testid="open-six-angle-btn"
+              >
+                {t('sixAngle.toolbarButton')}
+              </Button>
+            )}
+            {isFeatureEnabled('voiceCallouts') && (
+              <Button
+                variant={voiceEnabled ? 'secondary' : 'ghost'}
+                size="sm"
+                icon={voiceEnabled ? Volume2 : VolumeX}
+                onClick={() => setVoiceEnabled((v) => !v)}
+                aria-label={t('voice.toggleLabel')}
+                data-testid="voice-callout-toggle"
+              >
+                {voiceEnabled ? t('voice.on') : t('voice.off')}
+              </Button>
+            )}
+            <div className="glass-soft flex items-center gap-3 px-3 py-2">
+              <Toggle
+                checked={returnMode}
+                onChange={(next) => {
+                  if (next && !planHasFeature(license.plan, 'claimRadar')) {
+                    openPaywall({ scope: 'claimRadar', plan: 'claimradar' });
+                    return;
+                  }
+                  setReturnMode(next);
+                }}
+                label={<span className="text-xs">Return Unboxing Mode</span>}
+              />
+            </div>
           </div>
         }
       />
+
+      {cancelledAlert && (
+        <div
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-danger-500 bg-danger-500/15 px-4 py-3 text-sm text-danger-200"
+          data-testid="cancelled-intercept-banner"
+        >
+          <div className="flex items-center gap-2.5">
+            <Ban className="h-5 w-5 shrink-0 text-danger-400" />
+            <span>
+              <strong>{t('cancelWatch.bannerTitle')}</strong> — AWB{' '}
+              <span className="font-mono font-bold text-white">{cancelledAlert.awb}</span>:{' '}
+              {cancelledAlert.reason}
+            </span>
+          </div>
+          <Button variant="secondary" size="xs" onClick={() => setCancelledAlert(null)}>
+            {t('common.close')}
+          </Button>
+        </div>
+      )}
 
       {cameraError && (
         <CameraDiagnostic errorType={cameraError} onRetry={() => void retryCamera()} />
@@ -1724,6 +2072,158 @@ export function VideoRecorderStation({ className }: { className?: string }) {
             </div>
           </Card>
 
+          {(isFeatureEnabled('weighingScale') ||
+            isFeatureEnabled('itemSerialSealVerify') ||
+            isFeatureEnabled('operatorProfiles')) && (
+            <Card className="space-y-3 p-4" data-testid="forensics-panel">
+              <div className="font-display text-sm font-bold text-white">
+                {t('forensics.title')}
+              </div>
+
+              {isFeatureEnabled('weighingScale') && (
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[11px] text-slate-400">
+                    <span>{t('forensics.weightLabel')}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (scaleHandle) {
+                          void scaleHandle.disconnect();
+                          setScaleHandle(null);
+                          return;
+                        }
+                        if (!isWebSerialSupported()) {
+                          toast.warn(t('forensics.scaleUnsupported'));
+                          return;
+                        }
+                        void connectSerialScale(
+                          (reading) => setWeightGrams(String(reading.grams)),
+                          (msg) => toast.error(t('forensics.scaleError'), msg)
+                        ).then((h) => {
+                          if (h) {
+                            setScaleHandle(h);
+                            toast.success(t('forensics.scaleConnected'));
+                          }
+                        });
+                      }}
+                      className="text-[10px] font-semibold text-proof-300 hover:underline"
+                    >
+                      {scaleHandle ? t('forensics.scaleDisconnect') : t('forensics.scaleConnect')}
+                    </button>
+                  </div>
+                  <input
+                    type="number"
+                    min={0}
+                    max={500000}
+                    value={weightGrams}
+                    onChange={(e) => setWeightGrams(e.target.value)}
+                    placeholder="e.g. 420"
+                    className="w-full rounded-lg border border-line bg-ink-900 px-2.5 py-1.5 font-mono text-xs text-slate-100"
+                    data-testid="forensics-weight-input"
+                  />
+                </div>
+              )}
+
+              {isFeatureEnabled('itemSerialSealVerify') && (
+                <>
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-[11px] text-slate-400">
+                      <span>{t('forensics.sealLabel')}</span>
+                      {returnMode && linkedDispatch?.sealId && sealId.trim() && (
+                        <Badge
+                          tone={
+                            compareSealIds(linkedDispatch.sealId, sealId) === 'match'
+                              ? 'proof'
+                              : 'danger'
+                          }
+                        >
+                          {compareSealIds(linkedDispatch.sealId, sealId).toUpperCase()}
+                        </Badge>
+                      )}
+                    </div>
+                    <input
+                      type="text"
+                      value={sealId}
+                      onChange={(e) => setSealId(e.target.value.toUpperCase())}
+                      placeholder="e.g. BAG-88412"
+                      className="w-full rounded-lg border border-line bg-ink-900 px-2.5 py-1.5 font-mono text-xs text-slate-100"
+                      data-testid="forensics-seal-input"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <span className="text-[11px] text-slate-400">{t('forensics.itemScanLabel')}</span>
+                    <div className="flex gap-1.5">
+                      <input
+                        type="text"
+                        value={itemScanInput}
+                        onChange={(e) => setItemScanInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            const res = addItemScan(itemScans, itemScanInput);
+                            if (res.ok) {
+                              setItemScans(res.entries);
+                              setItemScanInput('');
+                            } else if (res.reason === 'duplicate_serial') {
+                              toast.warn(t('forensics.duplicateSerial'));
+                            }
+                          }
+                        }}
+                        placeholder="SKU / IMEI / Serial"
+                        className="min-w-0 flex-1 rounded-lg border border-line bg-ink-900 px-2.5 py-1.5 font-mono text-xs text-slate-100"
+                      />
+                      <Button
+                        variant="secondary"
+                        size="xs"
+                        onClick={() => {
+                          const res = addItemScan(itemScans, itemScanInput);
+                          if (res.ok) {
+                            setItemScans(res.entries);
+                            setItemScanInput('');
+                          } else if (res.reason === 'duplicate_serial') {
+                            toast.warn(t('forensics.duplicateSerial'));
+                          }
+                        }}
+                      >
+                        +
+                      </Button>
+                    </div>
+                    {itemScans.length > 0 && (
+                      <div className="flex flex-wrap gap-1 pt-1">
+                        {itemScans.map((entry, idx) => (
+                          <Badge key={`${entry.code}-${idx}`} tone="mono">
+                            {entry.kind.toUpperCase()}: {entry.code}
+                          </Badge>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+
+              {isFeatureEnabled('operatorProfiles') && operators.length > 0 && (
+                <div className="space-y-1">
+                  <span className="text-[11px] text-slate-400">{t('forensics.operatorLabel')}</span>
+                  <select
+                    value={activeOperatorId}
+                    onChange={(e) =>
+                      setActiveOperatorId(e.target.value ? Number(e.target.value) : '')
+                    }
+                    className="w-full rounded-lg border border-line bg-ink-900 px-2.5 py-1.5 text-xs text-slate-100"
+                  >
+                    <option value="">{t('forensics.operatorNone')}</option>
+                    {operators.map((op) => (
+                      <option key={op.id} value={op.id}>
+                        {op.name} ({op.role})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </Card>
+          )}
+
           <Card className="p-5">
             <div className="font-display text-base font-bold text-white">Recent recordings</div>
             <div className="mt-3 space-y-2">
@@ -1783,6 +2283,19 @@ export function VideoRecorderStation({ className }: { className?: string }) {
           damage — it marks the exact second in the clip.
         </div>
       </Modal>
+      <CommandBarcodesModal
+        open={commandSheetOpen}
+        onClose={() => setCommandSheetOpen(false)}
+      />
+      <CancellationWatchlistModal
+        open={cancelModalOpen}
+        onClose={() => setCancelModalOpen(false)}
+      />
+      <SixAngleCaptureModal
+        open={sixAngleOpen}
+        onClose={() => setSixAngleOpen(false)}
+        defaultAwb={parcel?.awb ?? ''}
+      />
     </div>
   );
 }

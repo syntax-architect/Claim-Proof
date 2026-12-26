@@ -152,8 +152,15 @@ for (const file of allFiles) {
       )) {
         continue;
       }
-      // Allowlist pdf-lib vector drawing in pdfLabelProcessor / test fixtures
-      if (relPath.includes('pdfLabelProcessor') || relPath.includes('claimSummaryPdf') || relPath.includes('.test.')) {
+      // Allowlist pdf-lib vector drawing in pdfLabelProcessor / claimSummaryPdf / handoverCustodyPdf / bsaSection63Pdf / weightDisputePdf / test fixtures
+      if (
+        relPath.includes('pdfLabelProcessor') ||
+        relPath.includes('claimSummaryPdf') ||
+        relPath.includes('handoverCustodyPdf') ||
+        relPath.includes('bsaSection63Pdf') ||
+        relPath.includes('weightDisputePdf') ||
+        relPath.includes('.test.')
+      ) {
         if (/rgb\(\s*[0-9.]+\s*,\s*[0-9.]+\s*,\s*[0-9.]+\s*\)/i.test(colorFn)) {
           continue;
         }

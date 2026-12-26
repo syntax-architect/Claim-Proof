@@ -18,6 +18,13 @@ import {
 } from '../../config/disputeTemplates';
 import { formatIST } from '../../lib/dateUtils';
 import { t } from '../../lib/i18n';
+import { isFeatureEnabled } from '../../config/featureFlags';
+import {
+  buildWhatsAppProofText,
+  generateEscalationTemplate,
+  type EscalationLevel
+} from '../../config/grievanceTemplates';
+import { PortalCopyStepper } from './PortalCopyStepper';
 import { Badge, Button, useToast } from '../ui';
 import type { ClaimItem, FlagReason, RecordingMeta } from '../../types';
 
@@ -102,7 +109,7 @@ function getDefaultWhatWasSent(
 export function DisputeMessageStudio({
   claim,
   dispatchRec,
-  returnRec: _returnRec,
+  returnRec,
   initialText,
   onTextChange
 }: DisputeMessageStudioProps) {
@@ -425,12 +432,68 @@ export function DisputeMessageStudio({
         </div>
       )}
 
-      {/* Footer Info */}
-      <div className="flex items-center justify-between text-[11px] text-slate-500">
+      {/* Phase 4: Safe 1-click portal field copy stepper (zero DOM injection) */}
+      {isFeatureEnabled('portalCopyStepper') && (
+        <PortalCopyStepper
+          claim={claim}
+          dispatchRec={dispatchRec}
+          returnRec={returnRec}
+          fullText={activeTab === 'preview' ? renderResult.text : userText}
+        />
+      )}
+
+      {/* Footer Info + Phase 3 Escalation Ladder & WhatsApp Proof */}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
         <div className="flex items-center gap-1.5">
           <Sparkles className="h-3 w-3 text-proof-400" />
           <span>{t('dispute.disclaimer')}</span>
         </div>
+        {isFeatureEnabled('grievanceEscalation') && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[10px] uppercase tracking-wider text-slate-400">
+              {t('escalation.label')}:
+            </span>
+            {(['L1', 'L2', 'L3'] as EscalationLevel[]).map((lvl) => (
+              <Button
+                key={lvl}
+                variant="secondary"
+                size="xs"
+                onClick={() => {
+                  const text = generateEscalationTemplate(lvl, language, {
+                    claim,
+                    dispatchRec,
+                    returnRec
+                  });
+                  handleTextChange(text);
+                }}
+              >
+                {lvl}
+              </Button>
+            ))}
+            <Button
+              variant="outline"
+              size="xs"
+              icon={ClipboardCopy}
+              onClick={() => {
+                const msg = buildWhatsAppProofText({
+                  awb: claim.awb,
+                  orderId: claim.orderId,
+                  sku: claim.sku,
+                  qty: claim.qty,
+                  recordedAt: dispatchRec?.startedAt ?? claim.returnScanAt,
+                  weightGrams: dispatchRec?.weightGrams,
+                  sealId: dispatchRec?.sealId,
+                  sha256: dispatchRec?.sha256
+                });
+                void navigator.clipboard?.writeText(msg).then(() => {
+                  toast.success(t('common.copied'));
+                });
+              }}
+            >
+              {t('escalation.whatsapp')}
+            </Button>
+          </div>
+        )}
       </div>
     </div>
   );

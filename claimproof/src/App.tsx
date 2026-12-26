@@ -1,33 +1,62 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion, MotionConfig } from 'framer-motion';
-import { ToastProvider } from './components/ui';
-import { I18nProvider } from './lib/i18n';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { motion, MotionConfig } from 'framer-motion';
+import { LoadingSkeleton, ToastProvider } from './components/ui';
+import { I18nProvider, useI18n } from './lib/i18n';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
-import { OnboardingModal } from './components/onboarding/OnboardingModal';
-import { getOnboardingState } from './services/onboardingService';
+import {
+  completeTour,
+  getOnboardingState,
+  saveTourProgress
+} from './services/onboardingService';
 import Sidebar, { MobileNav } from './components/shell/Sidebar';
 import TopBar from './components/shell/TopBar';
-import { CommandPalette } from './components/shell/CommandPalette';
-import { GlobalEvidenceSearchModal } from './components/search/GlobalEvidenceSearchModal';
 import { startHidListener } from './lib/hidScanner';
+import { scheduleIdlePrefetch } from './lib/routePrefetch';
 import OverviewPage from './pages/OverviewPage';
-import SmartLabelWorkbench from './components/smartlabel/SmartLabelWorkbench';
-import { VideoRecorderStation } from './components/recorder/VideoRecorderStation';
-import { ClaimRadarDashboard } from './components/claims/ClaimRadarDashboard';
 import { ClaimUrgencyAlertBanner } from './components/claims/ClaimUrgencyAlertBanner';
-import MoneyPage from './pages/MoneyPage';
-import VaultPage from './pages/VaultPage';
-import PricingPage from './pages/PricingPage';
-import SettingsPage from './pages/SettingsPage';
-import ScannerTestPage from './pages/ScannerTestPage';
-import NotFoundPage from './pages/NotFoundPage';
-import PrivacyPolicyPage from './pages/PrivacyPolicyPage';
-import TermsPage from './pages/TermsPage';
-import RefundPolicyPage from './pages/RefundPolicyPage';
-import SupportPage from './pages/SupportPage';
 import Footer from './components/shell/Footer';
 
+const SmartLabelWorkbench = lazy(() => import('./components/smartlabel/SmartLabelWorkbench'));
+const VideoRecorderStation = lazy(() =>
+  import('./components/recorder/VideoRecorderStation').then((m) => ({
+    default: m.VideoRecorderStation
+  }))
+);
+const ClaimRadarDashboard = lazy(() =>
+  import('./components/claims/ClaimRadarDashboard').then((m) => ({
+    default: m.ClaimRadarDashboard
+  }))
+);
+const MoneyPage = lazy(() => import('./pages/MoneyPage'));
+const VaultPage = lazy(() => import('./pages/VaultPage'));
+const VerifyProofPage = lazy(() => import('./pages/VerifyProofPage'));
+const PricingPage = lazy(() => import('./pages/PricingPage'));
+const SettingsPage = lazy(() => import('./pages/SettingsPage'));
+const ScannerTestPage = lazy(() => import('./pages/ScannerTestPage'));
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
+const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage'));
+const TermsPage = lazy(() => import('./pages/TermsPage'));
+const RefundPolicyPage = lazy(() => import('./pages/RefundPolicyPage'));
+const SupportPage = lazy(() => import('./pages/SupportPage'));
+
 const PhoneCompanionPage = lazy(() => import('./pages/PhoneCompanionPage'));
+const OnboardingModal = lazy(() =>
+  import('./components/onboarding/OnboardingModal').then((m) => ({ default: m.OnboardingModal }))
+);
+import { WalkthroughCoachmark } from './components/onboarding/WalkthroughGuide';
+const CommandPalette = lazy(() =>
+  import('./components/shell/CommandPalette').then((m) => ({ default: m.CommandPalette }))
+);
+const GlobalEvidenceSearchModal = lazy(() =>
+  import('./components/search/GlobalEvidenceSearchModal').then((m) => ({
+    default: m.GlobalEvidenceSearchModal
+  }))
+);
+const KeyboardShortcutsModal = lazy(() =>
+  import('./components/shell/KeyboardShortcutsModal').then((m) => ({
+    default: m.KeyboardShortcutsModal
+  }))
+);
 import { PaywallModal } from './components/paywall/PaywallModal';
 import { PaywallProvider } from './providers/PaywallProvider';
 import { useHashRoute, type Route } from './lib/router';
@@ -35,45 +64,81 @@ import { useRouteSeo } from './lib/seo';
 import { UpdatePrompt } from './components/pwa/UpdatePrompt';
 import { fadeUp } from './lib/motion';
 
+function SkipLink() {
+  const { t } = useI18n();
+  return (
+    <a
+      href="#main-content"
+      className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-xl focus:border focus:border-proof-400 focus:bg-ink-950 focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-proof-300 focus:shadow-xl"
+    >
+      {t('a11y.skipToContent')}
+    </a>
+  );
+}
+
+const G_CHORD_ROUTES: Record<string, Route> = {
+  o: 'overview',
+  l: 'labels',
+  r: 'recorder',
+  c: 'claims',
+  v: 'vault',
+  s: 'settings'
+};
+
+function RouteFallback() {
+  return (
+    <div className="space-y-4 py-2" aria-busy="true">
+      <div className="glass p-6">
+        <LoadingSkeleton variant="card" lines={2} ariaLabel="Loading view..." />
+      </div>
+      <div className="glass p-6">
+        <LoadingSkeleton variant="table" lines={4} ariaLabel="Loading content..." />
+      </div>
+    </div>
+  );
+}
+
 export function CurrentPage({ route, navigate }: { route: Route; navigate: (r: Route) => void }) {
-  switch (route) {
-    case 'labels':
-      return <SmartLabelWorkbench />;
-    case 'recorder':
-      return <VideoRecorderStation />;
-    case 'claims':
-      return <ClaimRadarDashboard />;
-    case 'money':
-      return <MoneyPage navigate={navigate} />;
-    case 'vault':
-      return <VaultPage />;
-    case 'pricing':
-      return <PricingPage />;
-    case 'settings':
-      return <SettingsPage />;
-    case 'scanner-test':
-      return <ScannerTestPage navigate={navigate} />;
-    case 'privacy':
-      return <PrivacyPolicyPage navigate={navigate} />;
-    case 'terms':
-      return <TermsPage navigate={navigate} />;
-    case 'refund':
-      return <RefundPolicyPage navigate={navigate} />;
-    case 'support':
-      return <SupportPage navigate={navigate} />;
-    case 'pair':
-      return (
-        <Suspense fallback={null}>
-          <PhoneCompanionPage onBackToApp={() => navigate('overview')} />
-        </Suspense>
-      );
-    case 'overview':
-      return <OverviewPage navigate={navigate} />;
-    case 'not-found':
-    case '404':
-    default:
-      return <NotFoundPage navigate={navigate} />;
-  }
+  const page = (() => {
+    switch (route) {
+      case 'labels':
+        return <SmartLabelWorkbench />;
+      case 'recorder':
+        return <VideoRecorderStation />;
+      case 'claims':
+        return <ClaimRadarDashboard />;
+      case 'money':
+        return <MoneyPage navigate={navigate} />;
+      case 'vault':
+        return <VaultPage />;
+      case 'verify':
+        return <VerifyProofPage />;
+      case 'pricing':
+        return <PricingPage />;
+      case 'settings':
+        return <SettingsPage />;
+      case 'scanner-test':
+        return <ScannerTestPage navigate={navigate} />;
+      case 'privacy':
+        return <PrivacyPolicyPage navigate={navigate} />;
+      case 'terms':
+        return <TermsPage navigate={navigate} />;
+      case 'refund':
+        return <RefundPolicyPage navigate={navigate} />;
+      case 'support':
+        return <SupportPage navigate={navigate} />;
+      case 'pair':
+        return <PhoneCompanionPage onBackToApp={() => navigate('overview')} />;
+      case 'overview':
+        return <OverviewPage navigate={navigate} />;
+      case 'not-found':
+      case '404':
+      default:
+        return <NotFoundPage navigate={navigate} />;
+    }
+  })();
+
+  return <Suspense fallback={<RouteFallback />}>{page}</Suspense>;
 }
 
 export default function App() {
@@ -83,31 +148,124 @@ export default function App() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [onboardingOpen, setOnboardingOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
+  const [tourStep, setTourStep] = useState(0);
 
+  // Idle-time prefetch for core workflows (non-blocking)
   useEffect(() => {
-    void getOnboardingState().then((state) => {
-      if (!state.completed && !state.skipped) {
-        setOnboardingOpen(true);
-      }
-    });
+    return scheduleIdlePrefetch([
+      'labels',
+      'recorder',
+      'claims',
+      'vault',
+      'money',
+      'pricing',
+      'settings'
+    ]);
+  }, []);
 
+  // Listen for on-demand walkthrough, setup guide, and shortcuts events
+  // (Never auto-pop a blocking modal on first load — Overview shows a calm optional banner instead.)
+  useEffect(() => {
     const onOpenOnboarding = () => setOnboardingOpen(true);
+    const onOpenShortcuts = () => setShortcutsOpen((o) => !o);
+    const onStartTour = () => {
+      void getOnboardingState().then((s) => {
+        setTourStep(s.tourCompleted ? 0 : Math.max(0, s.tourStep ?? 0));
+        setTourOpen(true);
+      });
+    };
+
     window.addEventListener('cp-open-onboarding', onOpenOnboarding);
+    window.addEventListener('cp-open-shortcuts', onOpenShortcuts);
+    window.addEventListener('cp-start-walkthrough', onStartTour);
     return () => {
       window.removeEventListener('cp-open-onboarding', onOpenOnboarding);
+      window.removeEventListener('cp-open-shortcuts', onOpenShortcuts);
+      window.removeEventListener('cp-start-walkthrough', onStartTour);
     };
+  }, []);
+
+  const handleTourStepChange = useCallback((nextStep: number) => {
+    setTourStep(nextStep);
+    void saveTourProgress(nextStep);
+  }, []);
+
+  const handleTourClose = useCallback(() => {
+    setTourOpen(false);
+  }, []);
+
+  const handleTourComplete = useCallback(() => {
+    setTourOpen(false);
+    setTourStep(0);
+    void completeTour();
   }, []);
 
   const routeRef = useRef(route);
   routeRef.current = route;
   const onboardingOpenRef = useRef(onboardingOpen);
   onboardingOpenRef.current = onboardingOpen;
+  const paletteOpenRef = useRef(paletteOpen);
+  paletteOpenRef.current = paletteOpen;
+  const searchOpenRef = useRef(searchOpen);
+  searchOpenRef.current = searchOpen;
+  const anyModalOpenRef = useRef(false);
+  anyModalOpenRef.current = onboardingOpen || paletteOpen || searchOpen || shortcutsOpen;
+  const gChordTimerRef = useRef<number | null>(null);
+  const gChordActiveRef = useRef(false);
 
   useEffect(() => {
+    const clearGChord = () => {
+      gChordActiveRef.current = false;
+      if (gChordTimerRef.current !== null) {
+        window.clearTimeout(gChordTimerRef.current);
+        gChordTimerRef.current = null;
+      }
+    };
+
     const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const inEditable =
+        !!target &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setSearchOpen((o) => !o);
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'p') {
+        e.preventDefault();
+        setPaletteOpen((o) => !o);
+        return;
+      }
+      if (inEditable || e.ctrlKey || e.metaKey || e.altKey) return;
+
+      if (e.key === '?' && !onboardingOpenRef.current && !paletteOpenRef.current && !searchOpenRef.current) {
+        e.preventDefault();
+        setShortcutsOpen((o) => !o);
+        return;
+      }
+
+      if (anyModalOpenRef.current) {
+        clearGChord();
+        return;
+      }
+
+      const lower = e.key.toLowerCase();
+      if (gChordActiveRef.current && G_CHORD_ROUTES[lower]) {
+        e.preventDefault();
+        clearGChord();
+        navigate(G_CHORD_ROUTES[lower]);
+        return;
+      }
+      if (lower === 'g') {
+        gChordActiveRef.current = true;
+        if (gChordTimerRef.current !== null) window.clearTimeout(gChordTimerRef.current);
+        gChordTimerRef.current = window.setTimeout(clearGChord, 1200);
+      } else {
+        clearGChord();
       }
     };
     const onOpenPalette = () => setPaletteOpen(true);
@@ -134,12 +292,13 @@ export default function App() {
     });
 
     return () => {
+      clearGChord();
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('cp-open-palette', onOpenPalette);
       window.removeEventListener('cp-open-search', onOpenSearch);
       hid.stop();
     };
-  }, []);
+  }, [navigate]);
 
   if (route === 'pair') {
     return (
@@ -160,6 +319,7 @@ export default function App() {
       <I18nProvider>
         <ToastProvider>
           <PaywallProvider>
+            <SkipLink />
             <div className="flex h-full min-h-screen">
               <Sidebar route={route} navigate={navigate} />
               <div className="flex min-w-0 flex-1 flex-col">
@@ -170,39 +330,71 @@ export default function App() {
                   <ClaimUrgencyAlertBanner navigate={navigate} />
                   <MobileNav route={route} navigate={navigate} />
                 </div>
-                <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-16 pt-6 sm:px-6 lg:px-8">
+                <main
+                  id="main-content"
+                  tabIndex={-1}
+                  className="mx-auto w-full max-w-7xl flex-1 px-4 pb-16 pt-6 focus:outline-none sm:px-6 lg:px-8"
+                >
                   <ErrorBoundary level="page" resetKey={route}>
-                    <AnimatePresence mode="wait" initial={false}>
-                      <motion.div
-                        key={route}
-                        variants={fadeUp}
-                        initial="hidden"
-                        animate="visible"
-                        exit="exit"
-                      >
-                        <CurrentPage route={route} navigate={navigate} />
-                      </motion.div>
-                    </AnimatePresence>
+                    <motion.div
+                      key={route}
+                      variants={fadeUp}
+                      initial="hidden"
+                      animate="visible"
+                    >
+                      <CurrentPage route={route} navigate={navigate} />
+                    </motion.div>
                   </ErrorBoundary>
                 </main>
                 <Footer navigate={navigate} />
               </div>
             </div>
             <PaywallModal />
-            <OnboardingModal
-              open={onboardingOpen}
-              onClose={() => setOnboardingOpen(false)}
-              navigate={navigate}
-            />
-            <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
-            <GlobalEvidenceSearchModal
-              open={searchOpen}
-              onClose={() => {
-                setSearchOpen(false);
-                setSearchQuery('');
-              }}
-              initialQuery={searchQuery}
-            />
+            {onboardingOpen && (
+              <Suspense fallback={null}>
+                <OnboardingModal
+                  open={onboardingOpen}
+                  onClose={() => setOnboardingOpen(false)}
+                  navigate={navigate}
+                />
+              </Suspense>
+            )}
+            {tourOpen && (
+              <WalkthroughCoachmark
+                open={tourOpen}
+                step={tourStep}
+                onStepChange={handleTourStepChange}
+                onClose={handleTourClose}
+                onComplete={handleTourComplete}
+                onOpenSetup={() => setOnboardingOpen(true)}
+                navigate={navigate}
+              />
+            )}
+            {paletteOpen && (
+              <Suspense fallback={null}>
+                <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+              </Suspense>
+            )}
+            {searchOpen && (
+              <Suspense fallback={null}>
+                <GlobalEvidenceSearchModal
+                  open={searchOpen}
+                  onClose={() => {
+                    setSearchOpen(false);
+                    setSearchQuery('');
+                  }}
+                  initialQuery={searchQuery}
+                />
+              </Suspense>
+            )}
+            {shortcutsOpen && (
+              <Suspense fallback={null}>
+                <KeyboardShortcutsModal
+                  open={shortcutsOpen}
+                  onClose={() => setShortcutsOpen(false)}
+                />
+              </Suspense>
+            )}
             <UpdatePrompt />
           </PaywallProvider>
         </ToastProvider>

@@ -1,28 +1,41 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  Compass,
   FolderCheck,
   FolderMinus,
+  HelpCircle,
   IndianRupee,
+  Keyboard,
   Languages,
   Layers,
+  LifeBuoy,
   Moon,
   Search,
+  Settings2,
   Sun,
-  Video
+  Video,
+  WifiOff
 } from 'lucide-react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/schema';
-import { formatIST, istDateKey } from '../../lib/dateUtils';
+import { istDateKey } from '../../lib/dateUtils';
 import { FREE_AWBS_PER_DAY, FREE_LABELS_PER_DAY, getTodayUsage } from '../../lib/quota';
 import { istDayStartEpoch, navigateTo, ROUTE_LABELS, type Route } from '../../lib/router';
 import { cn } from '../../lib/utils';
 import { getVaultStatus } from '../../services/vaultWriter';
 import { useLicense } from '../../services/licenseService';
 import { currentTheme, toggleTheme, type Theme } from '../../lib/theme';
+import { useOnlineStatus } from '../../lib/useOnlineStatus';
+import {
+  openOnboardingModal,
+  openShortcutsModal,
+  startWalkthroughTour
+} from '../../services/onboardingService';
 import { BRAND } from '../../config/brand';
 import { Badge, Logo, StatusDot } from '../ui';
 import { useI18n, type I18nKey } from '../../lib/i18n';
+import { LiveClock } from './LiveClock';
 
 function QuotaChip({
   icon: Icon,
@@ -58,15 +71,12 @@ function QuotaChip({
 export default function TopBar({ route }: { route: Route }) {
   const license = useLicense();
   const usage = useLiveQuery(() => getTodayUsage(), []);
-  const [clock, setClock] = useState(() => formatIST(Date.now()));
+  const online = useOnlineStatus();
   const [theme, setTheme] = useState<Theme>(() => currentTheme());
+  const [helpOpen, setHelpOpen] = useState(false);
+  const helpRef = useRef<HTMLDivElement>(null);
   const vaultStatus = useLiveQuery(() => getVaultStatus(), []);
   const { lang, toggleLang, t } = useI18n();
-
-  useEffect(() => {
-    const t = setInterval(() => setClock(formatIST(Date.now())), 1000);
-    return () => clearInterval(t);
-  }, []);
 
   /* Keep the toggle icon in sync when the theme changes from the command palette. */
   useEffect(() => {
@@ -74,6 +84,25 @@ export default function TopBar({ route }: { route: Route }) {
     window.addEventListener('cp-theme-changed', sync);
     return () => window.removeEventListener('cp-theme-changed', sync);
   }, []);
+
+  /* Close Help dropdown on outside click or Escape. */
+  useEffect(() => {
+    if (!helpOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (helpRef.current && !helpRef.current.contains(e.target as Node)) {
+        setHelpOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setHelpOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [helpOpen]);
 
   const recordingsToday = useLiveQuery(
     () => db.recordings.where('startedAt').aboveOrEqual(istDayStartEpoch()).count(),
@@ -200,6 +229,124 @@ export default function TopBar({ route }: { route: Route }) {
             </span>
           </div>
 
+          {/* Quiet Offline Badge — shown only when disconnected */}
+          {!online && (
+            <div
+              role="status"
+              data-testid="topbar-offline-badge"
+              className="flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-warn-500/40 bg-warn-500/12 px-2.5 text-[11px] font-semibold text-warn-300"
+            >
+              <WifiOff className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">{t('topbar.offline')}</span>
+            </div>
+          )}
+
+          {/* Help & Walkthrough Menu — anytime access to tour, setup & shortcuts */}
+          <div ref={helpRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setHelpOpen((o) => !o)}
+              aria-label={t('topbar.help')}
+              aria-expanded={helpOpen}
+              aria-haspopup="menu"
+              title={t('topbar.help')}
+              data-testid="topbar-help-button"
+              className={cn(
+                'glass-soft flex h-9 w-9 shrink-0 items-center justify-center text-slate-300 transition-colors hover:text-proof-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-proof-400',
+                helpOpen && 'border-proof-400/50 text-proof-300'
+              )}
+            >
+              <HelpCircle className="h-4 w-4" />
+            </button>
+            <AnimatePresence>
+              {helpOpen && (
+                <motion.div
+                  role="menu"
+                  data-testid="topbar-help-menu"
+                  initial={{ opacity: 0, y: 6, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 6, scale: 0.98 }}
+                  transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                  className="glass border-line-bright absolute right-0 top-11 z-50 w-64 rounded-2xl bg-ink-950/98 p-1.5 shadow-2xl backdrop-blur-xl"
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-testid="help-menu-tour"
+                    onClick={() => {
+                      setHelpOpen(false);
+                      startWalkthroughTour();
+                    }}
+                    className="flex w-full items-start gap-2.5 rounded-xl px-3 py-2 text-left transition-colors hover:bg-ink-800"
+                  >
+                    <Compass className="mt-0.5 h-4 w-4 shrink-0 text-proof-400" />
+                    <div>
+                      <div className="text-xs font-semibold text-white">{t('topbar.helpTour')}</div>
+                      <div className="text-[11px] text-slate-400">{t('topbar.helpTourSub')}</div>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-testid="help-menu-setup"
+                    onClick={() => {
+                      setHelpOpen(false);
+                      openOnboardingModal();
+                    }}
+                    className="flex w-full items-start gap-2.5 rounded-xl px-3 py-2 text-left transition-colors hover:bg-ink-800"
+                  >
+                    <Settings2 className="mt-0.5 h-4 w-4 shrink-0 text-info-400" />
+                    <div>
+                      <div className="text-xs font-semibold text-white">
+                        {t('topbar.helpSetup')}
+                      </div>
+                      <div className="text-[11px] text-slate-400">{t('topbar.helpSetupSub')}</div>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-testid="help-menu-shortcuts"
+                    onClick={() => {
+                      setHelpOpen(false);
+                      openShortcutsModal();
+                    }}
+                    className="flex w-full items-start gap-2.5 rounded-xl px-3 py-2 text-left transition-colors hover:bg-ink-800"
+                  >
+                    <Keyboard className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+                    <div>
+                      <div className="text-xs font-semibold text-white">
+                        {t('topbar.helpShortcuts')}
+                      </div>
+                      <div className="text-[11px] text-slate-400">
+                        {t('topbar.helpShortcutsSub')}
+                      </div>
+                    </div>
+                  </button>
+                  <div className="my-1 border-t border-line" />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-testid="help-menu-support"
+                    onClick={() => {
+                      setHelpOpen(false);
+                      navigateTo('support');
+                    }}
+                    className="flex w-full items-start gap-2.5 rounded-xl px-3 py-2 text-left transition-colors hover:bg-ink-800"
+                  >
+                    <LifeBuoy className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+                    <div>
+                      <div className="text-xs font-semibold text-white">
+                        {t('topbar.helpSupport')}
+                      </div>
+                      <div className="text-[11px] text-slate-400">{t('topbar.helpSupportSub')}</div>
+                    </div>
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+
           <button
             type="button"
             onClick={() => navigateTo('pricing')}
@@ -212,9 +359,7 @@ export default function TopBar({ route }: { route: Route }) {
             {license.plan === 'free' && <IndianRupee className="h-3 w-3 text-warn-400" />}
           </button>
 
-          <div className="hidden font-mono text-xs text-slate-400 mono-tabular xl:block">
-            {clock}
-          </div>
+          <LiveClock />
         </div>
       </div>
     </header>

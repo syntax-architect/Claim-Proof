@@ -39,14 +39,31 @@ export function isPhonePairingConfigured(): boolean {
 }
 
 export function newRoomCode(): string {
-  return String(Math.floor(100000 + Math.random() * 900000));
+  // Rejection-sampled CSPRNG 6-digit room code (100000–999999), no Math.random bias.
+  const range = 900_000;
+  const maxValid = Math.floor(0x1_0000_0000 / range) * range;
+  const buf = new Uint32Array(1);
+  if (typeof crypto === 'undefined' || typeof crypto.getRandomValues !== 'function') {
+    throw new Error('Secure random generator unavailable in this browser.');
+  }
+  while (true) {
+    crypto.getRandomValues(buf);
+    if (buf[0] < maxValid) {
+      return String(100_000 + (buf[0] % range));
+    }
+  }
 }
 
 export function generatePairingToken(): string {
-  if (typeof crypto !== 'undefined' && crypto.randomUUID) {
-    return crypto.randomUUID().replace(/-/g, '').slice(0, 16);
+  // 128-bit cryptographic pairing token (32 lowercase hex chars).
+  if (typeof crypto === 'undefined' || typeof crypto.getRandomValues !== 'function') {
+    throw new Error('Secure random generator unavailable in this browser.');
   }
-  return Math.random().toString(36).substring(2, 10) + Math.random().toString(36).substring(2, 10);
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
 }
 
 /**
@@ -150,8 +167,18 @@ export async function startPhonePairing(
         return;
       }
 
-      // Edge Case 3: Invalid token or already used token
-      if (!incomingToken || incomingToken !== token || tokenUsed) {
+      // Edge Case 3: Invalid token or already used token (constant-time comparison)
+      const tokenMatch =
+        typeof incomingToken === 'string' &&
+        incomingToken.length === token.length &&
+        (() => {
+          let diff = 0;
+          for (let i = 0; i < token.length; i++) {
+            diff |= incomingToken.charCodeAt(i) ^ token.charCodeAt(i);
+          }
+          return diff === 0;
+        })();
+      if (!tokenMatch || tokenUsed) {
         void safeBroadcast('auth_rejected', {
           reason: 'invalid_token',
           message: 'Invalid or already used pairing token.'
@@ -186,8 +213,12 @@ export async function startPhonePairing(
     if (status !== 'paired') return;
     const signalData = msg?.payload?.data;
     if (signalData && options.onSignal) {
-      assertNoMediaInSignaling(signalData, 'signaling.incoming');
-      options.onSignal(signalData);
+      try {
+        assertNoMediaInSignaling(signalData, 'signaling.incoming');
+        options.onSignal(signalData);
+      } catch (err) {
+        console.warn('[phonePairing] Rejected invalid signaling payload:', err);
+      }
     }
   });
 

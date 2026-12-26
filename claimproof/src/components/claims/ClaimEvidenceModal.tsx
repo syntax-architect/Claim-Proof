@@ -111,12 +111,22 @@ export function ClaimEvidenceModal({
   useEffect(() => {
     if (!claim) return;
     let cancelled = false;
+    const createdUrls: string[] = [];
+    const track = (m: RecordingMedia | null) => {
+      if (m?.videoUrl) createdUrls.push(m.videoUrl);
+      if (m?.photoUrl) createdUrls.push(m.photoUrl);
+    };
     void (async () => {
       const [d, r] = await Promise.all([findDispatchEvidence(claim), findReturnEvidence(claim)]);
       if (cancelled) return;
       const dMedia = d?.id !== undefined ? await loadRecordingMedia(d.id) : null;
+      track(dMedia);
       const rMedia = r?.id !== undefined ? await loadRecordingMedia(r.id) : null;
-      if (cancelled) return;
+      track(rMedia);
+      if (cancelled) {
+        for (const u of createdUrls) URL.revokeObjectURL(u);
+        return;
+      }
       setDispatch({ rec: d ?? null, media: dMedia });
       setReturnRec({ rec: r ?? null, media: rMedia });
       if (!claim.disputeText) {
@@ -127,6 +137,7 @@ export function ClaimEvidenceModal({
     })();
     return () => {
       cancelled = true;
+      for (const u of createdUrls) URL.revokeObjectURL(u);
     };
   }, [claim]);
 
@@ -210,6 +221,12 @@ export function ClaimEvidenceModal({
                   .then(() => {
                     toast.success('Marked as submitted', 'Track the outcome from the queue.');
                     onClose();
+                  })
+                  .catch(() => {
+                    toast.error(
+                      'Could not save claim update',
+                      'Check available browser storage and try again.'
+                    );
                   })
                   .finally(() => setSaving(false));
               }}

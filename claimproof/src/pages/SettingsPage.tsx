@@ -36,6 +36,7 @@ import { isBeepsMuted, setBeepsMuted } from '../lib/audioBeeps';
 import { isTelemetryEnabled, setTelemetryEnabled } from '../services/telemetry';
 import { useI18n } from '../lib/i18n';
 import { recalculateClaimsForMarketplace } from '../services/claimEngine';
+import { StorageProtectionCard } from '../components/settings/StorageProtectionCard';
 import { navigateTo } from '../lib/router';
 import { RECORDER_CONFIG } from '../config/recorderConfig';
 import {
@@ -692,6 +693,8 @@ export default function SettingsPage() {
           </div>
         </Section>
 
+        <StorageProtectionCard />
+
         <Section
           icon={Database}
           title="Data & backups"
@@ -725,26 +728,39 @@ export default function SettingsPage() {
 
         <Section
           icon={Sparkles}
-          title="Onboarding walkthrough"
-          sub="First-run setup: marketplaces, vault, and barcode scanner test"
+          title="Walkthrough & setup guide"
+          sub="Replay the 1-minute guided tour or reconfigure marketplaces, vault, and scanner"
         >
           <div className="glass-soft flex flex-col gap-3 p-4">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="text-xs text-slate-300">
-                Configure your marketplaces, connect your vault folder, and verify your scanner gun
-                or camera.
+                Anyone using this station later can take the quick tour or run the 3-step setup
+                guide anytime.
               </div>
-              <Button
-                variant="primary"
-                size="sm"
-                icon={Sparkles}
-                onClick={() => {
-                  window.dispatchEvent(new Event('cp-open-onboarding'));
-                }}
-                data-testid="reopen-onboarding-button"
-              >
-                Restart onboarding
-              </Button>
+              <div className="flex flex-wrap gap-2 sm:shrink-0">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={Sparkles}
+                  onClick={() => {
+                    window.dispatchEvent(new Event('cp-start-walkthrough'));
+                  }}
+                  data-testid="start-walkthrough-button"
+                >
+                  Take 1-min tour
+                </Button>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  icon={RotateCcw}
+                  onClick={() => {
+                    window.dispatchEvent(new Event('cp-open-onboarding'));
+                  }}
+                  data-testid="reopen-onboarding-button"
+                >
+                  Restart onboarding
+                </Button>
+              </div>
             </div>
           </div>
         </Section>

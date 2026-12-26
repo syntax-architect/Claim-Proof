@@ -1,9 +1,13 @@
 import { BRAND } from '../../config/brand';
-import { HardDrive, HelpCircle, Lock, ShieldCheck } from 'lucide-react';
+import { Compass, HardDrive, HelpCircle, Lock, ShieldCheck } from 'lucide-react';
 import { Logo, StatusDot } from '../ui';
+import { useI18n } from '../../lib/i18n';
+import { prefetchRoute } from '../../lib/routePrefetch';
 import { navigateTo, type Route } from '../../lib/router';
+import { startWalkthroughTour } from '../../services/onboardingService';
 
 export default function Footer({ navigate }: { navigate?: (r: Route) => void }) {
+  const { t } = useI18n();
   const handleNav = (r: Route) => {
     if (navigate) {
       navigate(r);
@@ -53,6 +57,8 @@ export default function Footer({ navigate }: { navigate?: (r: Route) => void }) 
                 <li>
                   <a
                     href="#/labels"
+                    onMouseEnter={() => prefetchRoute('labels')}
+                    onFocus={() => prefetchRoute('labels')}
                     onClick={(e) => {
                       e.preventDefault();
                       handleNav('labels');
@@ -65,6 +71,8 @@ export default function Footer({ navigate }: { navigate?: (r: Route) => void }) 
                 <li>
                   <a
                     href="#/recorder"
+                    onMouseEnter={() => prefetchRoute('recorder')}
+                    onFocus={() => prefetchRoute('recorder')}
                     onClick={(e) => {
                       e.preventDefault();
                       handleNav('recorder');
@@ -77,6 +85,8 @@ export default function Footer({ navigate }: { navigate?: (r: Route) => void }) 
                 <li>
                   <a
                     href="#/claims"
+                    onMouseEnter={() => prefetchRoute('claims')}
+                    onFocus={() => prefetchRoute('claims')}
                     onClick={(e) => {
                       e.preventDefault();
                       handleNav('claims');
@@ -88,7 +98,43 @@ export default function Footer({ navigate }: { navigate?: (r: Route) => void }) 
                 </li>
                 <li>
                   <a
+                    href="#/money"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      handleNav('money');
+                    }}
+                    className="inline-flex items-center min-h-[28px] py-1 hover:text-white transition-colors"
+                  >
+                    {t('footer.moneyLedger')}
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="#/verify"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      handleNav('verify');
+                    }}
+                    className="inline-flex items-center min-h-[28px] py-1 hover:text-white transition-colors"
+                  >
+                    {t('footer.verifyProof')}
+                  </a>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => startWalkthroughTour()}
+                    className="inline-flex items-center min-h-[28px] py-1 hover:text-proof-300 transition-colors gap-1.5 text-left"
+                  >
+                    <Compass className="h-3.5 w-3.5 text-proof-400" />
+                    {t('footer.takeTour')}
+                  </button>
+                </li>
+                <li>
+                  <a
                     href="#/pricing"
+                    onMouseEnter={() => prefetchRoute('pricing')}
+                    onFocus={() => prefetchRoute('pricing')}
                     onClick={(e) => {
                       e.preventDefault();
                       handleNav('pricing');

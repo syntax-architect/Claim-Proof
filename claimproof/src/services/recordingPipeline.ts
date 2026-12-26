@@ -27,6 +27,10 @@ export interface OverlayMeta {
   courier: string;
   type: RecordingType;
   freeTier: boolean;
+  /** Live parcel weight in integer grams (USB serial scale or manual entry). */
+  weightGrams?: number;
+  /** Active security bag / tagloop seal ID. */
+  sealId?: string;
 }
 
 export interface PipelineEvents {
@@ -42,6 +46,7 @@ export interface RecordingResult {
   durationSec: number;
   photoCollage: Blob | null;
   containerFormat: ContainerFormat;
+  dualCamera?: boolean;
 }
 
 const WIDTH = 1280;
@@ -75,6 +80,9 @@ export function pickMime(): string {
 
 export class RecordingPipeline {
   private video: HTMLVideoElement | null = null;
+  private pipVideo: HTMLVideoElement | null = null;
+  private pipStream: MediaStream | null = null;
+  private pipEnabled = false;
   private canvas: HTMLCanvasElement | null = null;
   private ctx: CanvasRenderingContext2D | null = null;
   private stream: MediaStream | null = null;
@@ -103,6 +111,13 @@ export class RecordingPipeline {
     this.forceDemo = opts?.demoMode ?? false;
   }
 
+  /** Updates live forensic overlay fields mid-recording (e.g. live USB scale reading or seal scan). */
+  updateOverlayMeta(patch: Partial<Pick<OverlayMeta, 'weightGrams' | 'sealId'>>): void {
+    if (this.meta) {
+      this.meta = { ...this.meta, ...patch };
+    }
+  }
+
   get bound(): 'camera' | 'demo' | null {
     return this.mode;
   }
@@ -129,6 +144,71 @@ export class RecordingPipeline {
 
   get isMp4(): boolean {
     return this.containerFormat === 'mp4';
+  }
+
+  get isPipActive(): boolean {
+    return Boolean(this.pipEnabled && this.pipVideo && this.pipVideo.videoWidth > 0);
+  }
+
+  /**
+   * Lists connected video input devices so the user can pick a secondary angle.
+   */
+  async listVideoDevices(): Promise<MediaDeviceInfo[]> {
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.enumerateDevices) return [];
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      return devices.filter((d) => d.kind === 'videoinput');
+    } catch {
+      return [];
+    }
+  }
+
+  /**
+   * Attaches a secondary camera (USB webcam or WebRTC MediaStream from Phone Companion)
+   * composited as a Picture-in-Picture overlay inside the single uncut recording canvas.
+   */
+  async attachSecondaryCamera(source: string | MediaStream): Promise<boolean> {
+    this.detachSecondaryCamera();
+    if (typeof document === 'undefined') return false;
+    try {
+      let stream: MediaStream;
+      if (typeof source === 'string') {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { deviceId: { exact: source }, width: { ideal: 640 }, height: { ideal: 360 } },
+          audio: false
+        });
+      } else {
+        stream = source;
+      }
+      const pipEl = document.createElement('video');
+      pipEl.srcObject = stream;
+      pipEl.muted = true;
+      pipEl.playsInline = true;
+      try {
+        await pipEl.play();
+      } catch {
+        /* autoplay best effort */
+      }
+      this.pipStream = typeof source === 'string' ? stream : null;
+      this.pipVideo = pipEl;
+      this.pipEnabled = true;
+      return true;
+    } catch {
+      this.detachSecondaryCamera();
+      return false;
+    }
+  }
+
+  detachSecondaryCamera(): void {
+    this.pipEnabled = false;
+    if (this.pipStream) {
+      this.pipStream.getTracks().forEach((t) => t.stop());
+      this.pipStream = null;
+    }
+    if (this.pipVideo) {
+      this.pipVideo.srcObject = null;
+      this.pipVideo = null;
+    }
   }
 
   get currentRecordedBytes(): number {
@@ -286,7 +366,8 @@ export class RecordingPipeline {
       videoMime: mime,
       durationSec,
       photoCollage: collage,
-      containerFormat: getContainerFormat(mime)
+      containerFormat: getContainerFormat(mime),
+      dualCamera: this.isPipActive
     };
   }
 
@@ -322,6 +403,7 @@ export class RecordingPipeline {
     }
     this.photoTimers.forEach(clearTimeout);
     this.photoTimers = [];
+    this.detachSecondaryCamera();
     this.stream?.getTracks().forEach((t) => t.stop());
     this.stream = null;
     this.mode = null;
@@ -398,6 +480,41 @@ export class RecordingPipeline {
       this.drawDemoScene(ctx);
     }
 
+    /* Secondary camera Picture-in-Picture overlay (CAM 2). */
+    if (this.pipEnabled && this.pipVideo && this.pipVideo.videoWidth > 0) {
+      const pipW = 336;
+      const pipH = 189;
+      const pipX = WIDTH - pipW - 20;
+      const pipY = HEIGHT - pipH - 20;
+      ctx.save();
+      ctx.fillStyle = '#0B0C0E';
+      ctx.fillRect(pipX - 3, pipY - 3, pipW + 6, pipH + 6);
+      ctx.strokeStyle = 'rgba(201, 164, 92, 0.85)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(pipX - 3, pipY - 3, pipW + 6, pipH + 6);
+      const pvW = this.pipVideo.videoWidth;
+      const pvH = this.pipVideo.videoHeight;
+      const pScale = Math.max(pipW / pvW, pipH / pvH);
+      const drawW = pvW * pScale;
+      const drawH = pvH * pScale;
+      ctx.beginPath();
+      ctx.rect(pipX, pipY, pipW, pipH);
+      ctx.clip();
+      ctx.drawImage(
+        this.pipVideo,
+        pipX + (pipW - drawW) / 2,
+        pipY + (pipH - drawH) / 2,
+        drawW,
+        drawH
+      );
+      ctx.restore();
+      ctx.fillStyle = '#0B0C0E';
+      ctx.fillRect(pipX + 8, pipY + 8, 62, 18);
+      ctx.fillStyle = '#C9A45C';
+      ctx.font = 'bold 11px monospace';
+      ctx.fillText('CAM 2', pipX + 16, pipY + 21);
+    }
+
     this.drawOverlayBar(ctx);
     if (this.meta?.freeTier && this.recorder) this.drawFreeWatermark(ctx);
 
@@ -464,9 +581,15 @@ export class RecordingPipeline {
     /* Overlay text — auto-shrinks to fit the space right of the REC badge.
      * Uses real-time wall-clock IST timestamp Date.now() and explicitly declares mode. */
     const modeLabel = meta?.type === 'return' ? 'RETURN UNBOXING' : 'DISPATCH';
+    const forensicExtras = [
+      meta?.weightGrams ? `${Math.round(meta.weightGrams)}g` : '',
+      meta?.sealId ? `SEAL:${meta.sealId}` : ''
+    ]
+      .filter(Boolean)
+      .join(' | ');
     const text =
       recording && meta
-        ? `${BRAND.videoWatermarkHeader} [${modeLabel}] | AWB: ${meta.awb} | ORDER: ${meta.orderId} | SKU: ${meta.sku} (Qty: ${meta.qty}) | ${formatIST(Date.now())} | ${BRAND.domain}`
+        ? `${BRAND.videoWatermarkHeader} [${modeLabel}] | AWB: ${meta.awb} | ORDER: ${meta.orderId} | SKU: ${meta.sku} (Qty: ${meta.qty})${forensicExtras ? ` | ${forensicExtras}` : ''} | ${formatIST(Date.now())} | ${BRAND.domain}`
         : `${BRAND.domain} — PACKING STATION LIVE · ${formatIST(Date.now())}`;
     const textX = recording ? 150 : 38;
     const maxTextW = WIDTH - textX - 16;

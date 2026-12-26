@@ -24,6 +24,8 @@ import {
 import type { Route } from '../lib/router';
 import { ClaimsLedgerTable } from '../components/claims/ClaimsLedgerTable';
 import { ClaimEditModal } from '../components/claims/ClaimEditModal';
+import { CommandCenterPanel } from '../components/money/CommandCenterPanel';
+import { SkuPnlPanel } from '../components/money/SkuPnlPanel';
 
 const USER_PLAN_COST_KEY = 'userPlanCostPaise';
 const STORAGE_PLAN_COST_KEY = 'saboot_user_plan_cost_paise';
@@ -347,6 +349,12 @@ export default function MoneyPage({ navigate: _navigate }: { navigate?: (route: 
 
       {/* Ledger Table Component */}
       <ClaimsLedgerTable claims={filteredClaims} />
+
+      {/* Phase 3 Command Center: Settlement CSV Audit, Risk Analytics, D2C Import */}
+      <CommandCenterPanel />
+
+      {/* Phase 4: Local SKU COGS P&L & Volumetric Weight Overcharge Guard */}
+      <SkuPnlPanel />
 
       {/* Quick Add Modal */}
       <ClaimEditModal open={isNewClaimOpen} onClose={() => setIsNewClaimOpen(false)} claim={null} />

@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { BRAND } from '../config/brand';
 import {
@@ -17,6 +18,13 @@ import {
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, getSetting } from '../db/schema';
 import {
+  dismissTour,
+  getOnboardingState,
+  openOnboardingModal,
+  startWalkthroughTour
+} from '../services/onboardingService';
+import { WalkthroughBanner } from '../components/onboarding/WalkthroughGuide';
+import {
   consumablesAlertDue,
   FREE_AWBS_PER_DAY,
   FREE_LABELS_PER_DAY,
@@ -28,6 +36,7 @@ import { claimWindowLabel, recordingTypeLabel } from '../lib/claimRules';
 import { ddMmm, formatCountdown, formatISTShort, greeting, istDateKey } from '../lib/dateUtils';
 import { istDayStartEpoch, type Route } from '../lib/router';
 import { cn } from '../lib/utils';
+import { prefetchRoute } from '../lib/routePrefetch';
 import { getVaultStatus } from '../services/vaultWriter';
 import {
   Badge,
@@ -88,6 +97,8 @@ function PipelineCard({
         size="sm"
         iconRight={ArrowRight}
         onClick={onClick}
+        onMouseEnter={() => prefetchRoute(step === 'STEP 1' ? 'labels' : step === 'STEP 2' ? 'recorder' : 'claims')}
+        onFocus={() => prefetchRoute(step === 'STEP 1' ? 'labels' : step === 'STEP 2' ? 'recorder' : 'claims')}
         className="mt-3 w-full"
       >
         {cta}
@@ -210,7 +221,7 @@ function SetupChecklist({
               )}
             >
               {s.done ? (
-                <CheckCircle2 className="h-3.5 w-3.5 text-white" style={{ color: '#ffffff' }} />
+                <CheckCircle2 className="h-3.5 w-3.5 text-on-accent" />
               ) : (
                 <span className="h-1.5 w-1.5 rounded-full bg-slate-600" />
               )}
@@ -234,23 +245,46 @@ function SetupChecklist({
 export default function OverviewPage({ navigate }: { navigate: (r: Route) => void }) {
   const license = useLicense();
   const { openPaywall } = usePaywall();
+  const [showWalkthroughBanner, setShowWalkthroughBanner] = useState(false);
 
-  const week = useLiveQuery(async () => {
-    const out: { key: string; labels: number; recordings: number }[] = [];
-    for (let i = 6; i >= 0; i--) {
-      const start = istDayStartEpoch(Date.now() - i * 86_400_000);
-      const key = istDateKey(new Date(start + 12 * 3_600_000));
-      const usage = await db.usage_counters.get(key);
-      const recordings = await db.recordings
-        .where('startedAt')
-        .between(start, start + 86_400_000)
-        .count();
-      out.push({ key, labels: usage?.labelsCropped ?? 0, recordings });
-    }
-    return out;
+  useEffect(() => {
+    let cancelled = false;
+    void getOnboardingState().then((s) => {
+      if (cancelled) return;
+      const seen = s.completed || s.skipped || s.tourCompleted || s.tourDismissed;
+      setShowWalkthroughBanner(!seen);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
+
+  // Single IndexedDB range query for the 7-day chart instead of 7 sequential queries
+  const week = useLiveQuery(async () => {
+    const todayStart = istDayStartEpoch();
+    const weekStart = todayStart - 6 * 86_400_000;
+    const weekEnd = todayStart + 86_400_000;
+    const keys: string[] = [];
+    for (let i = 6; i >= 0; i--) {
+      keys.push(istDateKey(new Date(todayStart - i * 86_400_000 + 12 * 3_600_000)));
+    }
+    const [usageRows, weekRecordings] = await Promise.all([
+      db.usage_counters.bulkGet(keys),
+      db.recordings.where('startedAt').between(weekStart, weekEnd).toArray()
+    ]);
+    const recCounts = new Map<string, number>();
+    for (const r of weekRecordings) {
+      const k = istDateKey(new Date(r.startedAt));
+      recCounts.set(k, (recCounts.get(k) ?? 0) + 1);
+    }
+    return keys.map((key, idx) => ({
+      key,
+      labels: usageRows[idx]?.labelsCropped ?? 0,
+      recordings: recCounts.get(key) ?? 0
+    }));
+  }, []);
+
   const batchesCount = useLiveQuery(() => db.batches.count(), []);
-  const claimsTotal = useLiveQuery(() => db.claims.count(), []);
   const vaultStatus = useLiveQuery(() => getVaultStatus(), []);
 
   const usage = useLiveQuery(() => getTodayUsage(), []);
@@ -263,28 +297,34 @@ export default function OverviewPage({ navigate }: { navigate: (r: Route) => voi
   );
   const ordersInMemory = useLiveQuery(() => db.orders.count(), []);
   const totalRecordings = useLiveQuery(() => db.recordings.count(), []);
+  const todayStartKey = istDateKey();
   const recordingsToday = useLiveQuery(
     () => db.recordings.where('startedAt').aboveOrEqual(istDayStartEpoch()).count(),
-    [istDateKey()]
+    [todayStartKey]
   );
-  const pendingClaims = useLiveQuery(
-    () =>
-      db.claims
-        .filter((c) => c.status === 'pending' || c.status === 'prepared')
-        .sortBy('deadlineAt'),
-    []
-  );
-  const claimStats = useLiveQuery(async () => {
+
+  // Single reactive scan for claims instead of 3 separate table scans
+  const claimsSummary = useLiveQuery(async () => {
     const all = await db.claims.toArray();
+    const pending = all
+      .filter((c) => c.status === 'pending' || c.status === 'prepared')
+      .sort((a, b) => a.deadlineAt - b.deadlineAt);
     const won = all.filter((c) => c.status === 'won').length;
     const lost = all.filter((c) => c.status === 'lost').length;
     const resolved = won + lost;
     return {
-      won,
-      lost,
-      rate: resolved >= 10 ? Math.round((won / resolved) * 100) : null
+      total: all.length,
+      pending,
+      stats: {
+        won,
+        lost,
+        rate: resolved >= 10 ? Math.round((won / resolved) * 100) : null
+      }
     };
   }, []);
+  const claimsTotal = claimsSummary?.total;
+  const pendingClaims = claimsSummary?.pending;
+  const claimStats = claimsSummary?.stats;
 
   const nearestClaim = pendingClaims && pendingClaims.length > 0 ? pendingClaims[0] : undefined;
   const showConsumables =
@@ -316,6 +356,23 @@ export default function OverviewPage({ navigate }: { navigate: (r: Route) => voi
 
   return (
     <div className="space-y-6">
+      {/* ── Calm, optional first-time walkthrough banner (never blocks load) ── */}
+      <WalkthroughBanner
+        visible={showWalkthroughBanner}
+        onStartTour={() => {
+          setShowWalkthroughBanner(false);
+          startWalkthroughTour();
+        }}
+        onOpenSetup={() => {
+          setShowWalkthroughBanner(false);
+          openOnboardingModal();
+        }}
+        onDismiss={() => {
+          setShowWalkthroughBanner(false);
+          void dismissTour();
+        }}
+      />
+
       {/* ── Hero ─────────────────────────────────────────────────── */}
       <Card className="relative overflow-hidden">
         <div className="grid-bg absolute inset-0 opacity-70" />
@@ -342,65 +399,24 @@ export default function OverviewPage({ navigate }: { navigate: (r: Route) => voi
               size="lg"
               icon={ScanBarcode}
               onClick={() => navigate('labels')}
+              onMouseEnter={() => prefetchRoute('labels')}
+              onFocus={() => prefetchRoute('labels')}
             >
               Crop labels
             </Button>
-            <Button variant="outline" size="lg" icon={Video} onClick={() => navigate('recorder')}>
+            <Button
+              variant="outline"
+              size="lg"
+              icon={Video}
+              onClick={() => navigate('recorder')}
+              onMouseEnter={() => prefetchRoute('recorder')}
+              onFocus={() => prefetchRoute('recorder')}
+            >
               Open AWB Recorder
             </Button>
           </div>
         </div>
       </Card>
-
-      {/* ── Zero Data Onboarding State ─────────────────────────────── */}
-      {(ordersInMemory ?? 0) === 0 &&
-        (totalRecordings ?? 0) === 0 &&
-        (claimsTotal ?? 0) === 0 &&
-        (batchesCount ?? 0) === 0 && (
-          <Card className="border-proof-500/40 bg-ink-900/90 p-6 shadow-xl">
-            <EmptyState
-              icon={ScanBarcode}
-              title="Start Here: The 3-Step Daily Loop"
-              description={`Welcome to ${BRAND.name}. You haven't cropped any labels or recorded any parcels yet. Protect your business from marketplace return disputes in three simple steps:`}
-              primaryAction={{
-                label: 'Crop your first labels',
-                onClick: () => navigate('labels'),
-                icon: ScanBarcode
-              }}
-              secondaryLink={{
-                label: 'Open AWB Recorder (demo camera ready)',
-                onClick: () => navigate('recorder'),
-                icon: Video
-              }}
-            >
-              <div className="mt-4 grid grid-cols-1 gap-3 text-left sm:grid-cols-3">
-                <div className="glass-soft rounded-xl border border-line p-3">
-                  <div className="font-mono text-[10px] font-bold text-proof-300">STEP 1</div>
-                  <div className="mt-1 text-xs font-semibold text-white">Crop Labels</div>
-                  <div className="mt-1 text-[11px] leading-snug text-slate-400">
-                    Drop PDFs to vector-crop to 4×6, stamp SKU &amp; size, and generate picklist
-                    manifests.
-                  </div>
-                </div>
-                <div className="glass-soft rounded-xl border border-line p-3">
-                  <div className="font-mono text-[10px] font-bold text-info-300">STEP 2</div>
-                  <div className="mt-1 text-xs font-semibold text-white">Record Proof</div>
-                  <div className="mt-1 text-[11px] leading-snug text-slate-400">
-                    Scan barcodes to record uncut packing video with burned-in live IST timestamp.
-                  </div>
-                </div>
-                <div className="glass-soft rounded-xl border border-line p-3">
-                  <div className="font-mono text-[10px] font-bold text-danger-400">STEP 3</div>
-                  <div className="mt-1 text-xs font-semibold text-white">Win Claims</div>
-                  <div className="mt-1 text-[11px] leading-snug text-slate-400">
-                    Press F2 on bad returns to track 72h / 14d / 30d windows with ready dispute
-                    evidence.
-                  </div>
-                </div>
-              </div>
-            </EmptyState>
-          </Card>
-        )}
 
       {/* ── Stats ────────────────────────────────────────────────── */}
       <Stagger className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">

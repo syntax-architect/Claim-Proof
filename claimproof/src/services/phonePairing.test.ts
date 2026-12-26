@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { activateDemoPlan, deactivateLicense } from './licenseService';
 
 type BroadcastHandler = (msg: { event: string; payload?: any }) => void;
 const broadcastHandlers: Record<string, BroadcastHandler[]> = {};
@@ -43,7 +44,8 @@ import {
 } from './phonePairing';
 
 describe('Phone Pairing Service — Token Lifecycle & Edge Cases', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    await activateDemoPlan?.('warehouse');
     for (const key of Object.keys(broadcastHandlers)) {
       delete broadcastHandlers[key];
     }
@@ -52,7 +54,8 @@ describe('Phone Pairing Service — Token Lifecycle & Edge Cases', () => {
     vi.clearAllMocks();
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await deactivateLicense();
     vi.unstubAllEnvs();
   });
 

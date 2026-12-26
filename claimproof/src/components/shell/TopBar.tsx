@@ -34,6 +34,7 @@ import {
 } from '../../services/onboardingService';
 import { Badge, Kbd, Logo, LogoMark, StatusDot } from '../ui';
 import { useI18n, type I18nKey } from '../../lib/i18n';
+import { useWorkspaceMode } from '../../lib/workspaceMode';
 import { LiveClock } from './LiveClock';
 
 function QuotaChip({
@@ -81,6 +82,7 @@ export default function TopBar({ route }: { route: Route }) {
   const helpRef = useRef<HTMLDivElement>(null);
   const vaultStatus = useLiveQuery(() => getVaultStatus(), []);
   const { lang, toggleLang, t } = useI18n();
+  const [workspaceMode, setWorkspaceMode] = useWorkspaceMode();
 
   /* Keep the toggle icon in sync when the theme changes from the command palette. */
   useEffect(() => {
@@ -166,6 +168,26 @@ export default function TopBar({ route }: { route: Route }) {
             className="glass-soft flex h-9 w-9 shrink-0 items-center justify-center text-slate-300 md:hidden"
           >
             <Search className="h-4 w-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setWorkspaceMode(workspaceMode === 'essentials' ? 'full' : 'essentials')}
+            title={
+              workspaceMode === 'essentials' ? t('workspace.dailyMode') : t('workspace.allTools')
+            }
+            data-testid="topbar-workspace-mode-pill"
+            className={cn(
+              'glass-soft hidden h-9 shrink-0 items-center gap-1.5 px-2.5 text-[11px] font-semibold transition-colors xl:flex',
+              workspaceMode === 'full'
+                ? 'border-proof-400/45 text-proof-300'
+                : 'text-slate-300 hover:border-line-bright hover:text-white'
+            )}
+          >
+            <Layers className="h-3.5 w-3.5 text-proof-400" aria-hidden="true" />
+            <span>
+              {workspaceMode === 'essentials' ? t('workspace.dailyMode') : t('workspace.allTools')}
+            </span>
           </button>
 
           {/* Language Switch Button */}

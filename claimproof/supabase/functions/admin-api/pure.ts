@@ -58,6 +58,111 @@ export interface AuthGuardConfig {
   allowedEmails: string[];
   /** Unit-test escape hatch ONLY; defaults to false (strict aal2 enforcement). */
   allowBypassMfaForUnitTest?: boolean;
+  /** Optional Cloudflare Access zero-trust dual gate. */
+  requireCfAccess?: boolean;
+  cfAccessAud?: string;
+}
+
+const FORBIDDEN_PROTO_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const UTR_REGEX = /^[A-Za-z0-9_-]{6,64}$/;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE_REGEX = /^[+\d][\d\s-]{6,20}$/;
+
+/**
+ * Sanitizes free-text notes/reasons: strips ASCII control chars and trims to max length.
+ */
+export function sanitizeAdminText(input: unknown, maxLen = 500): string {
+  if (typeof input !== 'string') return '';
+  return input
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\x00-\x1F\x7F]/g, '')
+    .trim()
+    .slice(0, maxLen);
+}
+
+/**
+ * Validates that a JSON object has no prototype-pollution keys and no unknown fields.
+ */
+export function validateStrictObject(
+  body: Record<string, unknown>,
+  allowedKeys: string[]
+): { ok: true } | { ok: false; error: string } {
+  const allowed = new Set(allowedKeys);
+  for (const key of Object.keys(body)) {
+    if (FORBIDDEN_PROTO_KEYS.has(key)) {
+      return { ok: false, error: `Forbidden key "${key}" in request body.` };
+    }
+    if (!allowed.has(key)) {
+      return { ok: false, error: `Unknown field "${key}" rejected by strict schema validation.` };
+    }
+  }
+  return { ok: true };
+}
+
+export function isValidUtr(value: string): boolean {
+  return UTR_REGEX.test(value.trim());
+}
+
+export function isValidEmail(value: string): boolean {
+  return EMAIL_REGEX.test(value.trim());
+}
+
+export function isValidPhone(value: string): boolean {
+  return PHONE_REGEX.test(value.trim());
+}
+
+/**
+ * Optional Cloudflare Access Zero-Trust dual-gate verifier.
+ * Active only when `REQUIRE_CF_ACCESS=true`.
+ */
+export function verifyCfAccessHeader(
+  req: Request,
+  config: { requireCfAccess?: boolean; cfAccessAud?: string },
+  nowMs: number = Date.now()
+): { ok: true } | { ok: false; status: 403; error: string } {
+  if (!config.requireCfAccess) return { ok: true };
+
+  const assertion = req.headers.get('cf-access-jwt-assertion')?.trim() ?? '';
+  if (!assertion) {
+    return {
+      ok: false,
+      status: 403,
+      error: 'Forbidden: missing Cf-Access-Jwt-Assertion header (Zero-Trust gate enabled).'
+    };
+  }
+
+  const payload = decodeJwtPayload(assertion);
+  if (!payload) {
+    return {
+      ok: false,
+      status: 403,
+      error: 'Forbidden: malformed Cloudflare Access assertion JWT.'
+    };
+  }
+
+  if (typeof payload.exp !== 'number' || payload.exp * 1000 <= nowMs) {
+    return {
+      ok: false,
+      status: 403,
+      error: 'Forbidden: Cloudflare Access assertion has expired.'
+    };
+  }
+
+  if (config.cfAccessAud && config.cfAccessAud.trim()) {
+    const expectedAud = config.cfAccessAud.trim();
+    const aud = payload.aud;
+    const matches =
+      aud === expectedAud || (Array.isArray(aud) && aud.some((a) => a === expectedAud));
+    if (!matches) {
+      return {
+        ok: false,
+        status: 403,
+        error: 'Forbidden: Cloudflare Access audience mismatch.'
+      };
+    }
+  }
+
+  return { ok: true };
 }
 
 export interface AuthUserLike {
@@ -95,6 +200,9 @@ export interface LicenseRow {
   grace_until?: string | null;
   razorpay_payment_id?: string | null;
   razorpay_subscription_id?: string | null;
+  payment_ref?: string | null;
+  abuse_flagged?: boolean;
+  abuse_reason?: string | null;
   signed_token_hash?: string | null;
   token?: string | null;
   updated_by?: string | null;
@@ -425,6 +533,7 @@ export function computeOverviewKpis(params: {
   let expiringIn7Days = 0;
   let failedOrHalted = 0;
   let revokedCount = 0;
+  let abuseFlaggedCount = 0;
 
   for (const lic of params.licenses) {
     if (lic.status === 'active' && lic.expires_at) {
@@ -438,6 +547,9 @@ export function computeOverviewKpis(params: {
     }
     if (lic.status === 'revoked') {
       revokedCount += 1;
+    }
+    if (lic.abuse_flagged) {
+      abuseFlaggedCount += 1;
     }
   }
 
@@ -456,6 +568,7 @@ export function computeOverviewKpis(params: {
     arrPaise,
     expiringIn7Days,
     failedOrHaltedPayments: failedOrHalted,
+    abuseFlaggedCount,
     revocationCount: Math.max(params.revocationsCount, revokedCount),
     webhookHealth: {
       recentCount: recentWebhooks.length,
@@ -464,6 +577,10 @@ export function computeOverviewKpis(params: {
     }
   };
 }
+
+export const MAX_ADMIN_BODY_BYTES = 128 * 1024; // 128 KB strict ceiling
+
+const ADMIN_AUTH_FAIL_FALLBACK = new BoundedSlidingWindowRateLimiter(5, 15 * 60 * 1000);
 
 export interface AdminApiOptions {
   allowedOrigin: string | undefined;
@@ -475,7 +592,12 @@ export interface AdminApiOptions {
   rateLimiter?: SlidingWindowRateLimiter;
   /** Optional distributed rate-limit check (Postgres RPC in production Edge Function). */
   checkRateLimit?: (adminUserId: string, nowMs: number) => Promise<RateLimitResult>;
+  /** Optional distributed rate-limit check for failed auth attempts (brute-force defense). */
+  checkAuthFailureRateLimit?: (ipHash: string, nowMs: number) => Promise<RateLimitResult>;
   allowBypassMfaForUnitTest?: boolean;
+  /** Optional Cloudflare Access zero-trust header enforcement (REQUIRE_CF_ACCESS=true). */
+  requireCfAccess?: boolean;
+  cfAccessAud?: string;
   nowMs?: () => number;
 }
 
@@ -500,10 +622,30 @@ function parseJsonBody(raw: string): Record<string, unknown> | null {
   if (!raw.trim()) return {};
   try {
     const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null;
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : null;
   } catch {
     return null;
   }
+}
+
+async function readBoundedAdminBody(
+  req: Request
+): Promise<{ ok: true; body: Record<string, unknown> } | { ok: false; status: number; error: string }> {
+  const declared = Number(req.headers.get('content-length') ?? '0');
+  if (Number.isFinite(declared) && declared > MAX_ADMIN_BODY_BYTES) {
+    return { ok: false, status: 413, error: 'Payload too large (max 128 KB).' };
+  }
+  const raw = await req.text();
+  if (new TextEncoder().encode(raw).byteLength > MAX_ADMIN_BODY_BYTES) {
+    return { ok: false, status: 413, error: 'Payload too large (max 128 KB).' };
+  }
+  const body = parseJsonBody(raw);
+  if (!body) {
+    return { ok: false, status: 400, error: 'Invalid JSON body.' };
+  }
+  return { ok: true, body };
 }
 
 /**
@@ -531,10 +673,26 @@ export async function handleAdminApiRequest(
     });
   }
 
+  // 0. Optional Cloudflare Access Zero-Trust dual-gate (when REQUIRE_CF_ACCESS=true)
+  const nowMs = options.nowMs ? options.nowMs() : Date.now();
+  const cfGate = verifyCfAccessHeader(
+    req,
+    {
+      requireCfAccess: options.requireCfAccess,
+      cfAccessAud: options.cfAccessAud
+    },
+    nowMs
+  );
+  if (!cfGate.ok) {
+    return makeJsonResponse({ ok: false, error: cfGate.error }, cfGate.status, cors.headers);
+  }
+
   // 1. Strict Auth Guard BEFORE any database access
+  const rawClientIp =
+    req.headers.get('cf-connecting-ip') ?? req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null;
   const authResult = await verifyAdminAccess(
     req.headers.get('authorization'),
-    req.headers.get('x-forwarded-for') ?? req.headers.get('cf-connecting-ip'),
+    rawClientIp,
     options.verifyAuthUser,
     {
       allowedEmails: options.allowedEmails,
@@ -542,12 +700,37 @@ export async function handleAdminApiRequest(
     }
   );
   if (!authResult.ok) {
+    const ipHash = await sha256Hex(rawClientIp || 'unknown');
+    const failLimit = options.checkAuthFailureRateLimit
+      ? await options.checkAuthFailureRateLimit(ipHash, nowMs)
+      : ADMIN_AUTH_FAIL_FALLBACK.check(ipHash, nowMs);
+    try {
+      await options.db.insertAuditLog({
+        admin_user_id: 'unauthenticated',
+        admin_email: 'unknown',
+        action: failLimit.allowed ? 'auth_failed_alert' : 'auth_bruteforce_blocked',
+        target_type: 'auth',
+        target_id: ipHash.slice(0, 16),
+        before_state: null,
+        after_state: { status: authResult.status, remaining: failLimit.remaining },
+        ip_hash: ipHash
+      });
+    } catch {
+      // Never block error response if audit write fails
+    }
+    if (!failLimit.allowed) {
+      return makeJsonResponse(
+        { ok: false, error: 'Too many failed authentication attempts. Try again later.' },
+        429,
+        cors.headers,
+        buildRateLimitHeaders(failLimit)
+      );
+    }
     return makeJsonResponse({ ok: false, error: authResult.error }, authResult.status, cors.headers);
   }
   const admin = authResult.admin;
 
   // 2. Per-admin distributed (or bounded in-memory) sliding-window rate limit
-  const nowMs = options.nowMs ? options.nowMs() : Date.now();
   if (options.checkRateLimit) {
     const rl = await options.checkRateLimit(admin.userId, nowMs);
     if (!rl.allowed) {
@@ -624,21 +807,96 @@ export async function handleAdminApiRequest(
 
   // ── POST /licenses/issue ───────────────────────────────────────────────
   if (method === 'POST' && path === '/licenses/issue') {
-    const body = parseJsonBody(await req.text());
-    if (!body) {
-      return makeJsonResponse({ ok: false, error: 'Invalid JSON body.' }, 400, cors.headers);
+    const parsedReq = await readBoundedAdminBody(req);
+    if (!parsedReq.ok) {
+      return makeJsonResponse({ ok: false, error: parsedReq.error }, parsedReq.status, cors.headers);
+    }
+    const body = parsedReq.body;
+
+    const strictCheck = validateStrictObject(body, [
+      'plan',
+      'days',
+      'seats',
+      'customer_id',
+      'billing_cycle',
+      'fingerprint',
+      'payment_ref',
+      'utr',
+      'note',
+      'email',
+      'phone',
+      'confirm_token'
+    ]);
+    if (!strictCheck.ok) {
+      return makeJsonResponse({ ok: false, error: strictCheck.error }, 400, cors.headers);
     }
 
     const plan = String(body.plan ?? '').trim();
-    const days = Math.max(1, Math.min(3650, Number(body.days) || 365));
-    const seats = Math.max(1, Math.min(25, Number(body.seats) || 1));
-    const customerId = body.customer_id ? String(body.customer_id).trim() : null;
-    const billingCycle = (body.billing_cycle ? String(body.billing_cycle) : days <= 35 ? 'monthly' : 'annual') as BillingCycle;
-    const fingerprint = String(body.fingerprint ?? '').trim();
-
     if (!VALID_PLANS.has(plan)) {
       return makeJsonResponse({ ok: false, error: 'Invalid plan specified.' }, 400, cors.headers);
     }
+
+    const rawDays = body.days !== undefined ? Number(body.days) : 365;
+    if (!Number.isInteger(rawDays) || rawDays < 1 || rawDays > 730) {
+      return makeJsonResponse(
+        { ok: false, error: 'Invalid days: must be an integer between 1 and 730.' },
+        400,
+        cors.headers
+      );
+    }
+    const days = rawDays;
+
+    const rawSeats = body.seats !== undefined ? Number(body.seats) : 1;
+    if (!Number.isInteger(rawSeats) || rawSeats < 1 || rawSeats > 10) {
+      return makeJsonResponse(
+        { ok: false, error: 'Invalid seats: must be an integer between 1 and 10.' },
+        400,
+        cors.headers
+      );
+    }
+    const seats = rawSeats;
+
+    if (body.email !== undefined && !isValidEmail(String(body.email))) {
+      return makeJsonResponse({ ok: false, error: 'Invalid email format.' }, 400, cors.headers);
+    }
+    if (body.phone !== undefined && !isValidPhone(String(body.phone))) {
+      return makeJsonResponse({ ok: false, error: 'Invalid phone format.' }, 400, cors.headers);
+    }
+
+    const rawUtr = body.payment_ref ?? body.utr;
+    const paymentRef = rawUtr !== undefined ? String(rawUtr).trim() : '';
+    if (paymentRef) {
+      if (!isValidUtr(paymentRef)) {
+        return makeJsonResponse(
+          { ok: false, error: 'Invalid payment reference / UTR format (6–64 alphanumeric chars).' },
+          400,
+          cors.headers
+        );
+      }
+      // Duplicate UTR server-side check
+      const existingLicenses = await options.db.listLicenses({ limit: 5000 });
+      const duplicate = existingLicenses.find(
+        (l) => l.payment_ref && l.payment_ref.toLowerCase() === paymentRef.toLowerCase()
+      );
+      if (duplicate) {
+        return makeJsonResponse(
+          {
+            ok: false,
+            error: `Duplicate payment reference / UTR already used on license ${duplicate.jti}.`,
+            code: 'DUPLICATE_UTR'
+          },
+          409,
+          cors.headers
+        );
+      }
+    }
+
+    const note = body.note !== undefined ? sanitizeAdminText(body.note, 500) : undefined;
+    const customerId = body.customer_id ? sanitizeAdminText(body.customer_id, 128) : null;
+    const billingCycle = (
+      body.billing_cycle ? String(body.billing_cycle) : days <= 35 ? 'monthly' : 'annual'
+    ) as BillingCycle;
+    const fingerprint = sanitizeAdminText(body.fingerprint ?? '', 128);
 
     if (!options.signingKeyJwk) {
       return makeJsonResponse(
@@ -678,6 +936,7 @@ export async function handleAdminApiRequest(
       seats,
       max_seats: seats,
       fingerprint_sha: fingerprint || null,
+      payment_ref: paymentRef || null,
       issued_at: new Date(nowMs).toISOString(),
       expires_at: expiresAt,
       signed_token_hash: signedTokenHash,
@@ -699,6 +958,8 @@ export async function handleAdminApiRequest(
         billing_cycle: created.billing_cycle,
         max_seats: created.max_seats ?? seats,
         expires_at: created.expires_at,
+        payment_ref: paymentRef || null,
+        note: note || null,
         status: created.status,
         signed_token_hash: signedTokenHash
       },
@@ -721,10 +982,11 @@ export async function handleAdminApiRequest(
       return makeJsonResponse({ ok: false, error: 'License not found.' }, 404, cors.headers);
     }
 
-    const body = parseJsonBody(await req.text());
-    if (!body) {
-      return makeJsonResponse({ ok: false, error: 'Invalid JSON body.' }, 400, cors.headers);
+    const parsedReq = await readBoundedAdminBody(req);
+    if (!parsedReq.ok) {
+      return makeJsonResponse({ ok: false, error: parsedReq.error }, parsedReq.status, cors.headers);
     }
+    const body = parsedReq.body;
 
     const nextPlan = body.plan ? String(body.plan).trim() : existing.plan;
     if (!VALID_PLANS.has(nextPlan)) {
@@ -820,8 +1082,19 @@ export async function handleAdminApiRequest(
     if (!existing) {
       return makeJsonResponse({ ok: false, error: 'License not found.' }, 404, cors.headers);
     }
-    const body = parseJsonBody(await req.text());
-    const reason = String(body?.reason ?? 'Revoked by administrator').trim() || 'Revoked by administrator';
+    const parsedReq = await readBoundedAdminBody(req);
+    if (!parsedReq.ok) {
+      return makeJsonResponse({ ok: false, error: parsedReq.error }, parsedReq.status, cors.headers);
+    }
+    const body = parsedReq.body;
+    const reason = sanitizeAdminText(body?.reason ?? '', 500);
+    if (reason.length < 5) {
+      return makeJsonResponse(
+        { ok: false, error: 'A step-up revocation reason of at least 5 characters is required.' },
+        400,
+        cors.headers
+      );
+    }
 
     const revocation = await options.db.upsertRevocation({
       jti,
@@ -929,7 +1202,11 @@ export async function handleAdminApiRequest(
     if (!existing) {
       return makeJsonResponse({ ok: false, error: 'Webhook event not found.' }, 404, cors.headers);
     }
-    const body = parseJsonBody(await req.text());
+    const parsedReq = await readBoundedAdminBody(req);
+    if (!parsedReq.ok) {
+      return makeJsonResponse({ ok: false, error: parsedReq.error }, parsedReq.status, cors.headers);
+    }
+    const body = parsedReq.body;
     const resolutionNote = String(body?.note ?? 'Manually reconciled by admin').trim();
     const beforePayload = existing.payload ?? {};
     const afterPayload: Record<string, unknown> = {

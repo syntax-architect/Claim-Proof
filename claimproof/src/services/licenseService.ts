@@ -251,6 +251,8 @@ const VALID_SUBSCRIPTION_STATUSES = new Set<SubscriptionStatus>([
 /* ── Token verification + activation ─────────────────────────────────── */
 
 const VALID_PLANS: PlanId[] = ['starter', 'claimradar', 'warehouse'];
+const KNOWN_LICENSE_KIDS = new Set<string>([LICENSE_JWT_KID]);
+export const MAX_IAT_FUTURE_SKEW_SEC = 5 * 60; // Reject tokens issued >5 min in the future
 
 export interface ActivationOptions {
   /** If true, soft device binding allows moving an active license to this device. */
@@ -286,9 +288,17 @@ export async function verifyAndActivateToken(
       return { ok: false, error: 'Invalid license token', code: 'INVALID_TOKEN' };
     }
 
-    // Header must come from our issuer key material
-    if (header.alg !== 'ES256' || header.kid !== LICENSE_JWT_KID) {
+    // Header must come from our issuer key material (strict alg + known kid allowlist)
+    if (header.alg !== 'ES256' || typeof header.kid !== 'string' || !KNOWN_LICENSE_KIDS.has(header.kid)) {
       return { ok: false, error: 'Invalid license token', code: 'INVALID_TOKEN' };
+    }
+    if (payload.iat !== undefined) {
+      if (typeof payload.iat !== 'number' || !Number.isFinite(payload.iat)) {
+        return { ok: false, error: 'Invalid license token', code: 'INVALID_TOKEN' };
+      }
+      if (payload.iat > Date.now() / 1000 + MAX_IAT_FUTURE_SKEW_SEC) {
+        return { ok: false, error: 'Invalid license token: issue time in future', code: 'INVALID_TOKEN' };
+      }
     }
     if (payload.iss !== LICENSE_ISSUER && payload.iss !== BRAND.legacyLicenseIssuer) {
       return {
@@ -573,9 +583,15 @@ async function verifyStoredTokenSignature(
     const [h, p, s] = parts;
     const header = parseJsonSegment(h, 'header') as LicenseJwtHeader;
     const payload = parseJsonSegment(p, 'payload') as LicenseJwtPayload;
-    if (header.alg !== 'ES256' || header.kid !== LICENSE_JWT_KID) return false;
+    if (header.alg !== 'ES256' || typeof header.kid !== 'string' || !KNOWN_LICENSE_KIDS.has(header.kid)) {
+      return false;
+    }
     if (payload.iss !== LICENSE_ISSUER && payload.iss !== BRAND.legacyLicenseIssuer) return false;
     if (payload.plan !== state.plan) return false;
+    if (payload.iat !== undefined) {
+      if (typeof payload.iat !== 'number' || !Number.isFinite(payload.iat)) return false;
+      if (payload.iat > effectiveNowMs / 1000 + MAX_IAT_FUTURE_SKEW_SEC) return false;
+    }
     if (typeof payload.exp !== 'number' || !Number.isFinite(payload.exp)) return false;
     if (payload.exp <= effectiveNowMs / 1000) return false;
     const key = await crypto.subtle.importKey(
@@ -689,8 +705,10 @@ export function resolveLicenseSyncEndpoint(
 
 export interface LicenseSyncResult {
   checked: boolean;
-  status?: 'valid' | 'revoked' | 'updated' | 'offline_grace' | 'skipped';
+  status?: 'valid' | 'revoked' | 'updated' | 'seat_limit_exceeded' | 'offline_grace' | 'skipped';
   reason?: string;
+  maxSeats?: number;
+  abuseFlagged?: boolean;
 }
 
 function extractJtiFromToken(token?: string): string | undefined {
@@ -786,11 +804,43 @@ export async function syncLicenseIfDue(options?: {
       return { checked: false, status: 'offline_grace' };
     }
 
-    const body = (await res.json()) as {
+    const parsed = await res.json();
+    if (!isRecord(parsed)) {
+      return { checked: false, status: 'offline_grace' };
+    }
+    const body = parsed as {
       status?: unknown;
       reason?: unknown;
       updatedToken?: unknown;
+      maxSeats?: unknown;
+      abuseFlagged?: unknown;
+      checkedAt?: unknown;
     };
+
+    // Sanity-check integrity metadata when provided by the server
+    if (body.checkedAt !== undefined) {
+      if (
+        typeof body.checkedAt !== 'number' ||
+        !Number.isFinite(body.checkedAt) ||
+        body.checkedAt > now / 1000 + MAX_IAT_FUTURE_SKEW_SEC
+      ) {
+        return { checked: false, status: 'offline_grace' };
+      }
+    }
+
+    if (body.status === 'seat_limit_exceeded') {
+      const maxSeats =
+        typeof body.maxSeats === 'number' && Number.isFinite(body.maxSeats) && body.maxSeats >= 1
+          ? Math.floor(body.maxSeats)
+          : state.seats;
+      const abuseFlagged = body.abuseFlagged === true;
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+        window.dispatchEvent(
+          new CustomEvent('cp-license-seat-limit', { detail: { maxSeats, abuseFlagged } })
+        );
+      }
+      return { checked: true, status: 'seat_limit_exceeded', maxSeats, abuseFlagged };
+    }
 
     if (body.status === 'revoked') {
       const reason =

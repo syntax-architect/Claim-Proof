@@ -33,6 +33,7 @@ import {
 
 const rateLimiter = new SlidingWindowRateLimiter(60, 60_000);
 const adminFallbackLimiter = new BoundedSlidingWindowRateLimiter(60, 60_000);
+const adminAuthFailFallbackLimiter = new BoundedSlidingWindowRateLimiter(5, 15 * 60_000);
 
 function decodeSigningKeyJwk(): JsonWebKey | null {
   const b64 = Deno.env.get('LICENSE_SIGNING_KEY_JWK_B64') ?? '';
@@ -53,6 +54,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
     .map((e) => e.trim())
     .filter(Boolean);
   const kid = Deno.env.get('LICENSE_SIGNING_KEY_KID') ?? 'saboot-admin-1';
+  const requireCfAccess =
+    (Deno.env.get('REQUIRE_CF_ACCESS') ?? '').trim().toLowerCase() === 'true';
+  const cfAccessAud = (Deno.env.get('CF_ACCESS_AUD') ?? '').trim();
 
   const supabase = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false }
@@ -296,6 +300,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
     db: dbAdapter,
     signingKeyJwk: decodeSigningKeyJwk(),
     kid,
+    requireCfAccess,
+    cfAccessAud,
     rateLimiter,
     checkRateLimit: async (adminUserId: string, nowMs: number) => {
       const hashedKey = await hashRateLimitKey('admin_uid', adminUserId);
@@ -304,6 +310,16 @@ Deno.serve(async (req: Request): Promise<Response> => {
         maxRequests: 60,
         windowSeconds: 60,
         fallbackLimiter: adminFallbackLimiter,
+        nowMs
+      });
+    },
+    checkAuthFailureRateLimit: async (ipHash: string, nowMs: number) => {
+      const hashedKey = await hashRateLimitKey('admin_auth_fail', ipHash);
+      return checkDistributedRateLimit(supabase, {
+        hashedKey,
+        maxRequests: 5,
+        windowSeconds: 900,
+        fallbackLimiter: adminAuthFailFallbackLimiter,
         nowMs
       });
     }

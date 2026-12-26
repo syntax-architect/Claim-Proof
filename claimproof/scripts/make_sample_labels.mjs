@@ -1,7 +1,7 @@
 /* Generates realistic sample marketplace label PDFs for testing the parser:
- *   samples/sample_labels_meesho.pdf    (3 labels — Valmo, Delhivery, ValmoPlus, multi-qty)
- *   samples/sample_labels_flipkart.pdf  (2 labels — Ekart, multi-qty)
- *   samples/sample_labels_amazon.pdf    (1 label — XpressBees, numeric AWB fallback)
+ *   public/samples/sample_labels_meesho.pdf    (3 labels — Valmo, Delhivery, ValmoPlus, multi-qty)
+ *   public/samples/sample_labels_flipkart.pdf  (2 labels — Ekart, multi-qty)
+ *   public/samples/sample_labels_amazon.pdf    (1 label — XpressBees, numeric AWB fallback)
  * Run: node scripts/make_sample_labels.mjs */
 import pdfLib from 'pdf-lib';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const outDir = join(root, 'samples');
+const outDir = join(root, 'public', 'samples');
 mkdirSync(outDir, { recursive: true });
 
 const { PDFDocument, StandardFonts, rgb } = pdfLib;
@@ -115,7 +115,7 @@ async function build(batch) {
 
   const bytes = await doc.save();
   writeFileSync(join(outDir, batch.file), bytes);
-  console.log('wrote samples/' + batch.file, `(${batch.labels.length} labels)`);
+  console.log('wrote public/samples/' + batch.file, `(${batch.labels.length} labels)`);
 }
 
 for (const batch of BATCHES) {

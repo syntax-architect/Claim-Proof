@@ -20,7 +20,7 @@ import type {
   IssueLicenseResponse,
   PlanTier
 } from '../types';
-import { Badge } from '../components/AdminUi';
+import { Badge, MaskedValue } from '../components/AdminUi';
 
 export function AccountsView({
   accounts,
@@ -47,6 +47,7 @@ export function AccountsView({
   const [issueCycle, setIssueCycle] = useState<'monthly' | 'annual' | 'custom'>('annual');
   const [issueCustomDays, setIssueCustomDays] = useState(90);
   const [issueSeats, setIssueSeats] = useState(1);
+  const [issueUtr, setIssueUtr] = useState('');
   const [issuedResult, setIssuedResult] = useState<IssueLicenseResponse | null>(null);
   const [copiedField, setCopiedField] = useState<'none' | 'key' | 'wa'>('none');
 
@@ -54,8 +55,9 @@ export function AccountsView({
   const [updatePlan, setUpdatePlan] = useState<PlanTier>('claimradar');
   const [bonusDays, setBonusDays] = useState(30);
 
-  // Revoke state
+  // Revoke state (step-up typed confirmation)
   const [revokeReason, setRevokeReason] = useState('');
+  const [revokeConfirmText, setRevokeConfirmText] = useState('');
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -70,6 +72,7 @@ export function AccountsView({
   const openIssueModal = (acc: AdminAccount) => {
     setIssuePlan(acc.plan);
     setIssueSeats(acc.seatsTotal);
+    setIssueUtr('');
     setIssuedResult(null);
     setCopiedField('none');
     setModal('issue');
@@ -83,6 +86,7 @@ export function AccountsView({
 
   const openRevokeModal = () => {
     setRevokeReason('');
+    setRevokeConfirmText('');
     setModal('revoke');
   };
 
@@ -143,7 +147,9 @@ export function AccountsView({
                     <div className="text-[11px] text-[#A9A59B]">{acc.ownerName}</div>
                   </td>
                   <td className="px-4 py-3 font-mono text-[11px]">
-                    <div className="text-[#F2EFE8]">{acc.email}</div>
+                    <div className="text-[#F2EFE8]">
+                      <MaskedValue value={acc.email} kind="email" />
+                    </div>
                     <div className="text-[#8F8B82]">
                       {acc.phone} · {acc.activeJti}
                     </div>
@@ -379,14 +385,26 @@ export function AccountsView({
                         </label>
                       )}
                       <label className="space-y-1">
-                        <span className="text-[#A9A59B]">Seats</span>
+                        <span className="text-[#A9A59B]">Seats (1–10)</span>
                         <input
                           type="number"
                           min={1}
-                          max={25}
+                          max={10}
                           value={issueSeats}
-                          onChange={(e) => setIssueSeats(Number(e.target.value) || 1)}
+                          onChange={(e) =>
+                            setIssueSeats(Math.max(1, Math.min(10, Number(e.target.value) || 1)))
+                          }
                           className="w-full rounded-lg border border-[#E8E2D4]/15 bg-[#0B0C0E] px-2.5 py-2 text-[#F2EFE8]"
+                        />
+                      </label>
+                      <label className="col-span-2 space-y-1">
+                        <span className="text-[#A9A59B]">Payment Reference / UTR (required)</span>
+                        <input
+                          type="text"
+                          value={issueUtr}
+                          onChange={(e) => setIssueUtr(e.target.value)}
+                          placeholder="e.g. UTR4321987654 or pay_Pz..."
+                          className="w-full rounded-lg border border-[#E8E2D4]/15 bg-[#0B0C0E] px-2.5 py-2 font-mono text-[#F2EFE8]"
                         />
                       </label>
                     </div>
@@ -400,23 +418,20 @@ export function AccountsView({
                       </button>
                       <button
                         type="button"
+                        disabled={issueUtr.trim().length < 6}
                         onClick={() => {
-                          const res = onIssueLicense(selectedAccount, {
+                          const req: IssueLicenseRequest = {
                             accountId: selectedAccount.id,
                             plan: issuePlan,
                             billingCycle: issueCycle,
                             customDays: issueCustomDays,
-                            seats: issueSeats
-                          });
-                          setIssuedResult(res ?? buildSimulatedIssuedLicense(selectedAccount, {
-                            accountId: selectedAccount.id,
-                            plan: issuePlan,
-                            billingCycle: issueCycle,
-                            customDays: issueCustomDays,
-                            seats: issueSeats
-                          }));
+                            seats: issueSeats,
+                            paymentRef: issueUtr.trim()
+                          };
+                          const res = onIssueLicense(selectedAccount, req);
+                          setIssuedResult(res ?? buildSimulatedIssuedLicense(selectedAccount, req));
                         }}
-                        className="rounded-xl bg-[#C9A45C] px-4 py-2 text-xs font-semibold text-[#14110A]"
+                        className="rounded-xl bg-[#C9A45C] px-4 py-2 text-xs font-semibold text-[#14110A] disabled:opacity-40"
                       >
                         Generate License Key
                       </button>
@@ -535,6 +550,18 @@ export function AccountsView({
                   placeholder="Enter revocation reason (min 5 characters)…"
                   className="w-full rounded-lg border border-[#D9534A]/35 bg-[#0B0C0E] p-2.5 text-xs text-[#F2EFE8] focus:border-[#E88A82] focus:outline-none"
                 />
+                <label className="block space-y-1 text-xs">
+                  <span className="text-[#A9A59B]">
+                    Step-up confirmation: type <code className="font-mono text-[#E88A82]">REVOKE</code> to proceed
+                  </span>
+                  <input
+                    type="text"
+                    value={revokeConfirmText}
+                    onChange={(e) => setRevokeConfirmText(e.target.value)}
+                    placeholder="REVOKE"
+                    className="w-full rounded-lg border border-[#D9534A]/35 bg-[#0B0C0E] px-2.5 py-2 font-mono text-[#F2EFE8] focus:border-[#E88A82] focus:outline-none"
+                  />
+                </label>
                 <div className="flex justify-end gap-2">
                   <button
                     type="button"
@@ -545,7 +572,7 @@ export function AccountsView({
                   </button>
                   <button
                     type="button"
-                    disabled={revokeReason.trim().length < 5}
+                    disabled={revokeReason.trim().length < 5 || revokeConfirmText.trim() !== 'REVOKE'}
                     onClick={() => {
                       onRevokeLicense(selectedAccount.id, revokeReason.trim());
                       setModal('none');

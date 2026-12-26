@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Activity,
   CreditCard,
   FileClock,
+  Lock,
   LogOut,
+  Search,
   Settings2,
   ShieldCheck,
   Users
 } from 'lucide-react';
-import { ADMIN_ENV, IDLE_TIMEOUT_MS } from './config/env';
+import { ADMIN_ENV, IDLE_TIMEOUT_MS, IDLE_WARNING_MS } from './config/env';
 import {
   adminApi,
   buildSimulatedIssuedLicense,
@@ -30,6 +32,7 @@ import type {
   WebhookEventRow
 } from './types';
 import { Badge } from './components/AdminUi';
+import { CommandBar } from './components/CommandBar';
 import { LoginMfaGate, type AuthSession } from './components/LoginMfaGate';
 import { OverviewView } from './views/OverviewView';
 import { AccountsView } from './views/AccountsView';
@@ -63,6 +66,10 @@ export default function App() {
   );
   const [system, setSystem] = useState<SystemControlsState>(INITIAL_PREVIEW_SYSTEM);
   const [apiError, setApiError] = useState<string | null>(null);
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [idleRemainingMs, setIdleRemainingMs] = useState(IDLE_TIMEOUT_MS);
+  const [apiLatencyMs, setApiLatencyMs] = useState<number | null>(null);
+  const lastActivityRef = useRef(Date.now());
 
   const selectedAccount = accounts.find((a) => a.id === selectedAccountId) ?? null;
 
@@ -73,27 +80,50 @@ export default function App() {
     }
     setSession(null);
     setSelectedAccountId(null);
+    setCommandOpen(false);
+    setApiError(null);
+    setApiLatencyMs(null);
+    // Clear all in-memory admin data immediately on lock / sign-out
+    setAccounts(import.meta.env.DEV ? INITIAL_PREVIEW_ACCOUNTS : []);
+    setWebhooks(import.meta.env.DEV ? INITIAL_PREVIEW_WEBHOOKS : []);
+    setAuditLog(import.meta.env.DEV ? INITIAL_PREVIEW_AUDIT : []);
     setLockReason(reason);
   }, []);
 
-  // 30-minute idle auto-lock
+  // Global Ctrl+K command bar shortcut
   useEffect(() => {
     if (!session) return;
-    let timer = window.setTimeout(() => {
-      void signOut('Session automatically locked after 30 minutes of inactivity.');
-    }, IDLE_TIMEOUT_MS);
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCommandOpen((o) => !o);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [session]);
+
+  // 15-minute idle auto-lock with 60-second warning countdown
+  useEffect(() => {
+    if (!session) return;
+    lastActivityRef.current = Date.now();
 
     const resetTimer = () => {
-      window.clearTimeout(timer);
-      timer = window.setTimeout(() => {
-        void signOut('Session automatically locked after 30 minutes of inactivity.');
-      }, IDLE_TIMEOUT_MS);
+      lastActivityRef.current = Date.now();
     };
+
+    const tick = window.setInterval(() => {
+      const remaining = Math.max(0, IDLE_TIMEOUT_MS - (Date.now() - lastActivityRef.current));
+      setIdleRemainingMs(remaining);
+      if (remaining === 0) {
+        void signOut('Session automatically locked after 15 minutes of inactivity.');
+      }
+    }, 1000);
 
     const events = ['mousemove', 'keydown', 'click', 'scroll', 'touchstart'];
     for (const ev of events) window.addEventListener(ev, resetTimer, { passive: true });
     return () => {
-      window.clearTimeout(timer);
+      window.clearInterval(tick);
       for (const ev of events) window.removeEventListener(ev, resetTimer);
     };
   }, [session, signOut]);
@@ -108,7 +138,7 @@ export default function App() {
     if (!session || session.previewMode || !ADMIN_ENV.isConfigured) return;
     let cancelled = false;
     const opts = { accessToken: session.accessToken };
-    setApiError(null);
+    const t0 = performance.now();
 
     void Promise.all([
       adminApi.getOverview(opts),
@@ -118,6 +148,8 @@ export default function App() {
     ])
       .then(([overview, custRes, whRes, audRes]) => {
         if (cancelled) return;
+        setApiError(null);
+        setApiLatencyMs(Math.round(performance.now() - t0));
         if (Array.isArray(custRes?.customers)) setAccounts(custRes.customers);
         if (Array.isArray(whRes?.events)) setWebhooks(whRes.events);
         if (Array.isArray(audRes?.logs)) setAuditLog(audRes.logs);
@@ -232,17 +264,77 @@ export default function App() {
               <Badge tone="warn">SIMULATED PREVIEW — NO LIVE WRITES</Badge>
             )}
           </div>
-          <div className="flex items-center gap-3">
-            <span className="mono-tabular font-mono text-[11px] text-[#8F8B82]">{nowIst}</span>
+          <div className="flex items-center gap-2 sm:gap-3">
             <button
               type="button"
-              onClick={() => void signOut()}
-              className="rounded-lg border border-[#E8E2D4]/15 px-2.5 py-1 text-xs text-[#A9A59B] md:hidden"
+              onClick={() => setCommandOpen(true)}
+              aria-label="Open command search"
+              className="hidden items-center gap-2 rounded-lg border border-[#E8E2D4]/15 bg-[#181A1F] px-2.5 py-1 text-xs text-[#A9A59B] hover:border-[#D4B483]/45 hover:text-[#F2EFE8] sm:inline-flex"
             >
-              Lock
+              <Search className="h-3.5 w-3.5 text-[#D4B483]" />
+              <span>Search…</span>
+              <kbd className="rounded border border-[#E8E2D4]/15 bg-[#0B0C0E] px-1 font-mono text-[10px] text-[#8F8B82]">
+                ⌃K
+              </kbd>
+            </button>
+            <span className="mono-tabular hidden font-mono text-[11px] text-[#8F8B82] lg:inline">
+              {nowIst}
+            </span>
+            <button
+              type="button"
+              onClick={() => void signOut('Session locked manually by administrator.')}
+              className="inline-flex items-center gap-1 rounded-lg border border-[#D4B483]/35 bg-[#D4B483]/10 px-2.5 py-1 text-xs font-semibold text-[#E3C896] hover:bg-[#D4B483]/20"
+            >
+              <Lock className="h-3 w-3" /> Lock Now
             </button>
           </div>
         </header>
+
+        {/* System Health & Environment Strip */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E8E2D4]/10 bg-[#0F1013] px-4 py-1.5 font-mono text-[10px] text-[#8F8B82] sm:px-6">
+          <div className="flex flex-wrap items-center gap-3">
+            <span>
+              API:{' '}
+              <strong className={apiError ? 'text-[#E88A82]' : 'text-[#6CC29A]'}>
+                {session.previewMode
+                  ? 'SIMULATED'
+                  : apiLatencyMs !== null
+                    ? `${apiLatencyMs}ms`
+                    : 'CONNECTED'}
+              </strong>
+            </span>
+            <span>
+              KID: <strong className="text-[#E3C896]">{system.activeJwtKid}</strong>
+            </span>
+            <span className="text-[#6CC29A]">MFA aal2 ✓</span>
+          </div>
+          <span className={idleRemainingMs <= IDLE_WARNING_MS ? 'font-bold text-[#E39A4F]' : ''}>
+            Idle lock in {Math.floor(idleRemainingMs / 60_000)}:
+            {String(Math.floor((idleRemainingMs % 60_000) / 1000)).padStart(2, '0')}
+          </span>
+        </div>
+
+        {/* 60-second Pre-Lock Warning Banner */}
+        {idleRemainingMs <= IDLE_WARNING_MS && (
+          <div
+            role="alert"
+            className="flex items-center justify-between border-b border-[#E39A4F]/40 bg-[#E39A4F]/12 px-4 py-2 text-xs text-[#E39A4F] sm:px-6"
+          >
+            <span>
+              Session will auto-lock in {Math.ceil(idleRemainingMs / 1000)}s due to inactivity.
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                lastActivityRef.current = Date.now();
+                setIdleRemainingMs(IDLE_TIMEOUT_MS);
+              }}
+              className="rounded-md border border-[#E39A4F]/45 px-2.5 py-0.5 font-semibold hover:bg-[#E39A4F]/15"
+            >
+              Stay Signed In
+            </button>
+          </div>
+        )}
 
         {/* Mobile nav */}
         <div className="flex gap-1 overflow-x-auto border-b border-[#E8E2D4]/12 bg-[#121316] px-3 py-2 md:hidden">
@@ -475,6 +567,18 @@ export default function App() {
           )}
         </main>
       </div>
+
+      <CommandBar
+        open={commandOpen}
+        onClose={() => setCommandOpen(false)}
+        accounts={accounts}
+        webhooks={webhooks}
+        onSelectAccount={(acc) => {
+          setSelectedAccountId(acc.id);
+          setTab('accounts');
+        }}
+        onOpenPayments={() => setTab('payments')}
+      />
     </div>
   );
 }

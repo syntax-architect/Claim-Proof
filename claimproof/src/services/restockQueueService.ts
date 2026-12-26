@@ -4,6 +4,7 @@
  */
 
 import { formatIST, istDateKey } from '../lib/dateUtils';
+import { csvCell } from '../lib/utils';
 import type { ReturnVideoMeta } from '../types';
 
 export type RestockGradeBucket = 'restock' | 'quarantine' | 'dispute';
@@ -36,11 +37,6 @@ export function buildRestockQueue(returnVideos: ReturnVideoMeta[]): RestockQueue
   }
 
   return { restock, quarantine, dispute, total: safeVideos.length };
-}
-
-function csvCell(v: unknown): string {
-  const s = String(v ?? '');
-  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
 export function buildRestockQueueCsv(summary: RestockQueueSummary): string {

@@ -26,7 +26,8 @@ export const ADMIN_ENV: AdminEnv = (() => {
   };
 })();
 
-export const IDLE_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes
+export const IDLE_TIMEOUT_MS = 15 * 60 * 1000; // 15 minutes
+export const IDLE_WARNING_MS = 60 * 1000; // 60-second pre-lock warning countdown
 
 /**
  * Preview/mock mode is strictly DEV-only.

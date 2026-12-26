@@ -211,6 +211,11 @@ A hardware-bound, offline-verifiable cryptographic licensing system.
   - `quota.ts` derives the active plan strictly from `getLicenseState()` rather than raw IndexedDB reads.
   - Runtime placeholder guards reject `your_payment_link_placeholder` (`plans.ts`), `saboot@upi`/`claimproof@upi` in production (`upi.ts`), and `analytics.example.com`/`0000000` (`telemetryConfig.ts`).
   - Covered by dedicated regression tests in `src/test/securityHardening.test.ts`.
+* **Executive Admin Control Plane Hardening (`admin/` & `claimproof/supabase/functions/admin-api/`):**
+  - `admin/` remains strictly isolated from `claimproof/dist/` and `site/dist/` (zero references to `admin-api`, `super_admin`, or `admin.saboot.in` in customer-facing bundles).
+  - `admin-api` supports an optional Cloudflare Access Zero-Trust dual-gate (`REQUIRE_CF_ACCESS=true`, `CF_ACCESS_AUD`, `Cf-Access-Jwt-Assertion`), strict schema validation rejecting unknown/prototype-pollution keys, `days` `1..730`, `seats` `1..10`, email/phone/UTR format checks, duplicate UTR `409 Conflict` detection, sanitized notes/reasons (max 500 chars), and mandatory revocation reasons (min 5 chars).
+  - `admin/` UI enforces a 15-minute idle auto-lock with a 60-second warning countdown banner, a 1-click **Lock Now** button that clears all in-memory React state immediately, click-to-reveal `MaskedValue` for sensitive emails/tokens, step-up typed `REVOKE` confirmation, mandatory UTR input on license issuance, a global `Ctrl+K` Command Bar, System Health & Environment Strip, zero-dependency SVG 30-day revenue sparkline & tier mix bar, Security & Abuse Radar card, and highlighted `Before → After` Audit Log diffs.
+  - Covered by expanded Vitest suites in `admin-api/pure.test.ts` and `admin/src/admin.test.ts`.
     - Refunds: `https://razorpay.com/docs/webhooks/payloads/refunds/`
   - Handled events:
     - `subscription.activated`: Sets license active, calculates expiry as `current_end + 3 days grace`.
@@ -567,6 +572,20 @@ All Phase 5 capabilities are zero-new-dependency, 100% local-first, and individu
 
 ---
 
+## 12. Repository Organization & Single-Source-of-Truth Hygiene
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the complete 3-workspace map (`claimproof/`, `site/`, `admin/`).
+* **Canonical Assets (duplicates removed):**
+  * Golden PDF fixtures live exclusively in `claimproof/tests/fixtures/` (root `tests/fixtures/` removed).
+  * Audit reports write exclusively to root `reports/seo-word-count-report.md` (`claimproof/reports/` removed).
+  * Sample marketplace label PDFs live exclusively in `claimproof/public/samples/` (`claimproof/samples/` removed).
+  * App Cloudflare security headers live exclusively in `claimproof/public/_headers` (`claimproof/_headers` removed).
+  * Build demo-leak check uses cross-platform `claimproof/scripts/check_no_demo.mjs` (legacy `check_no_demo.sh` removed).
+* **Dead/Duplicate Helper Cleanup:** `restockQueueService.ts` reuses formula-safe `csvCell` from `src/lib/utils.ts`; fixed `react-hooks/set-state-in-effect` error in `admin/src/App.tsx`.
+* **`.gitignore` Hardening:** Globally ignores `**/node_modules/`, `**/dist/`, `**/dist-extension/`, `**/coverage/`, `**/.env`, `**/.env.*` (except `!**/.env.example`), `**/scripts/.license-dev-keys.json`, `*.pem`, `*.key`, `**/e2e/screenshots/`, and OS/editor junk.
+
+---
+
 ## 11. Business-Logic Accuracy & Free-Tier Conversion Updates
 
 ### 11.1 Volumetric Weight Courier Slab Rounding (`src/config/volumetricDivisors.ts`, `SkuPnlPanel.tsx`, `weightDisputePdf.ts`)
@@ -726,4 +745,22 @@ A completely isolated standalone workspace application intended for deployment a
 * `PaywallModal.tsx` and `PricingPage.tsx` display `"Direct Razorpay checkout"` only when live payment links exist, otherwise `"Verified WhatsApp checkout · Instant offline license key"`.
 * Displays `"30-day pass · renew anytime"` unless `isSubscriptionsUnlocked()` (20-manual-sales milestone gate) is true.
 * `landing.html` uses canonical `/#/...` links (and `landingPage.test.ts` updated to match).
+
+---
+
+## 15. Caching Hardening, Zero-Stuck-Users & Anti-Abuse Protections
+
+### 15.1 HTTP Cache Headers, Service Worker & Recovery
+* **`_headers`, `public/_headers`, `vercel.json`, `claimproof/vercel.json`:** `/index.html`, `/sw.js`, `/manifest.webmanifest`, and `/404.html` send `Cache-Control: no-cache, no-store, must-revalidate`; `/assets/*` sends `Cache-Control: public, max-age=31536000, immutable`.
+* **`public/sw.js`:** Uses network-first (`cache: 'no-store'`) for navigation HTML and shell manifests, stale-while-revalidate for static hashed assets, deletes old cache versions on `activate`, and bypasses non-GET, cross-origin, `supabase.co`, `razorpay.com`, `/api/`, `/functions/`, `/rest/`, and `/auth/` requests.
+* **Chunk Auto-Recovery (`src/lib/chunkRecovery.ts`, `src/main.tsx`):** Handles `vite:preloadError` and dynamic-import rejections with a 1-time `sessionStorage` reload guard (`saboot_chunk_reload_once`), preventing infinite reload loops and clearing the guard only after 15 seconds of healthy uptime.
+* **IndexedDB Recovery (`src/lib/dbRecovery.ts`, `src/components/ui/DbRecoveryDialog.tsx`, `src/lib/errorHandler.ts`):** Classifies `QuotaExceededError` and corrupt/unreadable DB errors into a plain-language localized recovery dialog (`dbRecovery.*`) with actionable next steps (Rule 12) while never deleting user Vault videos (Rule 11).
+
+### 15.2 Anti-Scammer & License-Abuse Hardening
+* **Migration (`005_anti_abuse_hardening.sql`):** Adds `abuse_flagged`, `abuse_reason`, and `abuse_flagged_at` on `cp_licenses`, `(license_jti, last_seen_at)` index on `cp_devices`, `utr_reference` on `cp_payments`, and partial unique indexes preventing duplicate `razorpay_payment_id` licenses or duplicate UPI `utr_reference` entries.
+* **Key-Sharing / Piracy Radar (`license-sync/pure.ts` & `index.ts`):** Enforces `max_seats` strictly across distinct `fingerprint_hash` entries seen in the last 7 days. Returns `{ status: 'seat_limit_exceeded', maxSeats }`, and auto-flags `abuse_flagged = true` (plus immutable audit alert) when distinct devices exceed `max_seats + 2`. Enforces 32 KB body ceiling and persistent hourly sliding-window rate limits in `cp_rate_limits` (10 req/hr per device, 30 req/hr per IP).
+* **Duplicate UTR / Payment Replay Guard (`razorpay-webhook/`):** Rejects duplicate `utr_reference` or duplicate active `razorpay_payment_id` with HTTP `409` and logs security alerts to `cp_webhook_events` and `cp_license_audit_log`.
+* **Admin API Hardening (`admin-api/`):** Enforces 128 KB body cap before JSON parsing (`413`), stricter brute-force rate limits on failed auth attempts (5 / 15 min per hashed IP), and automatic immutable audit alerts (`auth_failed_alert` / `auth_bruteforce_blocked`).
+* **Anti-Tamper JWT Checks (`licenseService.ts`):** Rejects tokens with `alg !== 'ES256'`, unknown `kid`, or `iat` more than 5 minutes in the future (`MAX_IAT_FUTURE_SKEW_SEC = 300`). Validates `license-sync` response structure and `checkedAt` metadata, surfacing `license.seatLimitNotice` on `seat_limit_exceeded`.
+* **Tests:** Added `src/test/antiAbuseAndCaching.test.ts` and expanded `license-sync/pure.test.ts` and `razorpay-webhook/pure.test.ts`.
 

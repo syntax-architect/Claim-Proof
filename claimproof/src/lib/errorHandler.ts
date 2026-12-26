@@ -4,6 +4,7 @@
  */
 
 import { notifyToast } from '../components/ui';
+import { emitDbRecoveryIfNeeded } from './dbRecovery';
 import { t } from './i18n';
 import { triggerEmergencySave } from '../services/recorderCrashGuard';
 import { reportError, scrubError } from '../services/telemetry';
@@ -40,6 +41,7 @@ export function setupGlobalErrorHandlers(): void {
   window.onerror = (message, source, lineno, colno, error) => {
     // 1. Immediately protect any active in-progress recording
     void triggerEmergencySave(error ?? message);
+    emitDbRecoveryIfNeeded(error ?? message);
 
     // 2. Report error with scrubbing (if user opted in) and log scrubbed detail for diagnostics
     const scrubbed = scrubError(error ?? message);
@@ -60,6 +62,7 @@ export function setupGlobalErrorHandlers(): void {
   unhandledRejectionListener = (event: PromiseRejectionEvent) => {
     // 1. Immediately protect any active in-progress recording
     void triggerEmergencySave(event.reason);
+    emitDbRecoveryIfNeeded(event.reason);
 
     // 2. Report error with scrubbing (if user opted in) and log scrubbed detail for diagnostics
     const scrubbed = scrubError(event.reason);

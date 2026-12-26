@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, beforeEach, afterEach } from 'vitest';
+import { activateDemoPlan, deactivateLicense } from '../services/licenseService';
 import { generateBsaSection63DraftPdf } from '../services/bsaSection63Pdf';
 import { generateWeightDisputePdf } from '../services/weightDisputePdf';
 import { checkExpectedSkuWeight, parseSkuLocationsCsv } from '../services/skuLocationService';
@@ -11,6 +12,12 @@ import { buildRestockQueue, buildRestockQueueCsv } from '../services/restockQueu
 import type { ReturnVideoMeta } from '../types';
 
 describe('bsaSection63Pdf draft generator', () => {
+  beforeEach(async () => {
+    await activateDemoPlan?.('claimradar');
+  });
+  afterEach(async () => {
+    await deactivateLicense();
+  });
   it('generates a valid PDF starting with %PDF-', async () => {
     const bytes = await generateBsaSection63DraftPdf({
       awb: 'BSA-AWB-1',
@@ -28,6 +35,12 @@ describe('bsaSection63Pdf draft generator', () => {
 });
 
 describe('weightDisputePdf generator', () => {
+  beforeEach(async () => {
+    await activateDemoPlan?.('claimradar');
+  });
+  afterEach(async () => {
+    await deactivateLicense();
+  });
   it('generates a valid PDF evidence pack', async () => {
     const bytes = await generateWeightDisputePdf({
       awb: 'WT-AWB-1',

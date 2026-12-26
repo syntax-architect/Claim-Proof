@@ -86,6 +86,16 @@ Deno.serve(async (req: Request): Promise<Response> => {
         return Boolean(data);
       },
 
+      async isUtrProcessed(utrReference: string): Promise<boolean> {
+        const { data, error } = await supabase
+          .from('cp_payments')
+          .select('razorpay_payment_id')
+          .eq('utr_reference', utrReference)
+          .maybeSingle();
+        if (error) throw error;
+        return Boolean(data);
+      },
+
       async recordEvent(id, eventType, payload, meta): Promise<void> {
         const { error } = await supabase.from('cp_webhook_events').upsert(
           {
@@ -240,6 +250,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
           error_description: payment.error_description ?? null,
           license_id: payment.license_id,
           subscription_id: payment.subscription_id,
+          utr_reference: payment.utr_reference ?? null,
           notes: payment.notes ?? {}
         });
         if (error) throw error;

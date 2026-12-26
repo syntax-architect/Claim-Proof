@@ -27,7 +27,7 @@ npm run preview      # serve the production build
 Utility scripts:
 
 ```bash
-npm run gen:samples  # regenerate samples/*.pdf (test label PDFs for the parser)
+npm run gen:samples  # regenerate public/samples/*.pdf (test label PDFs for the parser)
 npm run gen:icons    # regenerate PWA icons (needs Python + Pillow)
 npm run gen:keys     # rotate the ES256 license keypair
 ```
@@ -36,7 +36,7 @@ No account, no backend required to run — everything works offline on day one.
 
 ## The daily loop
 
-1. **Crop** — drop `samples/sample_labels_meesho.pdf` (or your real label PDFs) into SmartLabel Studio, review the parsed table, pick 4×6, hit **Crop & export**. The PDF downloads and every AWB is indexed into IndexedDB.
+1. **Crop** — drop `public/samples/sample_labels_meesho.pdf` (or your real label PDFs) into SmartLabel Studio, review the parsed table, pick 4×6, hit **Crop & export**. The PDF downloads and every AWB is indexed into IndexedDB.
 2. **Record** — connect the vault once in Settings (or let files fall back to Downloads). Scan an AWB: the video starts itself, the parcel card auto-matches SKU/Order/courier, 4 evidence photos capture mid-clip, and scanning the *next* parcel chains instantly. `Space` stops & saves, `F2` flags a bad return.
 3. **Claim** — flagged returns appear in ClaimRadar with a live countdown. **Prepare Claim** opens the dispatch-vs-return evidence modal with copy-paste dispute text tailored to each marketplace.
 

@@ -80,12 +80,46 @@ export function AuditLogView({ entries }: { entries: AuditLogEntry[] }) {
               {entry.reason ? ` · Reason: ${entry.reason}` : ''}
             </div>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <pre className="overflow-x-auto rounded-lg border border-[#E8E2D4]/10 bg-[#0B0C0E] p-2.5 font-mono text-[11px] text-[#A9A59B]">
-                Before: {entry.before ? JSON.stringify(entry.before, null, 2) : 'null'}
-              </pre>
-              <pre className="overflow-x-auto rounded-lg border border-[#D4B483]/20 bg-[#0B0C0E] p-2.5 font-mono text-[11px] text-[#E3C896]">
-                After: {entry.after ? JSON.stringify(entry.after, null, 2) : 'null'}
-              </pre>
+              <div className="overflow-x-auto rounded-lg border border-[#D9534A]/20 bg-[#0B0C0E] p-2.5 font-mono text-[11px]">
+                <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-[#E88A82]">
+                  Before
+                </div>
+                {entry.before ? (
+                  Object.entries(entry.before).map(([k, v]) => {
+                    const changed = !entry.after || JSON.stringify(entry.after[k]) !== JSON.stringify(v);
+                    return (
+                      <div
+                        key={k}
+                        className={changed ? 'rounded bg-[#D9534A]/12 px-1 text-[#E88A82]' : 'px-1 text-[#A9A59B]'}
+                      >
+                        {k}: {JSON.stringify(v)}
+                      </div>
+                    );
+                  })
+                ) : (
+                  <span className="text-[#8F8B82]">null</span>
+                )}
+              </div>
+              <div className="overflow-x-auto rounded-lg border border-[#D4B483]/25 bg-[#0B0C0E] p-2.5 font-mono text-[11px]">
+                <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-[#6CC29A]">
+                  After
+                </div>
+                {entry.after ? (
+                  Object.entries(entry.after).map(([k, v]) => {
+                    const changed = !entry.before || JSON.stringify(entry.before[k]) !== JSON.stringify(v);
+                    return (
+                      <div
+                        key={k}
+                        className={changed ? 'rounded bg-[#4FA37A]/12 px-1 text-[#6CC29A]' : 'px-1 text-[#E3C896]'}
+                      >
+                        {k}: {JSON.stringify(v)}
+                      </div>
+                    );
+                  })
+                ) : (
+                  <span className="text-[#8F8B82]">null</span>
+                )}
+              </div>
             </div>
           </div>
         ))}

@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { domAnimation, LazyMotion, m, MotionConfig } from 'framer-motion';
 import { LoadingSkeleton, ToastProvider, useToast } from './components/ui';
+import { DbRecoveryDialog } from './components/ui/DbRecoveryDialog';
 import { I18nProvider, useI18n } from './lib/i18n';
 import { syncLicenseIfDue } from './services/licenseService';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
@@ -151,12 +152,20 @@ function LicenseSyncListener() {
       const detail = (ev as CustomEvent<{ reason?: string }>).detail;
       toast.error(t('license.revokedNotice'), detail?.reason);
     };
+    const onSeatLimit = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ maxSeats?: number }>).detail;
+      toast.warn(
+        t('license.seatLimitNotice').replace('{maxSeats}', String(detail?.maxSeats ?? 1))
+      );
+    };
     window.addEventListener('cp-license-revoked', onRevoked);
+    window.addEventListener('cp-license-seat-limit', onSeatLimit);
     const timer = window.setTimeout(() => {
       void syncLicenseIfDue();
     }, 3000);
     return () => {
       window.removeEventListener('cp-license-revoked', onRevoked);
+      window.removeEventListener('cp-license-seat-limit', onSeatLimit);
       window.clearTimeout(timer);
     };
   }, [t, toast]);
@@ -346,6 +355,7 @@ export default function App() {
         <ToastProvider>
           <PaywallProvider>
             <LicenseSyncListener />
+            <DbRecoveryDialog />
             <SkipLink />
             <div className="flex h-full min-h-screen">
               <Sidebar route={route} navigate={navigate} />

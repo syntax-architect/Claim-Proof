@@ -5,20 +5,17 @@ import { parsePdfBuffer } from '../src/services/pdfLabelProcessor.js';
 
 const { PDFDocument, StandardFonts, rgb, degrees } = pdfLib;
 
-const targetDirs = [
-  join(process.cwd(), 'tests', 'fixtures'),
-  join(process.cwd(), '..', 'tests', 'fixtures')
-];
+const targetDirs = [join(process.cwd(), 'tests', 'fixtures')];
 
 for (const dir of targetDirs) {
   mkdirSync(dir, { recursive: true });
 }
 
-// 1. Copy sample PDFs to fixtures
+// 1. Copy canonical public/samples PDFs to fixtures
 const samples = [
-  { name: 'meesho', src: join(process.cwd(), 'samples', 'sample_labels_meesho.pdf') },
-  { name: 'flipkart', src: join(process.cwd(), 'samples', 'sample_labels_flipkart.pdf') },
-  { name: 'amazon', src: join(process.cwd(), 'samples', 'sample_labels_amazon.pdf') }
+  { name: 'meesho', src: join(process.cwd(), 'public', 'samples', 'sample_labels_meesho.pdf') },
+  { name: 'flipkart', src: join(process.cwd(), 'public', 'samples', 'sample_labels_flipkart.pdf') },
+  { name: 'amazon', src: join(process.cwd(), 'public', 'samples', 'sample_labels_amazon.pdf') }
 ];
 
 async function createScannedPdf() {

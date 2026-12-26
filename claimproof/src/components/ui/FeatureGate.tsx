@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
-import { Lock } from 'lucide-react';
+import { ArrowRight, Lock } from 'lucide-react';
 import {
   FEATURE_LABELS,
   FEATURE_REQUIRED_PLAN,
   PLAN_DISPLAY_NAMES
 } from '../../config/plans';
+import { useI18n } from '../../lib/i18n';
 import { usePaywall } from '../../providers/PaywallProvider';
 import { planHasFeature, useLicense } from '../../services/licenseService';
 import type { PlanFeature, PlanId } from '../../types';
@@ -20,9 +21,9 @@ export interface FeatureGateProps {
 }
 
 /**
- * Calm, accessible UI tier gate.
+ * Calm, aspirational UI tier gate.
  * Renders `children` when the active license meets `feature`'s required plan,
- * otherwise displays a clean upgrade card opening the Paywall to that exact tier.
+ * otherwise displays a crisp upgrade card opening the Paywall to that exact tier.
  */
 export function FeatureGate({
   feature,
@@ -32,6 +33,7 @@ export function FeatureGate({
   testId,
   children
 }: FeatureGateProps) {
+  const { t } = useI18n();
   const license = useLicense();
   const { openPaywall } = usePaywall();
   const targetPlan = requiredPlan ?? FEATURE_REQUIRED_PLAN[feature];
@@ -45,26 +47,41 @@ export function FeatureGate({
 
   return (
     <Card
-      className="flex flex-col items-center gap-3 border-dashed border-line-bright/70 bg-ink-900/40 px-6 py-8 text-center"
+      className="relative flex flex-col items-center gap-3 overflow-hidden border-line-bright/70 bg-ink-900/50 px-6 py-9 text-center"
       data-testid={testId ?? `feature-gate-${feature}`}
     >
-      <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-proof-500/30 bg-proof-500/10 text-proof-300">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-proof-400/55 to-transparent"
+      />
+      <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-proof-500/30 bg-proof-500/12 text-proof-300 shadow-inner">
         <Lock className="h-5 w-5" aria-hidden="true" />
       </div>
-      <div className="space-y-1">
-        <Badge tone={targetPlan === 'warehouse' ? 'info' : targetPlan === 'claimradar' ? 'proof' : 'warn'}>
+      <div className="space-y-1.5">
+        <Badge
+          tone={
+            targetPlan === 'warehouse'
+              ? 'info'
+              : targetPlan === 'claimradar'
+                ? 'proof'
+                : 'warn'
+          }
+        >
           {planName.toUpperCase()}
         </Badge>
-        <div className="font-display text-base font-bold text-white">{featureName}</div>
+        <div className="font-display text-lg font-bold tracking-tight text-white">
+          {featureName}
+        </div>
         <p className="mx-auto max-w-md text-xs leading-relaxed text-slate-400">
-          {description ??
-            `Included in ${planName}. Upgrade your local license to unlock this tool on your workstation.`}
+          {description ?? t('featureGate.defaultDesc', { plan: planName })}
         </p>
       </div>
       <Button
         variant="primary"
         size="sm"
         icon={Lock}
+        iconRight={ArrowRight}
+        className="mt-1"
         onClick={() =>
           openPaywall({
             plan: targetPlan,
@@ -72,7 +89,7 @@ export function FeatureGate({
           })
         }
       >
-        Unlock with {planName}
+        {t('featureGate.unlockWith', { plan: planName })}
       </Button>
     </Card>
   );

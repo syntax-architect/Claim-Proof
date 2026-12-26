@@ -497,12 +497,9 @@ async function runAudit() {
     servers.forEach((s) => s.server.close());
   }
 
-  // Generate Reports
-  const reportsDir = path.resolve(__dirname, '../reports');
+  // Generate Report (single canonical root reports/ directory)
   const rootReportsDir = path.resolve(workspaceRoot, 'reports');
-  [reportsDir, rootReportsDir].forEach((d) => {
-    if (!fs.existsSync(d)) fs.mkdirSync(d, { recursive: true });
-  });
+  if (!fs.existsSync(rootReportsDir)) fs.mkdirSync(rootReportsDir, { recursive: true });
 
   const flaggedPages = allAuditResults.filter((r) => r.isUnder300);
 
@@ -556,10 +553,10 @@ async function runAudit() {
     }
   }
 
-  // Save report to both claimproof/reports and root reports/
-  fs.writeFileSync(path.join(reportsDir, 'seo-word-count-report.md'), mdReport, 'utf-8');
-  fs.writeFileSync(path.join(rootReportsDir, 'seo-word-count-report.md'), mdReport, 'utf-8');
-  console.log(`\n[audit] Written audit report to:\n  - ${path.join(reportsDir, 'seo-word-count-report.md')}\n  - ${path.join(rootReportsDir, 'seo-word-count-report.md')}`);
+  // Save report to canonical root reports/ directory
+  const reportPath = path.join(rootReportsDir, 'seo-word-count-report.md');
+  fs.writeFileSync(reportPath, mdReport, 'utf-8');
+  console.log(`\n[audit] Written audit report to:\n  - ${reportPath}`);
 
   // Summary Console Table
   console.log('\n--- AUDIT SUMMARY TABLE ---');

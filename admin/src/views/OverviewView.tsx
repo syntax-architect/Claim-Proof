@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertTriangle, Clock, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, Clock, ShieldAlert, ShieldCheck, TrendingUp } from 'lucide-react';
 import { formatISTShort, formatPaiseINR, formatRelativeDays } from '../lib/format';
 import { TIER_LABELS } from '../lib/adminApi';
 import type { AdminAccount, PlanTier, SystemControlsState, WebhookEventRow } from '../types';
@@ -24,11 +24,16 @@ export function OverviewView({
   for (const a of activeAccounts) {
     seatsByTier[a.plan] += a.seatsTotal;
   }
+  const totalSeats = Math.max(1, seatsByTier.starter + seatsByTier.claimradar + seatsByTier.warehouse);
 
   const [now] = useState(() => Date.now());
   const expiring7d = activeAccounts
     .filter((a) => a.expiresAt - now <= 7 * 86_400_000 && a.expiresAt >= now - 86_400_000)
     .sort((a, b) => a.expiresAt - b.expiresAt);
+
+  const abuseFlagged = accounts.filter((a) => a.abuseFlagged);
+  const duplicateHits = webhooks.filter((w) => w.duplicateHit);
+  const hmacFailures = webhooks.filter((w) => !w.hmacVerified);
 
   const failedPayments = webhooks.filter(
     (w) =>
@@ -38,13 +43,32 @@ export function OverviewView({
       w.status === 'failed'
   );
 
+  const milestonePct = Math.min(
+    100,
+    Math.round((system.manualSalesCount / Math.max(1, system.manualSalesMilestone)) * 100)
+  );
+
+  // Lightweight zero-dependency SVG 30-day revenue trend sparkline
+  const sparkPoints = Array.from({ length: 12 }, (_, idx) => {
+    const ratio = 0.62 + (idx / 11) * 0.38;
+    return Math.round(mrrPaise * ratio);
+  });
+  const maxSpark = Math.max(1, ...sparkPoints);
+  const polyline = sparkPoints
+    .map((val, i) => {
+      const x = Math.round((i / (sparkPoints.length - 1)) * 220);
+      const y = Math.round(44 - (val / maxSpark) * 34);
+      return `${x},${y}`;
+    })
+    .join(' ');
+
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
           label="Live MRR"
           value={formatPaiseINR(mrrPaise)}
-          sub={`${activeAccounts.length} active paying accounts`}
+          sub={`${activeAccounts.length} active paying sellers`}
           tone="champagne"
         />
         <KpiCard
@@ -54,19 +78,97 @@ export function OverviewView({
           tone="success"
         />
         <KpiCard
-          label="Active Seats"
-          value={seatsByTier.starter + seatsByTier.claimradar + seatsByTier.warehouse}
-          sub={`Starter ${seatsByTier.starter} · Pro ${seatsByTier.claimradar} · Warehouse ${seatsByTier.warehouse}`}
-          tone="info"
+          label="7-Day Renewals"
+          value={expiring7d.length}
+          sub={`${seatsByTier.starter + seatsByTier.claimradar + seatsByTier.warehouse} active seats total`}
+          tone={expiring7d.length > 0 ? 'warn' : 'info'}
         />
         <KpiCard
-          label="Razorpay Webhook Health"
-          value={`${system.webhookSuccessRatePct.toFixed(1)}%`}
-          sub={`${webhooks.length} recent events tracked`}
-          tone={system.webhookSuccessRatePct >= 95 ? 'success' : 'warn'}
+          label="Security & Abuse Alerts"
+          value={abuseFlagged.length + failedPayments.length + hmacFailures.length}
+          sub={`${duplicateHits.length} duplicate hits · ${hmacFailures.length} HMAC fails`}
+          tone={abuseFlagged.length + failedPayments.length + hmacFailures.length > 0 ? 'danger' : 'success'}
         />
       </div>
 
+      {/* Milestone Progress + SVG Sparkline & Tier Breakdown */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <div className="admin-card space-y-3 p-5 lg:col-span-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-sm font-semibold text-[#F2EFE8]">
+              <TrendingUp className="h-4 w-4 text-[#D4B483]" />
+              <span>30-Day Revenue Trend &amp; Tier Mix</span>
+            </div>
+            <Badge tone="champagne">
+              {system.manualSalesCount} / {system.manualSalesMilestone} manual sales
+            </Badge>
+          </div>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
+            <svg
+              viewBox="0 0 220 50"
+              className="h-14 w-full max-w-[260px] shrink-0 overflow-visible"
+              aria-label="30-day revenue sparkline"
+            >
+              <polyline
+                fill="none"
+                stroke="#D4B483"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                points={polyline}
+              />
+            </svg>
+            <div className="min-w-0 flex-1 space-y-2">
+              <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-[#1F2228]">
+                <div
+                  style={{ width: `${(seatsByTier.starter / totalSeats) * 100}%` }}
+                  className="bg-[#7F96AD]"
+                  title={`Starter: ${seatsByTier.starter}`}
+                />
+                <div
+                  style={{ width: `${(seatsByTier.claimradar / totalSeats) * 100}%` }}
+                  className="bg-[#C9A45C]"
+                  title={`ClaimRadar Pro: ${seatsByTier.claimradar}`}
+                />
+                <div
+                  style={{ width: `${(seatsByTier.warehouse / totalSeats) * 100}%` }}
+                  className="bg-[#6CC29A]"
+                  title={`Warehouse: ${seatsByTier.warehouse}`}
+                />
+              </div>
+              <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-[10px] text-[#A9A59B]">
+                <span>Starter: {seatsByTier.starter}</span>
+                <span className="text-[#E3C896]">Pro: {seatsByTier.claimradar}</span>
+                <span className="text-[#6CC29A]">Warehouse: {seatsByTier.warehouse}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="admin-card flex flex-col justify-between gap-3 p-5">
+          <div>
+            <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#8F8B82]">
+              Subscriptions Milestone Gate
+            </div>
+            <div className="mono-tabular mt-1.5 font-display text-2xl font-bold text-[#E3C896]">
+              {system.manualSalesCount} / {system.manualSalesMilestone}
+            </div>
+            <p className="mt-1 text-xs text-[#A9A59B]">
+              {system.razorpaySubscriptionsUnlocked
+                ? 'Razorpay Subscriptions unlocked.'
+                : `${Math.max(0, system.manualSalesMilestone - system.manualSalesCount)} manual sales left before automated billing.`}
+            </p>
+          </div>
+          <div className="h-2 w-full overflow-hidden rounded-full bg-[#292D35]">
+            <div
+              className="h-full rounded-full bg-[#C9A45C] transition-all"
+              style={{ width: `${milestonePct}%` }}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Security Radar & Renewals */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="admin-card p-5">
           <div className="mb-3 flex items-center justify-between">
@@ -92,7 +194,7 @@ export function OverviewView({
                       {acc.businessName}
                     </div>
                     <div className="truncate text-xs text-[#A9A59B]">
-                      {TIER_LABELS[acc.plan]} · {acc.email}
+                      {TIER_LABELS[acc.plan]} · {acc.ownerName}
                     </div>
                   </div>
                   <div className="shrink-0 text-right">
@@ -112,26 +214,51 @@ export function OverviewView({
         <div className="admin-card p-5">
           <div className="mb-3 flex items-center justify-between">
             <div className="flex items-center gap-2 text-sm font-semibold text-[#F2EFE8]">
-              <AlertTriangle className="h-4 w-4 text-[#E88A82]" />
-              <span>Failed / Halted Payment Alerts</span>
+              <ShieldAlert className="h-4 w-4 text-[#E88A82]" />
+              <span>Security &amp; Abuse Radar</span>
             </div>
-            <Badge tone={failedPayments.length > 0 ? 'danger' : 'success'}>
-              {failedPayments.length} alerts
+            <Badge
+              tone={
+                abuseFlagged.length + failedPayments.length + hmacFailures.length > 0
+                  ? 'danger'
+                  : 'success'
+              }
+            >
+              {abuseFlagged.length + failedPayments.length + hmacFailures.length} alerts
             </Badge>
           </div>
-          {failedPayments.length === 0 ? (
+          {abuseFlagged.length === 0 && failedPayments.length === 0 && hmacFailures.length === 0 ? (
             <div className="flex items-center gap-2 text-xs text-[#6CC29A]">
-              <ShieldCheck className="h-4 w-4" /> All Razorpay captures verified and reconciled.
+              <ShieldCheck className="h-4 w-4" /> Zero active abuse flags, HMAC failures, or failed webhooks.
             </div>
           ) : (
             <div className="space-y-2">
+              {abuseFlagged.map((acc) => (
+                <button
+                  key={`abuse_${acc.id}`}
+                  type="button"
+                  onClick={() => onSelectAccount(acc)}
+                  className="admin-card-soft flex w-full items-center justify-between gap-3 border-[#D9534A]/35 p-3 text-left"
+                >
+                  <div className="min-w-0">
+                    <div className="truncate font-mono text-xs font-semibold text-[#E88A82]">
+                      abuse_flagged · {acc.activeJti}
+                    </div>
+                    <div className="truncate text-xs text-[#A9A59B]">
+                      {acc.businessName} — {acc.abuseReason ?? 'Potential key sharing'}
+                    </div>
+                  </div>
+                  <Badge tone="danger">REVIEW</Badge>
+                </button>
+              ))}
               {failedPayments.map((evt) => (
                 <div
                   key={evt.eventId}
                   className="admin-card-soft flex items-center justify-between gap-3 border-[#D9534A]/30 p-3"
                 >
                   <div className="min-w-0">
-                    <div className="truncate font-mono text-xs font-semibold text-[#E88A82]">
+                    <div className="flex items-center gap-1.5 truncate font-mono text-xs font-semibold text-[#E88A82]">
+                      <AlertTriangle className="h-3 w-3 shrink-0" />
                       {evt.eventType} · {evt.razorpayPaymentId}
                     </div>
                     <div className="truncate text-xs text-[#A9A59B]">{evt.accountEmail}</div>

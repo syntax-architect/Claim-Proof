@@ -8,19 +8,34 @@
 .github/workflows/
 
 # Project dependencies & build outputs
-node_modules/
-dist/
-dist-extension/
-coverage/
+**/node_modules/
+**/dist/
+**/dist-extension/
+**/coverage/
 *.local
-.env
-.env.*
-!.env.example
-scripts/.license-dev-keys.json
+
+# Secrets & environment files (never commit!)
+**/.env
+**/.env.*
+!**/.env.example
+claimproof/scripts/.license-dev-keys.json
+**/scripts/.license-dev-keys.json
+*.pem
+*.key
+
+# Test & audit artifacts
 test-results/
 test-fixtures/
 playwright-report/
-e2e/screenshots/
+**/e2e/screenshots/
 lighthouse*.json
+
+# OS & editor junk
 .DS_Store
 Thumbs.db
+desktop.ini
+*.swp
+*.swo
+.idea/
+.vscode/*
+!.vscode/extensions.json

@@ -63,17 +63,16 @@ describe('Launch Readiness & Market-Standard Invariants', () => {
       expect(headerMap['Content-Security-Policy']).not.toMatch(/script-src[^;]*'unsafe-inline'/);
     });
 
-    it('keeps app _headers and public/_headers strictly identical with all 9 headers', () => {
-      const h1 = readFileSync(join(appRoot, '_headers'), 'utf8').trim();
-      const h2 = readFileSync(join(appRoot, 'public', '_headers'), 'utf8').trim();
+    it('keeps a single canonical public/_headers file with all 9 security headers', () => {
+      const publicHeaders = readFileSync(join(appRoot, 'public', '_headers'), 'utf8').trim();
+      expect(existsSync(join(appRoot, '_headers'))).toBe(false);
 
-      expect(h1).toBe(h2);
       for (const name of requiredHeaders) {
-        expect(h1, `Missing header ${name} in _headers`).toContain(`${name}:`);
+        expect(publicHeaders, `Missing header ${name} in public/_headers`).toContain(`${name}:`);
       }
-      expect(h1).toContain('Cross-Origin-Opener-Policy: same-origin');
-      expect(h1).toContain('X-Permitted-Cross-Domain-Policies: none');
-      expect(h1).toContain('X-DNS-Prefetch-Control: off');
+      expect(publicHeaders).toContain('Cross-Origin-Opener-Policy: same-origin');
+      expect(publicHeaders).toContain('X-Permitted-Cross-Domain-Policies: none');
+      expect(publicHeaders).toContain('X-DNS-Prefetch-Control: off');
     });
   });
 

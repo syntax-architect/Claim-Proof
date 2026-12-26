@@ -500,4 +500,160 @@ describe('admin-api security guards & control plane mutations', () => {
     expect(auditLogs[4].after_state).toBeNull();
     expect(auditLogs[5].after_state?.reconciled).toBe(true);
   });
+
+  it('enforces optional REQUIRE_CF_ACCESS dual-gate header verification', async () => {
+    const { adapter } = createInMemoryDb();
+    const cfJwt = makeFakeJwt({
+      aud: 'saboot-admin-aud',
+      exp: Math.floor(Date.parse('2027-01-01T00:00:00.000Z') / 1000)
+    });
+    const baseOpts = {
+      allowedOrigin: ALLOWED_ORIGIN,
+      allowedEmails: [ALLOWED_EMAIL],
+      verifyAuthUser: async () => superAdminUser,
+      db: adapter,
+      requireCfAccess: true,
+      cfAccessAud: 'saboot-admin-aud',
+      nowMs: () => Date.parse('2026-12-26T00:00:00.000Z')
+    };
+
+    const missing = await handleAdminApiRequest(
+      new Request('https://api.saboot.in/admin-api/overview', {
+        method: 'GET',
+        headers: { origin: ALLOWED_ORIGIN, authorization: `Bearer ${aal2Token}` }
+      }),
+      baseOpts
+    );
+    expect(missing.status).toBe(403);
+
+    const wrongAud = await handleAdminApiRequest(
+      new Request('https://api.saboot.in/admin-api/overview', {
+        method: 'GET',
+        headers: {
+          origin: ALLOWED_ORIGIN,
+          authorization: `Bearer ${aal2Token}`,
+          'cf-access-jwt-assertion': makeFakeJwt({
+            aud: 'other-aud',
+            exp: Math.floor(Date.parse('2027-01-01T00:00:00.000Z') / 1000)
+          })
+        }
+      }),
+      baseOpts
+    );
+    expect(wrongAud.status).toBe(403);
+
+    const valid = await handleAdminApiRequest(
+      new Request('https://api.saboot.in/admin-api/overview', {
+        method: 'GET',
+        headers: {
+          origin: ALLOWED_ORIGIN,
+          authorization: `Bearer ${aal2Token}`,
+          'cf-access-jwt-assertion': cfJwt
+        }
+      }),
+      baseOpts
+    );
+    expect(valid.status).toBe(200);
+  });
+
+  it('rejects unknown fields, out-of-range days/seats, duplicate UTRs, and short revocation reasons', async () => {
+    const { adapter } = createInMemoryDb();
+    const commonOpts = {
+      allowedOrigin: ALLOWED_ORIGIN,
+      allowedEmails: [ALLOWED_EMAIL],
+      verifyAuthUser: async () => superAdminUser,
+      db: adapter,
+      signingKeyJwk: privateJwk,
+      kid: 'test-k1',
+      nowMs: () => Date.parse('2026-12-26T00:00:00.000Z')
+    };
+
+    // Unknown field rejected
+    const unknownField = await handleAdminApiRequest(
+      new Request('https://api.saboot.in/admin-api/licenses/issue', {
+        method: 'POST',
+        headers: {
+          origin: ALLOWED_ORIGIN,
+          authorization: `Bearer ${aal2Token}`,
+          'content-type': 'application/json'
+        },
+        body: JSON.stringify({ plan: 'starter', days: 30, seats: 1, evil_extra: true })
+      }),
+      commonOpts
+    );
+    expect(unknownField.status).toBe(400);
+
+    // Out-of-range days & seats rejected
+    const badDays = await handleAdminApiRequest(
+      new Request('https://api.saboot.in/admin-api/licenses/issue', {
+        method: 'POST',
+        headers: {
+          origin: ALLOWED_ORIGIN,
+          authorization: `Bearer ${aal2Token}`,
+          'content-type': 'application/json'
+        },
+        body: JSON.stringify({ plan: 'starter', days: 9999, seats: 1 })
+      }),
+      commonOpts
+    );
+    expect(badDays.status).toBe(400);
+
+    const badSeats = await handleAdminApiRequest(
+      new Request('https://api.saboot.in/admin-api/licenses/issue', {
+        method: 'POST',
+        headers: {
+          origin: ALLOWED_ORIGIN,
+          authorization: `Bearer ${aal2Token}`,
+          'content-type': 'application/json'
+        },
+        body: JSON.stringify({ plan: 'starter', days: 30, seats: 99 })
+      }),
+      commonOpts
+    );
+    expect(badSeats.status).toBe(400);
+
+    // Duplicate UTR rejected with 409
+    const firstUtr = await handleAdminApiRequest(
+      new Request('https://api.saboot.in/admin-api/licenses/issue', {
+        method: 'POST',
+        headers: {
+          origin: ALLOWED_ORIGIN,
+          authorization: `Bearer ${aal2Token}`,
+          'content-type': 'application/json'
+        },
+        body: JSON.stringify({ plan: 'starter', days: 30, seats: 1, payment_ref: 'UTR123456789' })
+      }),
+      commonOpts
+    );
+    expect(firstUtr.status).toBe(201);
+
+    const dupUtr = await handleAdminApiRequest(
+      new Request('https://api.saboot.in/admin-api/licenses/issue', {
+        method: 'POST',
+        headers: {
+          origin: ALLOWED_ORIGIN,
+          authorization: `Bearer ${aal2Token}`,
+          'content-type': 'application/json'
+        },
+        body: JSON.stringify({ plan: 'claimradar', days: 30, seats: 1, payment_ref: 'UTR123456789' })
+      }),
+      commonOpts
+    );
+    expect(dupUtr.status).toBe(409);
+
+    // Short revocation reason rejected
+    const badRevoke = await handleAdminApiRequest(
+      new Request('https://api.saboot.in/admin-api/licenses/jti-existing/revoke', {
+        method: 'POST',
+        headers: {
+          origin: ALLOWED_ORIGIN,
+          authorization: `Bearer ${aal2Token}`,
+          'content-type': 'application/json'
+        },
+        body: JSON.stringify({ reason: 'no' })
+      }),
+      commonOpts
+    );
+    expect(badRevoke.status).toBe(400);
+  });
 });

@@ -421,9 +421,20 @@ function ClaimRow({
   const ringTone =
     tone === 'expired' || tone === 'urgent' ? 'danger' : tone === 'warn' ? 'warn' : 'proof';
 
+  const urgencyBar =
+    ringTone === 'danger'
+      ? 'bg-danger-500'
+      : ringTone === 'warn'
+        ? 'bg-warn-500'
+        : 'bg-success-500';
+
   return (
-    <Card hover className="p-5">
-      <div className="flex flex-col gap-4 xl:flex-row xl:items-center">
+    <Card hover className="relative overflow-hidden p-5">
+      <div
+        aria-hidden="true"
+        className={cn('pointer-events-none absolute inset-y-0 left-0 w-1', urgencyBar)}
+      />
+      <div className="flex flex-col gap-4 pl-1.5 xl:flex-row xl:items-center">
         <div className="flex min-w-0 flex-1 items-center gap-4">
           <Ring progress={progress} size={64} stroke={6} tone={ringTone}>
             <span

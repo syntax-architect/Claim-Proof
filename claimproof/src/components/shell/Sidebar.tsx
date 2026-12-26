@@ -202,7 +202,7 @@ export default function Sidebar({
               data-testid="sidebar-advanced-toggle"
               className="flex w-full items-center justify-between px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500 transition-colors hover:text-slate-300"
             >
-              <span>Advanced Warehouse Tools</span>
+              <span>{t('workspace.advancedTools')}</span>
               <ChevronDown
                 className={cn(
                   'h-3.5 w-3.5 transition-transform duration-150',
@@ -242,7 +242,7 @@ export default function Sidebar({
                 : 'text-slate-500 hover:text-slate-300'
             )}
           >
-            Essentials
+            {t('workspace.dailyMode')}
           </button>
           <button
             type="button"
@@ -255,7 +255,7 @@ export default function Sidebar({
                 : 'text-slate-500 hover:text-slate-300'
             )}
           >
-            Full
+            {t('workspace.allTools')}
           </button>
         </div>
         <button

@@ -6,10 +6,7 @@ import { parsePdfBuffer } from '../services/pdfLabelProcessor';
 
 const { PDFDocument, StandardFonts, rgb, degrees } = pdfLib;
 
-const fixtureRoots = [
-  join(process.cwd(), 'tests', 'fixtures'),
-  join(process.cwd(), '..', 'tests', 'fixtures')
-];
+const fixtureRoots = [join(process.cwd(), 'tests', 'fixtures')];
 
 // Helper to create synthetic PDFs for edge cases
 async function createScannedPdf(): Promise<Uint8Array> {
@@ -86,11 +83,11 @@ async function ensureSeedFixtures() {
   for (const root of fixtureRoots) {
     mkdirSync(root, { recursive: true });
 
-    // Seed sample marketplace labels if not present
+    // Seed canonical public/samples marketplace labels if not present
     const samples = [
-      { name: 'meesho', src: join(process.cwd(), 'samples', 'sample_labels_meesho.pdf') },
-      { name: 'flipkart', src: join(process.cwd(), 'samples', 'sample_labels_flipkart.pdf') },
-      { name: 'amazon', src: join(process.cwd(), 'samples', 'sample_labels_amazon.pdf') }
+      { name: 'meesho', src: join(process.cwd(), 'public', 'samples', 'sample_labels_meesho.pdf') },
+      { name: 'flipkart', src: join(process.cwd(), 'public', 'samples', 'sample_labels_flipkart.pdf') },
+      { name: 'amazon', src: join(process.cwd(), 'public', 'samples', 'sample_labels_amazon.pdf') }
     ];
 
     for (const s of samples) {

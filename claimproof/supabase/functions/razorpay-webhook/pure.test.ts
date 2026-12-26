@@ -1044,5 +1044,80 @@ describe('Pure License & Webhook Utilities', () => {
       expect(mock.revocations.get('jti_disp_1')?.source_event).toBe('payment.dispute.lost');
       expect(mock.audits.some((a) => a.action === 'license_revoked' && a.jti === 'jti_disp_1')).toBe(true);
     });
+
+    it('rejects duplicate UTR reference and duplicate active razorpay_payment_id with HTTP 409', async () => {
+      const usedUtrs = new Set<string>(['UTR9988776655']);
+      const mock = createHardenedMockDb();
+      const adapterWithUtr: WebhookDatabaseAdapter = {
+        ...mock.adapter,
+        async isUtrProcessed(utr: string) {
+          return usedUtrs.has(utr);
+        }
+      };
+
+      const dupUtrBody = JSON.stringify({
+        event: 'payment.captured',
+        created_at: 1775002000,
+        payload: {
+          payment: {
+            entity: {
+              id: 'pay_utr_replay_2',
+              amount: 449900,
+              currency: 'INR',
+              status: 'captured',
+              acquirer_data: { rrn: 'utr9988776655' },
+              notes: { plan: 'claimradar', fingerprint: 'fp_scammer_1' }
+            }
+          }
+        }
+      });
+      const utrRes = await processRazorpayWebhook(
+        dupUtrBody,
+        await computeSig(dupUtrBody),
+        secret,
+        adapterWithUtr,
+        { eventIdHeader: 'evt_dup_utr_1' }
+      );
+      expect(utrRes.ok).toBe(false);
+      expect(utrRes.status).toBe(409);
+      expect(mock.events.get('evt_dup_utr_1')?.alertReason).toContain('Duplicate UTR');
+
+      // Also test duplicate active razorpay_payment_id replay
+      await mock.adapter.upsertLicense({
+        id: 'lic_existing_paid',
+        plan: 'claimradar',
+        seats: 1,
+        status: 'active',
+        razorpay_payment_id: 'pay_replay_active_1',
+        jti: 'jti_paid_1',
+        expires_at: new Date(Date.now() + 86400000).toISOString(),
+        last_event_at: 1775000000
+      });
+      const dupPayBody = JSON.stringify({
+        event: 'payment.captured',
+        created_at: 1775002100,
+        payload: {
+          payment: {
+            entity: {
+              id: 'pay_replay_active_1',
+              amount: 449900,
+              currency: 'INR',
+              status: 'captured',
+              notes: { plan: 'claimradar', fingerprint: 'fp_scammer_2' }
+            }
+          }
+        }
+      });
+      const payRes = await processRazorpayWebhook(
+        dupPayBody,
+        await computeSig(dupPayBody),
+        secret,
+        adapterWithUtr,
+        { eventIdHeader: 'evt_dup_pay_1' }
+      );
+      expect(payRes.ok).toBe(false);
+      expect(payRes.status).toBe(409);
+      expect(mock.events.get('evt_dup_pay_1')?.alertReason).toContain('Duplicate razorpay_payment_id');
+    });
   });
 });

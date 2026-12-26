@@ -1084,5 +1084,28 @@ export const hi: Record<I18nKey, string> = {
   'settings.about.techPairingConfigured': 'कॉन्फ़िगर है',
   'settings.about.techPairingUnset': 'सेट नहीं है',
   'license.revokedNotice':
-    'आपका पेड लाइसेंस रिफंड या रद्द कर दिया गया है, इसलिए यह कंप्यूटर फ्री प्लान पर आ गया है। यदि यह गलती है तो सहायता से संपर्क करें।'
+    'आपका पेड लाइसेंस रिफंड या रद्द कर दिया गया है, इसलिए यह कंप्यूटर फ्री प्लान पर आ गया है। यदि यह गलती है तो सहायता से संपर्क करें।',
+  'workspace.dailyMode': 'दैनिक मोड',
+  'workspace.allTools': 'सभी टूल्स',
+  'workspace.advancedTools': 'एडवांस वेयरहाउस टूल्स',
+  'featureGate.defaultDesc':
+    '{plan} में शामिल है। इस कंप्यूटर पर इस टूल को अनलॉक करने के लिए अपना लोकल लाइसेंस अपग्रेड करें।',
+  'featureGate.unlockWith': '{plan} से अनलॉक करें',
+  'license.seatLimitNotice':
+    'यह लाइसेंस पहले से अधिकतम कंप्यूटरों ({maxSeats}) पर सक्रिय है। पुराना डिवाइस हटाएँ या सहायता से संपर्क करें।',
+  'dbRecovery.quotaTitle': 'ब्राउज़र स्टोरेज लगभग भर गया है',
+  'dbRecovery.corruptTitle': 'लोकल ऐप डेटाबेस की जाँच ज़रूरी है',
+  'dbRecovery.videosSafeSubtitle': 'आपके वॉल्ट फ़ोल्डर में सेव सभी पैकिंग वीडियो सुरक्षित हैं।',
+  'dbRecovery.quotaBody':
+    'नए लेबल या क्लेम रिकॉर्ड सेव करने के लिए ब्राउज़र में जगह समाप्त हो गई है।',
+  'dbRecovery.corruptBody':
+    'ब्राउज़र क्रैश या अपडेट के बाद Chrome स्थानीय लेबल/क्लेम डेटाबेस को पढ़ नहीं सका।',
+  'dbRecovery.nextStepsHeading': 'आगे क्या करें',
+  'dbRecovery.quotaStep1': 'अपनी C: ड्राइव में खाली जगह बनाएँ या अतिरिक्त ब्राउज़र टैब बंद करें।',
+  'dbRecovery.quotaStep2': 'Settings → Data & backups खोलकर अपने रिकॉर्ड का JSON बैकअप सेव करें।',
+  'dbRecovery.corruptStep1': 'अन्य SABOOT टैब बंद करें और नीचे ऐप रीलोड करें दबाएँ।',
+  'dbRecovery.corruptStep2':
+    'यदि समस्या फिर आए तो साइट डेटा साफ़ करने से पहले बैकअप लें और सहायता से संपर्क करें।',
+  'dbRecovery.vaultSafeNote': 'SABOOT आपके लोकल वॉल्ट फ़ोल्डर से वीडियो फ़ाइलें कभी नहीं हटाता।',
+  'dbRecovery.reloadButton': 'ऐप रीलोड करें'
 };

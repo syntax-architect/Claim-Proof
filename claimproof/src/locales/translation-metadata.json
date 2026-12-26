@@ -6506,6 +6506,150 @@
       "status": "needs-review",
       "reviewedBy": null,
       "domain": "license"
+    },
+    {
+      "key": "workspace.dailyMode",
+      "en": "Daily Mode",
+      "hi": "दैनिक मोड",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "workspace"
+    },
+    {
+      "key": "workspace.allTools",
+      "en": "All Tools",
+      "hi": "सभी टूल्स",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "workspace"
+    },
+    {
+      "key": "workspace.advancedTools",
+      "en": "Advanced Warehouse Tools",
+      "hi": "एडवांस वेयरहाउस टूल्स",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "workspace"
+    },
+    {
+      "key": "featureGate.defaultDesc",
+      "en": "Included in {plan}. Upgrade your local license to unlock this tool on your workstation.",
+      "hi": "{plan} में शामिल है। इस कंप्यूटर पर इस टूल को अनलॉक करने के लिए अपना लोकल लाइसेंस अपग्रेड करें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "featureGate"
+    },
+    {
+      "key": "featureGate.unlockWith",
+      "en": "Unlock with {plan}",
+      "hi": "{plan} से अनलॉक करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "featureGate"
+    },
+    {
+      "key": "license.seatLimitNotice",
+      "en": "This license is already active on the maximum number of workstations ({maxSeats}). Remove an unused device or contact support.",
+      "hi": "यह लाइसेंस पहले से अधिकतम कंप्यूटरों ({maxSeats}) पर सक्रिय है। पुराना डिवाइस हटाएँ या सहायता से संपर्क करें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "license"
+    },
+    {
+      "key": "dbRecovery.quotaTitle",
+      "en": "Browser storage is almost full",
+      "hi": "ब्राउज़र स्टोरेज लगभग भर गया है",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "dbRecovery"
+    },
+    {
+      "key": "dbRecovery.corruptTitle",
+      "en": "Local app database needs attention",
+      "hi": "लोकल ऐप डेटाबेस की जाँच ज़रूरी है",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "dbRecovery"
+    },
+    {
+      "key": "dbRecovery.videosSafeSubtitle",
+      "en": "Your saved packing videos in your Vault folder are safe.",
+      "hi": "आपके वॉल्ट फ़ोल्डर में सेव सभी पैकिंग वीडियो सुरक्षित हैं।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "dbRecovery"
+    },
+    {
+      "key": "dbRecovery.quotaBody",
+      "en": "Your browser ran out of space to save new label memory or claim records locally.",
+      "hi": "नए लेबल या क्लेम रिकॉर्ड सेव करने के लिए ब्राउज़र में जगह समाप्त हो गई है।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "dbRecovery"
+    },
+    {
+      "key": "dbRecovery.corruptBody",
+      "en": "Chrome could not read the local label/claims database after a browser crash or update.",
+      "hi": "ब्राउज़र क्रैश या अपडेट के बाद Chrome स्थानीय लेबल/क्लेम डेटाबेस को पढ़ नहीं सका।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "dbRecovery"
+    },
+    {
+      "key": "dbRecovery.nextStepsHeading",
+      "en": "Recommended next steps",
+      "hi": "आगे क्या करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "dbRecovery"
+    },
+    {
+      "key": "dbRecovery.quotaStep1",
+      "en": "Free disk space on your C: drive or close heavy browser tabs.",
+      "hi": "अपनी C: ड्राइव में खाली जगह बनाएँ या अतिरिक्त ब्राउज़र टैब बंद करें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "dbRecovery"
+    },
+    {
+      "key": "dbRecovery.quotaStep2",
+      "en": "Open Settings → Data & backups to export a JSON backup of your records.",
+      "hi": "Settings → Data & backups खोलकर अपने रिकॉर्ड का JSON बैकअप सेव करें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "dbRecovery"
+    },
+    {
+      "key": "dbRecovery.corruptStep1",
+      "en": "Close other SABOOT tabs and click Reload app below.",
+      "hi": "अन्य SABOOT टैब बंद करें और नीचे ऐप रीलोड करें दबाएँ।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "dbRecovery"
+    },
+    {
+      "key": "dbRecovery.corruptStep2",
+      "en": "If the message returns, export a backup from Settings and contact support before clearing browser site data.",
+      "hi": "यदि समस्या फिर आए तो साइट डेटा साफ़ करने से पहले बैकअप लें और सहायता से संपर्क करें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "dbRecovery"
+    },
+    {
+      "key": "dbRecovery.vaultSafeNote",
+      "en": "SABOOT never deletes video files stored in your local Vault folder.",
+      "hi": "SABOOT आपके लोकल वॉल्ट फ़ोल्डर से वीडियो फ़ाइलें कभी नहीं हटाता।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "dbRecovery"
+    },
+    {
+      "key": "dbRecovery.reloadButton",
+      "en": "Reload app",
+      "hi": "ऐप रीलोड करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "dbRecovery"
     }
   ]
 }

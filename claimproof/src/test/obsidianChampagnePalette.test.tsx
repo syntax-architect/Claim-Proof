@@ -40,7 +40,9 @@ describe('Obsidian & Champagne Palette Verification', () => {
     expectCssToContain('--cp-danger-text: #E88A82');
     expectCssToContain('--cp-infotext: #9DB1C6');
     expectCssToContain('--cp-glass: rgba(18, 19, 22, 0.88)');
-    expectCssToContain('--cp-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03)');
+    expectCssToContain(
+      '--cp-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 8px 24px -16px rgba(0, 0, 0, 0.65)'
+    );
     expectCssToContain('--cp-hero-1: rgba(201, 164, 92, 0.07)');
     expectCssToContain('--cp-hero2: rgba(157, 177, 198, 0.04)');
   });

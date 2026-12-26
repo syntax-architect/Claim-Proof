@@ -21,16 +21,17 @@ import {
   type LicenseSyncDbAdapter
 } from './pure.ts';
 
+// 10 req/hr per device + 30 req/hr per IP (persistent sliding window in cp_rate_limits)
 const IP_RATE_LIMIT_MAX = 30;
-const JTI_RATE_LIMIT_MAX = 15;
-const RATE_LIMIT_WINDOW_SEC = 60;
+const DEVICE_RATE_LIMIT_MAX = 10;
+const RATE_LIMIT_WINDOW_SEC = 3600;
 
 const ipFallbackLimiter = new BoundedSlidingWindowRateLimiter(
   IP_RATE_LIMIT_MAX,
   RATE_LIMIT_WINDOW_SEC * 1000
 );
-const jtiFallbackLimiter = new BoundedSlidingWindowRateLimiter(
-  JTI_RATE_LIMIT_MAX,
+const deviceFallbackLimiter = new BoundedSlidingWindowRateLimiter(
+  DEVICE_RATE_LIMIT_MAX,
   RATE_LIMIT_WINDOW_SEC * 1000
 );
 
@@ -76,8 +77,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
     );
 
-    // 1. Per-IP distributed rate limit BEFORE reading full payload / querying tables
-    const ipKey = await hashRateLimitKey('sync_ip', extractClientIp(req));
+    // 1. Per-IP distributed hourly rate limit BEFORE reading body / querying license rows
+    const ipKey = await hashRateLimitKey('sync_ip_hr', extractClientIp(req));
     const ipLimit = await checkDistributedRateLimit(supabase, {
       hashedKey: ipKey,
       maxRequests: IP_RATE_LIMIT_MAX,
@@ -99,23 +100,26 @@ Deno.serve(async (req: Request): Promise<Response> => {
       return json({ error: 'Payload too large' }, 413, cors.headers, ipHeaders);
     }
 
-    // 2. Per-JTI distributed rate limit (prevents hammering a single license key)
+    // 2. Per-device (jti + fingerprint) distributed hourly rate limit (10 req/hr)
     try {
       const parsed = validateLicenseSyncPayload(JSON.parse(raw));
       if (parsed.ok) {
-        const jtiKey = await hashRateLimitKey('sync_jti', parsed.data.jti);
-        const jtiLimit = await checkDistributedRateLimit(supabase, {
-          hashedKey: jtiKey,
-          maxRequests: JTI_RATE_LIMIT_MAX,
+        const deviceKey = await hashRateLimitKey(
+          'sync_dev_hr',
+          `${parsed.data.jti}:${parsed.data.deviceFingerprintHash}`
+        );
+        const deviceLimit = await checkDistributedRateLimit(supabase, {
+          hashedKey: deviceKey,
+          maxRequests: DEVICE_RATE_LIMIT_MAX,
           windowSeconds: RATE_LIMIT_WINDOW_SEC,
-          fallbackLimiter: jtiFallbackLimiter
+          fallbackLimiter: deviceFallbackLimiter
         });
-        if (!jtiLimit.allowed) {
+        if (!deviceLimit.allowed) {
           return json(
             { error: 'Too many license checks. Please wait before retrying.' },
             429,
             cors.headers,
-            buildRateLimitHeaders(jtiLimit)
+            buildRateLimitHeaders(deviceLimit)
           );
         }
       }
@@ -136,11 +140,50 @@ Deno.serve(async (req: Request): Promise<Response> => {
       async findLicenseByJti(jti: string) {
         const { data, error } = await supabase
           .from('cp_licenses')
-          .select('id, status, token, revocation_reason')
+          .select('id, plan, status, seats, max_seats, token, revocation_reason, abuse_flagged')
           .eq('jti', jti)
           .maybeSingle();
         if (error) throw error;
         return data;
+      },
+      async registerAndListRecentDevices(jti, deviceFingerprintHash, sinceIso) {
+        const nowIso = new Date().toISOString();
+        const { error: upsertErr } = await supabase.from('cp_devices').upsert(
+          {
+            fingerprint_sha: deviceFingerprintHash,
+            fingerprint_hash: deviceFingerprintHash,
+            license_jti: jti,
+            last_seen_at: nowIso
+          },
+          { onConflict: 'fingerprint_sha' }
+        );
+        if (upsertErr) throw upsertErr;
+
+        const { data, error } = await supabase
+          .from('cp_devices')
+          .select('fingerprint_hash, fingerprint_sha')
+          .eq('license_jti', jti)
+          .gte('last_seen_at', sinceIso);
+        if (error) throw error;
+        return (data ?? [])
+          .map((row) => String(row.fingerprint_hash || row.fingerprint_sha || ''))
+          .filter(Boolean);
+      },
+      async flagLicenseAbuse(jti, reason, flaggedAtIso) {
+        await supabase
+          .from('cp_licenses')
+          .update({
+            abuse_flagged: true,
+            abuse_reason: reason,
+            abuse_flagged_at: flaggedAtIso
+          })
+          .eq('jti', jti);
+        await supabase.from('cp_license_audit_log').insert({
+          jti,
+          event_type: 'license_sync',
+          action: 'abuse_flagged',
+          details: { reason }
+        });
       }
     };
 

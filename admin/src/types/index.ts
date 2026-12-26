@@ -36,6 +36,9 @@ export interface AdminAccount {
   seatsUsed: number;
   seatsTotal: number;
   activeJti: string;
+  paymentRef?: string;
+  abuseFlagged?: boolean;
+  abuseReason?: string;
   expiresAt: number;
   devices: DeviceSeat[];
   licenseHistory: LicenseRecord[];
@@ -90,6 +93,7 @@ export interface IssueLicenseRequest {
   billingCycle: 'monthly' | 'annual' | 'custom';
   customDays?: number;
   seats: number;
+  paymentRef?: string;
 }
 
 export interface IssueLicenseResponse {

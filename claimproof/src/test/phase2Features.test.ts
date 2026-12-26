@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, beforeEach, afterEach } from 'vitest';
+import { activateDemoPlan, deactivateLicense } from '../services/licenseService';
 import { compareParcelWeights, parseScaleWeightLine } from '../services/weighingScale';
 import { addItemScan, compareSealIds, isValidImei } from '../services/packingVerification';
 import { computeOperatorKpis, hashOperatorPin, verifyOperatorPin } from '../services/operatorService';
@@ -119,6 +120,12 @@ describe('operatorService (salted SHA-256 PINs & shift KPIs)', () => {
 });
 
 describe('handoverCustodyPdf generator', () => {
+  beforeEach(async () => {
+    await activateDemoPlan?.('warehouse');
+  });
+  afterEach(async () => {
+    await deactivateLicense();
+  });
   it('generates valid PDF bytes containing handover header', async () => {
     const bytes = await generateHandoverCustodyPdf({
       courier: 'Delhivery',

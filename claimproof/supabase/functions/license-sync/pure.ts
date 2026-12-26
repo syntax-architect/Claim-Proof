@@ -1,11 +1,19 @@
 // ═══════════════════════════════════════════════════════════════════════
-// SABOOT.in — Privacy-Preserving License Sync (pure logic)
+// SABOOT.in — Privacy-Preserving License Sync (hardened anti-abuse logic)
 // Accepts ONLY { jti, deviceFingerprintHash, appVersion }.
 // Strictly ZERO AWBs, orders, SKUs, videos, or seller PII allowed (Rule 4).
+//
+// Protections:
+//   - 32 KB body cap enforced before JSON parsing
+//   - Strict max_seats enforcement (1 Starter/Pro, 3 Warehouse)
+//   - 7-day distinct-device key-sharing / piracy radar (> max_seats + 2 => abuse_flagged)
+//   - Response integrity metadata (checkedAt)
 // ═══════════════════════════════════════════════════════════════════════
 
 export const ALLOWED_SYNC_KEYS = new Set(['jti', 'deviceFingerprintHash', 'appVersion']);
-export const MAX_SYNC_BODY_BYTES = 4 * 1024; // 4 KB strict ceiling
+export const MAX_SYNC_BODY_BYTES = 32 * 1024; // 32 KB strict ceiling
+export const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+export const ABUSE_DEVICE_OVERFLOW = 2; // > maxSeats + 2 distinct devices in 7d => flag
 
 export interface LicenseSyncRequest {
   jti: string;
@@ -14,22 +22,50 @@ export interface LicenseSyncRequest {
 }
 
 export type LicenseSyncResponse =
-  | { status: 'valid'; updatedToken?: string }
-  | { status: 'revoked'; reason: string };
+  | { status: 'valid'; updatedToken?: string; checkedAt: number }
+  | { status: 'revoked'; reason: string; checkedAt: number }
+  | { status: 'seat_limit_exceeded'; maxSeats: number; abuseFlagged?: boolean; checkedAt: number };
 
 export interface LicenseSyncDbAdapter {
   findRevocation(jti: string): Promise<{ reason: string } | null>;
   findLicenseByJti(jti: string): Promise<{
     id: string;
+    plan?: string | null;
     status: string;
+    seats?: number | null;
+    max_seats?: number | null;
     token?: string | null;
     revocation_reason?: string | null;
+    abuse_flagged?: boolean | null;
   } | null>;
+  /**
+   * Optional: upserts the device fingerprint for this `jti` and returns the
+   * list of distinct `fingerprint_hash` entries seen within the last 7 days.
+   */
+  registerAndListRecentDevices?(
+    jti: string,
+    deviceFingerprintHash: string,
+    sinceIso: string
+  ): Promise<string[]>;
+  /** Optional: flags a license for key-sharing / piracy review in Admin Panel. */
+  flagLicenseAbuse?(jti: string, reason: string, flaggedAtIso: string): Promise<void>;
 }
 
 export interface ProcessLicenseSyncResult {
   httpStatus: number;
   body: LicenseSyncResponse | { error: string };
+}
+
+export function resolveMaxSeats(license: {
+  plan?: string | null;
+  seats?: number | null;
+  max_seats?: number | null;
+}): number {
+  const configured = Number(license.max_seats ?? license.seats ?? 0);
+  if (Number.isFinite(configured) && configured >= 1) {
+    return Math.floor(configured);
+  }
+  return license.plan === 'warehouse' ? 3 : 1;
 }
 
 export function validateLicenseSyncPayload(
@@ -66,7 +102,8 @@ export function validateLicenseSyncPayload(
 
 export async function processLicenseSync(
   rawBody: string,
-  dbAdapter: LicenseSyncDbAdapter
+  dbAdapter: LicenseSyncDbAdapter,
+  options?: { nowMs?: number }
 ): Promise<ProcessLicenseSyncResult> {
   if (new TextEncoder().encode(rawBody).byteLength > MAX_SYNC_BODY_BYTES) {
     return { httpStatus: 413, body: { error: 'Payload too large' } };
@@ -84,22 +121,24 @@ export async function processLicenseSync(
     return { httpStatus: 400, body: { error: validation.error } };
   }
 
-  const { jti } = validation.data;
+  const nowMs = options?.nowMs ?? Date.now();
+  const checkedAt = Math.floor(nowMs / 1000);
+  const { jti, deviceFingerprintHash } = validation.data;
 
   // 1. Explicit revocation check first
   const revocation = await dbAdapter.findRevocation(jti);
   if (revocation) {
     return {
       httpStatus: 200,
-      body: { status: 'revoked', reason: revocation.reason || 'License revoked' }
+      body: { status: 'revoked', reason: revocation.reason || 'License revoked', checkedAt }
     };
   }
 
-  // 2. Check current license record for revocation or admin-updated JWT
+  // 2. Check current license record for revocation, seat abuse, or admin-updated JWT
   const license = await dbAdapter.findLicenseByJti(jti);
   if (!license) {
     // Offline-issued or legacy manual token not present in DB and not revoked
-    return { httpStatus: 200, body: { status: 'valid' } };
+    return { httpStatus: 200, body: { status: 'valid', checkedAt } };
   }
 
   if (license.status === 'revoked' || license.status === 'refunded') {
@@ -107,9 +146,49 @@ export async function processLicenseSync(
       httpStatus: 200,
       body: {
         status: 'revoked',
-        reason: license.revocation_reason || 'License refunded or revoked'
+        reason: license.revocation_reason || 'License refunded or revoked',
+        checkedAt
       }
     };
+  }
+
+  // 3. Key-sharing / piracy radar & strict max_seats enforcement (7-day sliding window)
+  if (dbAdapter.registerAndListRecentDevices) {
+    const maxSeats = resolveMaxSeats(license);
+    const sinceIso = new Date(nowMs - SEVEN_DAYS_MS).toISOString();
+    const recentRaw = await dbAdapter.registerAndListRecentDevices(
+      jti,
+      deviceFingerprintHash,
+      sinceIso
+    );
+    const uniqueRecent = Array.from(new Set(recentRaw.map((fp) => fp.toLowerCase())));
+
+    if (uniqueRecent.length > maxSeats + ABUSE_DEVICE_OVERFLOW) {
+      const reason = `Detected ${uniqueRecent.length} distinct devices in 7 days (limit: ${maxSeats})`;
+      if (dbAdapter.flagLicenseAbuse) {
+        await dbAdapter.flagLicenseAbuse(jti, reason, new Date(nowMs).toISOString());
+      }
+      return {
+        httpStatus: 200,
+        body: {
+          status: 'seat_limit_exceeded',
+          maxSeats,
+          abuseFlagged: true,
+          checkedAt
+        }
+      };
+    }
+
+    if (uniqueRecent.length > maxSeats) {
+      return {
+        httpStatus: 200,
+        body: {
+          status: 'seat_limit_exceeded',
+          maxSeats,
+          checkedAt
+        }
+      };
+    }
   }
 
   const updatedToken =
@@ -119,6 +198,8 @@ export async function processLicenseSync(
 
   return {
     httpStatus: 200,
-    body: updatedToken ? { status: 'valid', updatedToken } : { status: 'valid' }
+    body: updatedToken
+      ? { status: 'valid', updatedToken, checkedAt }
+      : { status: 'valid', checkedAt }
   };
 }

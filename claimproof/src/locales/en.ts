@@ -1083,7 +1083,30 @@ export const en = {
   'settings.about.techPairingConfigured': 'configured',
   'settings.about.techPairingUnset': 'not set',
   'license.revokedNotice':
-    'Your paid license was refunded or revoked, so this workstation has switched to the Free plan. Contact support if you think this is a mistake.'
+    'Your paid license was refunded or revoked, so this workstation has switched to the Free plan. Contact support if you think this is a mistake.',
+  'workspace.dailyMode': 'Daily Mode',
+  'workspace.allTools': 'All Tools',
+  'workspace.advancedTools': 'Advanced Warehouse Tools',
+  'featureGate.defaultDesc':
+    'Included in {plan}. Upgrade your local license to unlock this tool on your workstation.',
+  'featureGate.unlockWith': 'Unlock with {plan}',
+  'license.seatLimitNotice':
+    'This license is already active on the maximum number of workstations ({maxSeats}). Remove an unused device or contact support.',
+  'dbRecovery.quotaTitle': 'Browser storage is almost full',
+  'dbRecovery.corruptTitle': 'Local app database needs attention',
+  'dbRecovery.videosSafeSubtitle': 'Your saved packing videos in your Vault folder are safe.',
+  'dbRecovery.quotaBody':
+    'Your browser ran out of space to save new label memory or claim records locally.',
+  'dbRecovery.corruptBody':
+    'Chrome could not read the local label/claims database after a browser crash or update.',
+  'dbRecovery.nextStepsHeading': 'Recommended next steps',
+  'dbRecovery.quotaStep1': 'Free disk space on your C: drive or close heavy browser tabs.',
+  'dbRecovery.quotaStep2': 'Open Settings → Data & backups to export a JSON backup of your records.',
+  'dbRecovery.corruptStep1': 'Close other SABOOT tabs and click Reload app below.',
+  'dbRecovery.corruptStep2':
+    'If the message returns, export a backup from Settings and contact support before clearing browser site data.',
+  'dbRecovery.vaultSafeNote': 'SABOOT never deletes video files stored in your local Vault folder.',
+  'dbRecovery.reloadButton': 'Reload app'
 };
 
 export type I18nKey = keyof typeof en;

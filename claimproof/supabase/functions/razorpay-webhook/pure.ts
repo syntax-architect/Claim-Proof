@@ -339,6 +339,7 @@ export interface StoredLicenseRow {
 
 export interface WebhookDatabaseAdapter {
   isEventProcessed(eventId: string): Promise<boolean>;
+  isUtrProcessed?(utrReference: string): Promise<boolean>;
   recordEvent(
     eventId: string,
     eventType: string,
@@ -396,6 +397,7 @@ export interface WebhookDatabaseAdapter {
     error_description?: string | null;
     license_id?: string;
     subscription_id?: string;
+    utr_reference?: string | null;
     notes?: Record<string, unknown>;
   }): Promise<void>;
 }
@@ -989,34 +991,76 @@ export async function processRazorpayWebhook(
 
     // Out-of-order protection: NEVER reactivate a refunded or revoked payment
     const existingByPayment = await dbAdapter.getLicenseByPaymentId(paymentId);
-    if (
-      existingByPayment &&
-      !canTransitionStatus(
-        existingByPayment.status,
-        'active',
-        existingByPayment.last_event_at,
-        eventCreatedAt
-      )
-    ) {
-      await dbAdapter.recordAudit?.({
-        license_id: existingByPayment.id,
-        jti: existingByPayment.jti,
-        razorpay_payment_id: paymentId,
-        event_id: eventId,
-        event_type: eventType,
-        action: 'out_of_order_ignored',
-        previous_status: existingByPayment.status,
-        new_status: existingByPayment.status,
-        details: { attemptedStatus: 'active', eventCreatedAt }
-      });
+    if (existingByPayment) {
+      if (
+        !canTransitionStatus(
+          existingByPayment.status,
+          'active',
+          existingByPayment.last_event_at,
+          eventCreatedAt
+        )
+      ) {
+        await dbAdapter.recordAudit?.({
+          license_id: existingByPayment.id,
+          jti: existingByPayment.jti,
+          razorpay_payment_id: paymentId,
+          event_id: eventId,
+          event_type: eventType,
+          action: 'out_of_order_ignored',
+          previous_status: existingByPayment.status,
+          new_status: existingByPayment.status,
+          details: { attemptedStatus: 'active', eventCreatedAt }
+        });
+        return {
+          ok: true,
+          status: 200,
+          event: eventType,
+          licenseId: existingByPayment.id,
+          licenseStatus: existingByPayment.status,
+          ignoredOutOfOrder: true
+        };
+      }
+      // Duplicate active payment ID replay guard — never issue a second license for one payment
+      await logAlert(
+        dbAdapter,
+        eventId,
+        eventType,
+        `Duplicate razorpay_payment_id rejected: ${paymentId}`,
+        { paymentId, existingLicenseId: existingByPayment.id }
+      );
       return {
-        ok: true,
-        status: 200,
-        event: eventType,
-        licenseId: existingByPayment.id,
-        licenseStatus: existingByPayment.status,
-        ignoredOutOfOrder: true
+        ok: false,
+        status: 409,
+        error: 'duplicate payment',
+        alert: `Duplicate razorpay_payment_id rejected: ${paymentId}`,
+        event: eventType
       };
+    }
+
+    // Fake payment / duplicate UPI UTR guard
+    const acquirerData = ((payment.acquirer_data ?? {}) as Record<string, unknown>) || {};
+    const rawUtr =
+      acquirerData.rrn ?? acquirerData.upi_transaction_id ?? notes.utr_reference ?? notes.utr;
+    const utrReference =
+      typeof rawUtr === 'string' && rawUtr.trim().length > 0 ? rawUtr.trim().toUpperCase() : null;
+    if (utrReference && dbAdapter.isUtrProcessed) {
+      const utrExists = await dbAdapter.isUtrProcessed(utrReference);
+      if (utrExists) {
+        await logAlert(
+          dbAdapter,
+          eventId,
+          eventType,
+          `Duplicate UTR reference rejected: ${utrReference}`,
+          { paymentId, utrReference }
+        );
+        return {
+          ok: false,
+          status: 409,
+          error: 'duplicate utr',
+          alert: `Duplicate UTR reference rejected: ${utrReference}`,
+          event: eventType
+        };
+      }
     }
 
     // Server-side INR + canonical integer-paise amount check
@@ -1070,6 +1114,7 @@ export async function processRazorpayWebhook(
       status: String(payment.status ?? 'captured'),
       plan,
       license_id: lic.id,
+      utr_reference: utrReference,
       notes: (payment.notes as Record<string, unknown>) ?? {}
     });
 

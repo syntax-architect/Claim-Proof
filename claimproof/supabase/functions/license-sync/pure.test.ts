@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   MAX_SYNC_BODY_BYTES,
   processLicenseSync,
@@ -10,7 +10,17 @@ const VALID_FP = 'a'.repeat(64);
 
 function makeAdapter(opts?: {
   revocation?: { reason: string } | null;
-  license?: { id: string; status: string; token?: string | null; revocation_reason?: string | null } | null;
+  license?: {
+    id: string;
+    plan?: string;
+    status: string;
+    seats?: number;
+    max_seats?: number;
+    token?: string | null;
+    revocation_reason?: string | null;
+  } | null;
+  recentDevices?: string[];
+  flagLicenseAbuse?: (jti: string, reason: string, flaggedAtIso: string) => Promise<void>;
 }): LicenseSyncDbAdapter {
   return {
     async findRevocation() {
@@ -18,7 +28,11 @@ function makeAdapter(opts?: {
     },
     async findLicenseByJti() {
       return opts?.license ?? null;
-    }
+    },
+    registerAndListRecentDevices: opts?.recentDevices
+      ? async () => opts.recentDevices!
+      : undefined,
+    flagLicenseAbuse: opts?.flagLicenseAbuse
   };
 }
 
@@ -48,8 +62,9 @@ describe('license-sync privacy-preserving endpoint logic', () => {
     expect(withEmail.ok).toBe(false);
   });
 
-  it('rejects oversized requests (>4 KB) and invalid identifiers', async () => {
+  it('rejects oversized requests (>32 KB) and invalid identifiers', async () => {
     const adapter = makeAdapter();
+    expect(MAX_SYNC_BODY_BYTES).toBe(32 * 1024);
     const big = await processLicenseSync('x'.repeat(MAX_SYNC_BODY_BYTES + 1), adapter);
     expect(big.httpStatus).toBe(413);
 
@@ -61,31 +76,88 @@ describe('license-sync privacy-preserving endpoint logic', () => {
   });
 
   it('returns revoked status when jti exists in cp_revocations', async () => {
+    const nowMs = 1_775_000_000_000;
     const res = await processLicenseSync(
       JSON.stringify({ jti: 'cp_revoked_1', deviceFingerprintHash: VALID_FP, appVersion: '1.0.0' }),
-      makeAdapter({ revocation: { reason: 'Refund issued' } })
+      makeAdapter({ revocation: { reason: 'Refund issued' } }),
+      { nowMs }
     );
     expect(res.httpStatus).toBe(200);
-    expect(res.body).toEqual({ status: 'revoked', reason: 'Refund issued' });
+    expect(res.body).toEqual({
+      status: 'revoked',
+      reason: 'Refund issued',
+      checkedAt: Math.floor(nowMs / 1000)
+    });
   });
 
   it('returns updatedToken when license is valid and admin pushed a new ES256 token', async () => {
+    const nowMs = 1_775_000_000_000;
     const res = await processLicenseSync(
       JSON.stringify({ jti: 'cp_active_1', deviceFingerprintHash: VALID_FP, appVersion: '1.0.0' }),
       makeAdapter({
         license: { id: 'lic-1', status: 'active', token: 'eyJ.new.token' }
-      })
+      }),
+      { nowMs }
     );
     expect(res.httpStatus).toBe(200);
-    expect(res.body).toEqual({ status: 'valid', updatedToken: 'eyJ.new.token' });
+    expect(res.body).toEqual({
+      status: 'valid',
+      updatedToken: 'eyJ.new.token',
+      checkedAt: Math.floor(nowMs / 1000)
+    });
+  });
+
+  it('enforces max_seats strictly and auto-flags abuse when > max_seats + 2 devices appear in 7 days', async () => {
+    const flagLicenseAbuse = vi.fn().mockResolvedValue(undefined);
+    const nowMs = 1_775_000_000_000;
+
+    // 2 devices on a 1-seat plan => seat_limit_exceeded (not yet abuse-flagged)
+    const seatRes = await processLicenseSync(
+      JSON.stringify({ jti: 'cp_shared_1', deviceFingerprintHash: VALID_FP, appVersion: '1.0.0' }),
+      makeAdapter({
+        license: { id: 'lic-s1', plan: 'claimradar', status: 'active', max_seats: 1 },
+        recentDevices: ['a'.repeat(64), 'b'.repeat(64)],
+        flagLicenseAbuse
+      }),
+      { nowMs }
+    );
+    expect(seatRes.httpStatus).toBe(200);
+    expect(seatRes.body).toEqual({
+      status: 'seat_limit_exceeded',
+      maxSeats: 1,
+      checkedAt: Math.floor(nowMs / 1000)
+    });
+    expect(flagLicenseAbuse).not.toHaveBeenCalled();
+
+    // 4 distinct devices on a 1-seat plan (> 1 + 2 = 3) => auto-flag abuse_flagged = true
+    const abuseRes = await processLicenseSync(
+      JSON.stringify({ jti: 'cp_shared_1', deviceFingerprintHash: VALID_FP, appVersion: '1.0.0' }),
+      makeAdapter({
+        license: { id: 'lic-s1', plan: 'claimradar', status: 'active', max_seats: 1 },
+        recentDevices: ['a'.repeat(64), 'b'.repeat(64), 'c'.repeat(64), 'd'.repeat(64)],
+        flagLicenseAbuse
+      }),
+      { nowMs }
+    );
+    expect(abuseRes.httpStatus).toBe(200);
+    expect(abuseRes.body).toEqual({
+      status: 'seat_limit_exceeded',
+      maxSeats: 1,
+      abuseFlagged: true,
+      checkedAt: Math.floor(nowMs / 1000)
+    });
+    expect(flagLicenseAbuse).toHaveBeenCalledTimes(1);
+    expect(flagLicenseAbuse.mock.calls[0][0]).toBe('cp_shared_1');
   });
 
   it('keeps offline-issued unknown tokens valid when not revoked', async () => {
+    const nowMs = 1_775_000_000_000;
     const res = await processLicenseSync(
       JSON.stringify({ jti: 'cp_manual_1', deviceFingerprintHash: VALID_FP, appVersion: '1.0.0' }),
-      makeAdapter()
+      makeAdapter(),
+      { nowMs }
     );
     expect(res.httpStatus).toBe(200);
-    expect(res.body).toEqual({ status: 'valid' });
+    expect(res.body).toEqual({ status: 'valid', checkedAt: Math.floor(nowMs / 1000) });
   });
 });

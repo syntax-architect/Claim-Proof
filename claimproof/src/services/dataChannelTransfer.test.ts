@@ -209,4 +209,52 @@ describe('WebRTC DataChannel Chunked & Checksummed File Transfer', () => {
 
     cleanup();
   });
+
+  it('paces sending using bufferedAmount backpressure until bufferedamountlow fires', async () => {
+    const { phoneChannel, pcChannel } = createMockDataChannelPair();
+    const lowListeners: Array<(ev: any) => void> = [];
+    let drained = false;
+    phoneChannel.bufferedAmount = 5 * 1024 * 1024; // > 4 MB high-water mark
+
+    const origAdd = phoneChannel.addEventListener!;
+    const origRemove = phoneChannel.removeEventListener!;
+    phoneChannel.addEventListener = (type, listener) => {
+      if (type === 'bufferedamountlow') lowListeners.push(listener);
+      else origAdd(type, listener);
+    };
+    phoneChannel.removeEventListener = (type, listener) => {
+      if (type === 'bufferedamountlow') {
+        const idx = lowListeners.indexOf(listener);
+        if (idx >= 0) lowListeners.splice(idx, 1);
+      } else {
+        origRemove(type, listener);
+      }
+    };
+
+    const cleanup = setupDataChannelReceiver(pcChannel, {
+      onVerified: vi.fn()
+    });
+
+    const testBytes = new Uint8Array(32 * 1024);
+    const testBlob = new Blob([testBytes], { type: 'video/mp4' });
+
+    const sendPromise = sendVideoOverDataChannel(phoneChannel, testBlob, dummyMetadata, {
+      chunkSize: 64 * 1024,
+      timeoutMs: 5000
+    });
+
+    // Give send loop time to hit the backpressure gate
+    await new Promise((r) => setTimeout(r, 20));
+    expect(phoneChannel.bufferedAmountLowThreshold).toBe(1 * 1024 * 1024);
+    expect(drained).toBe(false);
+
+    // Simulate queue draining below 1 MB
+    phoneChannel.bufferedAmount = 512 * 1024;
+    drained = true;
+    lowListeners.slice().forEach((fn) => fn({}));
+
+    const result = await sendPromise;
+    expect(result.verified).toBe(true);
+    cleanup();
+  });
 });

@@ -29,7 +29,12 @@ export function getSupabaseConfig(): { url?: string; key?: string } {
 
 export function isPhonePairingConfigured(): boolean {
   const { url, key } = getSupabaseConfig();
-  return Boolean(url && key);
+  if (!url || !key) return false;
+  const lowerUrl = url.toLowerCase();
+  const lowerKey = key.toLowerCase();
+  if (lowerUrl.includes('your-project-id') || lowerUrl.includes('placeholder')) return false;
+  if (lowerKey.includes('placeholder') || lowerKey.includes('your-anon-key')) return false;
+  return true;
 }
 
 export function newRoomCode(): string {

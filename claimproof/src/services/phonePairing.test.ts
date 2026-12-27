@@ -50,7 +50,7 @@ describe('Phone Pairing Service — Token Lifecycle & Edge Cases', () => {
       delete broadcastHandlers[key];
     }
     vi.stubEnv('VITE_SUPABASE_URL', 'https://test-project.supabase.co');
-    vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'test-anon-key-placeholder');
+    vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'test-anon-key-valid-value');
     vi.clearAllMocks();
   });
 
@@ -82,6 +82,17 @@ describe('Phone Pairing Service — Token Lifecycle & Edge Cases', () => {
     expect(config.url).toContain('supabase.co');
     expect(config.key).toBeDefined();
     expect(isPhonePairingConfigured()).toBe(true);
+
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://your-project-id.supabase.co');
+    expect(isPhonePairingConfigured()).toBe(false);
+
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://test-project.supabase.co');
+    vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'eyJ.your-anon-key-placeholder');
+    expect(isPhonePairingConfigured()).toBe(false);
+
+    vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'real-looking-anon-key');
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://placeholder.supabase.co');
+    expect(isPhonePairingConfigured()).toBe(false);
   });
 
   it('has a 2-minute (120,000ms) pairing token TTL', () => {

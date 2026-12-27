@@ -338,4 +338,80 @@ describe('All-table backup, validated merge restore & storage protection', () =>
     const healthy = await checkLowDiskWarning();
     expect(healthy.lowDisk).toBe(false);
   });
+
+  it('prevents auto-increment id collisions by matching natural business keys and stripping incoming id', async () => {
+    const oldTs = Date.UTC(2026, 11, 20, 10, 0, 0);
+    const newTs = Date.UTC(2026, 11, 27, 10, 0, 0);
+
+    // Seed local DB where id=1 belongs to AWB_NEW
+    await db.orders.put({
+      id: 1,
+      sourceFile: 'new.pdf',
+      page: 1,
+      invoiceTotal: 599,
+      contentBox: { x: 0, y: 0, w: 288, h: 432 },
+      awb: 'AWB_NEW',
+      orderId: 'ORD_NEW',
+      sku: 'SKU_NEW',
+      size: 'L',
+      color: 'Blue',
+      qty: 1,
+      courier: 'Delhivery',
+      marketplace: 'Meesho',
+      batchId: 'B_NEW',
+      createdAt: newTs
+    });
+
+    await db.settings.put({
+      key: 'onboarding_state',
+      value: { completed: true, updatedAt: newTs }
+    });
+
+    // Restore backup from another PC where id=1 belongs to AWB_OLD
+    const validated = parseAndValidateBackup(
+      JSON.stringify({
+        schemaVersion: 8,
+        exportedAt: new Date(oldTs).toISOString(),
+        orders: [
+          {
+            id: 1,
+            sourceFile: 'old.pdf',
+            page: 1,
+            invoiceTotal: 299,
+            contentBox: { x: 0, y: 0, w: 288, h: 432 },
+            awb: 'AWB_OLD',
+            orderId: 'ORD_OLD',
+            sku: 'SKU_OLD',
+            size: 'S',
+            color: 'Red',
+            qty: 1,
+            courier: 'Valmo',
+            marketplace: 'Meesho',
+            batchId: 'B_OLD',
+            createdAt: oldTs
+          }
+        ],
+        settings: [
+          { key: 'onboarding_state', value: { completed: false, updatedAt: oldTs } },
+          { key: 'locale', value: 'hi' }
+        ]
+      })
+    );
+    expect(validated.ok).toBe(true);
+    if (!validated.ok) return;
+
+    const result = await restoreBackupMerge(validated.data);
+    expect(result.inserted).toBe(2); // AWB_OLD order + locale setting
+
+    const orders = await db.orders.toArray();
+    expect(orders).toHaveLength(2);
+    const awbs = orders.map((o) => o.awb).sort();
+    expect(awbs).toEqual(['AWB_NEW', 'AWB_OLD']);
+    expect((await db.orders.get(1))?.awb).toBe('AWB_NEW');
+
+    // onboarding_state must not be wiped by an older backup
+    const onboarding = await db.settings.get('onboarding_state');
+    expect((onboarding?.value as { completed?: boolean })?.completed).toBe(true);
+    expect((await db.settings.get('locale'))?.value).toBe('hi');
+  });
 });

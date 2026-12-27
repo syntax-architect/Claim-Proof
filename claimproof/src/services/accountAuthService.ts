@@ -161,6 +161,33 @@ export async function verifyEmailOtp(
   }
 }
 
+export async function completeOAuthCallbackIfPresent(): Promise<Session | null> {
+  if (typeof window === 'undefined') return null;
+  const params = new URLSearchParams(window.location.search);
+  const hasOAuthParams =
+    params.has('code') || params.has('error') || params.has('error_description');
+  if (!hasOAuthParams) return null;
+
+  const client = getClient();
+  let session: Session | null = null;
+  if (client) {
+    try {
+      const { data } = await client.auth.getSession();
+      session = data.session ?? null;
+    } catch {
+      session = null;
+    }
+  }
+
+  for (const key of ['code', 'state', 'error', 'error_code', 'error_description']) {
+    params.delete(key);
+  }
+  const remaining = params.toString();
+  const cleanUrl = `${window.location.pathname}${remaining ? `?${remaining}` : ''}${window.location.hash}`;
+  window.history.replaceState(null, '', cleanUrl);
+  return session;
+}
+
 export async function signInWithGoogle(): Promise<{ ok: boolean; error?: string }> {
   const client = getClient();
   if (!client) {
@@ -168,7 +195,9 @@ export async function signInWithGoogle(): Promise<{ ok: boolean; error?: string 
   }
   try {
     const redirectTo =
-      typeof window !== 'undefined' ? `${window.location.origin}/#/pricing` : undefined;
+      typeof window !== 'undefined'
+        ? `${window.location.origin}/${window.location.hash || '#/pricing'}`
+        : undefined;
     const { error } = await client.auth.signInWithOAuth({
       provider: 'google',
       options: { redirectTo }

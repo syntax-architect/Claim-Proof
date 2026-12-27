@@ -1666,7 +1666,48 @@ export function VideoRecorderStation({ className }: { className?: string }) {
 
               // Save to disk Evidence Vault (Rule 4 & Rule 11)
               const mode = metadata.mode || 'dispatch';
-              const startedAt = metadata.startedAt || Date.now();
+              const startedAt =
+                typeof metadata.startedAt === 'number' && Number.isFinite(metadata.startedAt)
+                  ? metadata.startedAt
+                  : Date.now();
+              const endedAt = Date.now();
+              const durationSec =
+                typeof metadata.durationSec === 'number' &&
+                Number.isFinite(metadata.durationSec) &&
+                metadata.durationSec > 0
+                  ? Math.round(metadata.durationSec)
+                  : Math.max(1, Math.round((endedAt - startedAt) / 1000));
+
+              let integrityFields: {
+                sha256?: string;
+                prevHash?: string;
+                hashChainedAt?: number;
+              } = {};
+              if (
+                isFeatureEnabled('sha256HashChain') &&
+                planHasFeature(licenseRef.current.plan, 'sha256HashChain')
+              ) {
+                try {
+                  const sealed = await sealRecordingIntegrity(videoBlob, {
+                    awb: metadata.awb,
+                    orderId: metadata.orderId,
+                    sku: metadata.sku,
+                    type: mode,
+                    startedAt,
+                    durationSec,
+                    videoMime: mime,
+                    dualCamera: false
+                  });
+                  integrityFields = {
+                    sha256: sealed.sha256,
+                    prevHash: sealed.prevHash,
+                    hashChainedAt: sealed.hashChainedAt
+                  };
+                } catch {
+                  /* preserve recording save even if hashing unavailable */
+                }
+              }
+
               const id = await db.recordings.add({
                 awb: metadata.awb,
                 orderId: metadata.orderId,
@@ -1677,15 +1718,18 @@ export function VideoRecorderStation({ className }: { className?: string }) {
                 marketplace: 'Unknown',
                 type: mode,
                 startedAt,
-                endedAt: Date.now(),
-                durationSec: 10,
+                endedAt,
+                durationSec,
                 videoMime: mime,
                 videoBytes: videoBlob.size,
                 photoBytes: 0,
                 photoCollage: false,
                 vaultPath: vaultSubPath(mode, startedAt, metadata.awb),
                 demo: false,
-                flagged: false
+                flagged: false,
+                sha256: integrityFields.sha256,
+                prevHash: integrityFields.prevHash,
+                hashChainedAt: integrityFields.hashChainedAt
               });
 
               await cacheRecordingMedia(id, videoBlob, null);

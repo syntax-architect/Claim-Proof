@@ -516,6 +516,7 @@ export interface WebhookDatabaseAdapter {
     customer_id?: string | null;
     owner?: string | null;
     plan: string;
+    billing_cycle?: 'monthly' | 'annual';
     seats: number;
     max_seats?: number;
     status: string;
@@ -928,12 +929,22 @@ export async function processRazorpayWebhook(
     );
     const jti = randomJti('jti');
 
+    const rawSubInterval =
+      typeof (notes.interval ?? notes.billing_interval) === 'string'
+        ? String(notes.interval ?? notes.billing_interval).trim().toLowerCase()
+        : '';
+    const subBillingCycle: 'monthly' | 'annual' =
+      rawSubInterval === 'annual' || rawSubInterval === 'yearly' || rawSubInterval === 'year'
+        ? 'annual'
+        : 'monthly';
+
     licenseMutated = true;
     const lic = await dbAdapter.upsertLicense({
       customer_id: linkedCustomerId,
       owner: linkedOwnerId,
       subscription_id: subId,
       plan,
+      billing_cycle: subBillingCycle,
       seats,
       max_seats: seats,
       status: 'active',
@@ -1115,6 +1126,7 @@ export async function processRazorpayWebhook(
         owner: linkedOwnerId,
         subscription_id: subId,
         plan,
+        billing_cycle: priceCheck.interval,
         seats,
         max_seats: seats,
         status: 'active',
@@ -1129,6 +1141,7 @@ export async function processRazorpayWebhook(
     } else {
       await dbAdapter.updateLicense(lic.id, {
         status: 'active',
+        billing_cycle: priceCheck.interval,
         expires_at: expiresAtIso,
         renews_at: renewsAtIso,
         razorpay_payment_id: paymentId,
@@ -2039,6 +2052,7 @@ export async function processRazorpayWebhook(
         customer_id: linkedCustomerId,
         owner: linkedOwnerId,
         plan,
+        billing_cycle: interval,
         seats,
         max_seats: seats,
         status: 'active',

@@ -273,10 +273,23 @@ describe('RecordingPipeline and format helpers', () => {
       const now = performance.now();
       vi.spyOn(performance, 'now').mockReturnValue(now + 2500);
 
-      // Invoke drawFrame directly via internal method to trigger elapsed check
+      // Invoke drawFrame multiple times past maxDurationSec — must fire only once!
+      (pipeline as unknown as { drawFrame: () => void }).drawFrame();
+      vi.spyOn(performance, 'now').mockReturnValue(now + 3500);
+      (pipeline as unknown as { drawFrame: () => void }).drawFrame();
+      vi.spyOn(performance, 'now').mockReturnValue(now + 4500);
       (pipeline as unknown as { drawFrame: () => void }).drawFrame();
 
       expect(onMaxDurationReached).toHaveBeenCalledTimes(1);
+
+      await pipeline.stopRecording();
+
+      // Starting a fresh recording resets maxDurationFired
+      vi.spyOn(performance, 'now').mockReturnValue(now + 5000);
+      pipeline.startRecording(meta, { onElapsed, onMaxDurationReached }, { maxDurationSec: 1 });
+      vi.spyOn(performance, 'now').mockReturnValue(now + 7000);
+      (pipeline as unknown as { drawFrame: () => void }).drawFrame();
+      expect(onMaxDurationReached).toHaveBeenCalledTimes(2);
 
       await pipeline.release();
     });

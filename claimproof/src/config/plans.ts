@@ -308,7 +308,7 @@ export function isPlaceholderPaymentUrl(url?: string | null): boolean {
 
 export function getPaymentUrl(
   planId?: PlanId,
-  _interval?: BillingInterval,
+  interval?: BillingInterval,
   env: Record<string, string | undefined> = (typeof import.meta !== 'undefined' &&
     (import.meta.env as unknown as Record<string, string | undefined>)) ||
     {}
@@ -325,19 +325,24 @@ export function getPaymentUrl(
     return trimmed;
   };
 
-  if (planId === 'starter') {
-    const specific = clean(env.VITE_PAYMENT_LINK_STARTER || env.VITE_RAZORPAY_PAYMENT_URL_STARTER);
-    if (specific) return specific;
-  }
-  if (planId === 'claimradar') {
+  if (planId === 'starter' || planId === 'claimradar' || planId === 'warehouse') {
+    const upper = planId.toUpperCase();
+    if (interval === 'monthly') {
+      const monthly = clean(
+        env[`VITE_PAYMENT_LINK_${upper}_MONTHLY`] ||
+          env[`VITE_RAZORPAY_PAYMENT_URL_${upper}_MONTHLY`]
+      );
+      if (monthly) return monthly;
+    } else if (interval === 'annual') {
+      const annual = clean(
+        env[`VITE_PAYMENT_LINK_${upper}_ANNUAL`] ||
+          env[`VITE_RAZORPAY_PAYMENT_URL_${upper}_ANNUAL`]
+      );
+      if (annual) return annual;
+    }
+
     const specific = clean(
-      env.VITE_PAYMENT_LINK_CLAIMRADAR || env.VITE_RAZORPAY_PAYMENT_URL_CLAIMRADAR
-    );
-    if (specific) return specific;
-  }
-  if (planId === 'warehouse') {
-    const specific = clean(
-      env.VITE_PAYMENT_LINK_WAREHOUSE || env.VITE_RAZORPAY_PAYMENT_URL_WAREHOUSE
+      env[`VITE_PAYMENT_LINK_${upper}`] || env[`VITE_RAZORPAY_PAYMENT_URL_${upper}`]
     );
     if (specific) return specific;
   }

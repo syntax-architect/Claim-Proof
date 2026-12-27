@@ -1,6 +1,7 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import 'fake-indexeddb/auto';
 import { db } from '../db/schema';
+import * as videoProcessing from '../services/videoProcessing';
 import { createClaimKit, getUniqueKitDirectoryHandle } from '../services/claimKitBuilder';
 
 describe('ClaimKitBuilder Service', () => {
@@ -202,5 +203,103 @@ describe('ClaimKitBuilder Service', () => {
     expect(res.filesCreated.some((f) => f.includes('..') || f.includes(':'))).toBe(false);
     expect(res.filesCreated).toContain('Dispatch_Video_AWBBAD99.webm');
     expect(res.filesCreated).toContain('Claim_Summary_AWBBAD99.pdf');
+  });
+
+  it('compresses and blurs return unboxing video and key frames when configured', async () => {
+    const awb = 'AWB_RETURN_COMPRESS_99';
+    const thirtyMbBytes = 30 * 1024 * 1024;
+    const twentyFiveMbBytes = 25 * 1024 * 1024;
+
+    const fakeDispatch = new Blob(['dispatch-small'], { type: 'video/mp4' });
+    const fakeReturn = new Blob(['return-large'], { type: 'video/mp4' });
+    Object.defineProperty(fakeReturn, 'size', { value: thirtyMbBytes });
+
+    const compressedReturn = new Blob(['return-compressed'], { type: 'video/mp4' });
+
+    const dispatchRecId = await db.recordings.add({
+      awb,
+      orderId: 'ORD_RET_99',
+      sku: 'SKU_RET_99',
+      size: 'M',
+      qty: 1,
+      courier: 'Delhivery',
+      marketplace: 'Meesho',
+      type: 'dispatch',
+      startedAt: Date.now() - 7200_000,
+      endedAt: Date.now() - 7170_000,
+      durationSec: 30,
+      videoMime: 'video/mp4',
+      videoBytes: fakeDispatch.size,
+      photoBytes: 0,
+      photoCollage: false,
+      vaultPath: `2026-12-27/Dispatch/${awb}`,
+      demo: true,
+      flagged: false
+    });
+    const returnRecId = await db.recordings.add({
+      awb,
+      orderId: 'ORD_RET_99',
+      sku: 'SKU_RET_99',
+      size: 'M',
+      qty: 1,
+      courier: 'Delhivery',
+      marketplace: 'Meesho',
+      type: 'return',
+      startedAt: Date.now() - 3600_000,
+      endedAt: Date.now() - 3570_000,
+      durationSec: 30,
+      videoMime: 'video/mp4',
+      videoBytes: thirtyMbBytes,
+      photoBytes: 0,
+      photoCollage: false,
+      vaultPath: `2026-12-27/Return/${awb}`,
+      demo: true,
+      flagged: false
+    });
+    await db.media_cache.put({ id: dispatchRecId, video: fakeDispatch, savedAt: Date.now() });
+    await db.media_cache.put({ id: returnRecId, video: fakeReturn, savedAt: Date.now() });
+
+    const cacheSpy = vi.spyOn(db.media_cache, 'get').mockImplementation((async (id: number) => {
+      if (id === returnRecId) return { id: returnRecId, video: fakeReturn, savedAt: Date.now() };
+      if (id === dispatchRecId)
+        return { id: dispatchRecId, video: fakeDispatch, savedAt: Date.now() };
+      return undefined;
+    }) as unknown as typeof db.media_cache.get);
+
+    const reencodeSpy = vi
+      .spyOn(videoProcessing, 'reencodeVideoToTargetSize')
+      .mockImplementation(async (blob) => ({
+        video: blob === fakeReturn ? compressedReturn : blob,
+        format: 'video/mp4',
+        reencoded: true,
+        fileSizeBytes: blob === fakeReturn ? compressedReturn.size : blob.size
+      }));
+    const extractSpy = vi.spyOn(videoProcessing, 'extractKeyFrames');
+
+    const res = await createClaimKit({
+      awb,
+      destination: 'zip',
+      targetSizeBytes: twentyFiveMbBytes,
+      blurAddress: true
+    });
+
+    expect(res.success).toBe(true);
+    expect(reencodeSpy).toHaveBeenCalledTimes(2);
+    expect(reencodeSpy).toHaveBeenNthCalledWith(
+      2,
+      fakeReturn,
+      twentyFiveMbBytes,
+      30,
+      expect.objectContaining({ blurLabelAddress: true })
+    );
+    expect(extractSpy).toHaveBeenCalledWith(
+      compressedReturn,
+      [1.0, 4.0, 8.0],
+      { blurLabelAddress: true }
+    );
+
+    cacheSpy.mockRestore();
+    reencodeSpy.mockRestore();
+    extractSpy.mockRestore();
   });
 });

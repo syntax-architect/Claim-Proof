@@ -68,16 +68,14 @@ export function CommandBarcodesModal({ open, onClose }: CommandBarcodesModalProp
 </body>
 </html>`;
 
-    const win = window.open('', '_blank', 'width=860,height=720');
-    if (win) {
-      win.opener = null;
-      win.document.write(html);
-      win.document.close();
-      win.focus();
-      win.print();
-    } else {
-      window.print();
-    }
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    // NOTE: with 'noopener,noreferrer', modern browsers always return null even when the tab opens,
+    // so never revoke synchronously or trigger window.print() on the main app window.
+    window.open(url, '_blank', 'noopener,noreferrer');
+    setTimeout(() => {
+      URL.revokeObjectURL(url);
+    }, 60_000);
   };
 
   return (

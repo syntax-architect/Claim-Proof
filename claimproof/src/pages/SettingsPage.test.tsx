@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { axe, toHaveNoViolations } from 'jest-axe';
 import SettingsPage from './SettingsPage';
@@ -218,6 +218,12 @@ describe('SettingsPage - Hindi Localization & Clean Seller Copy', () => {
     localStorage.clear();
     resetCustomClaimWindows();
     vi.restoreAllMocks();
+    vi.stubEnv('VITE_SUPABASE_URL', '');
+    vi.stubEnv('VITE_SUPABASE_ANON_KEY', '');
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
   it('renders localized Hindi labels when locale is set to hi', async () => {

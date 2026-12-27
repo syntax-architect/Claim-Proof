@@ -407,7 +407,7 @@ export async function createClaimKit(options: ClaimKitOptions): Promise<ClaimKit
 
   // 2. Video Processing: Blur Address & Target Size Re-encoding
   let processedDispatchBlob = dispatchBlob;
-  const processedReturnBlob = returnBlob;
+  let processedReturnBlob = returnBlob;
 
   if (processedDispatchBlob) {
     const duration = dispatchRec?.durationSec ?? 30;
@@ -427,6 +427,27 @@ export async function createClaimKit(options: ClaimKitOptions): Promise<ClaimKit
         }
       );
       processedDispatchBlob = reencodeRes.video;
+    }
+  }
+
+  if (processedReturnBlob) {
+    const duration = returnRec?.durationSec ?? 30;
+    if (blurAddress || (targetSizeBytes && processedReturnBlob.size > targetSizeBytes)) {
+      onProgress?.({
+        stage: 'compressing',
+        percent: 35,
+        message: t('claimKit.progress.compressing')
+      });
+      const reencodeRes = await reencodeVideoToTargetSize(
+        processedReturnBlob,
+        targetSizeBytes ?? processedReturnBlob.size,
+        duration,
+        {
+          blurLabelAddress: blurAddress,
+          abortSignal: signal
+        }
+      );
+      processedReturnBlob = reencodeRes.video;
     }
   }
 
@@ -477,7 +498,9 @@ export async function createClaimKit(options: ClaimKitOptions): Promise<ClaimKit
       data: processedReturnBlob
     });
 
-    const returnStills = await extractKeyFrames(processedReturnBlob, [1.0, 4.0, 8.0]);
+    const returnStills = await extractKeyFrames(processedReturnBlob, [1.0, 4.0, 8.0], {
+      blurLabelAddress: blurAddress
+    });
 
     for (const still of returnStills) {
       files.push({

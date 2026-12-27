@@ -4,6 +4,7 @@ import { LoadingSkeleton, ToastProvider, useToast } from './components/ui';
 import { DbRecoveryDialog } from './components/ui/DbRecoveryDialog';
 import { I18nProvider, useI18n } from './lib/i18n';
 import { syncLicenseIfDue } from './services/licenseService';
+import { completeOAuthCallbackIfPresent } from './services/accountAuthService';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import {
   completeTour,
@@ -218,6 +219,11 @@ export default function App() {
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
   const [tourStep, setTourStep] = useState(0);
+
+  // Complete Google OAuth PKCE callback even if redirect lands on `/` (OverviewPage)
+  useEffect(() => {
+    void completeOAuthCallbackIfPresent();
+  }, []);
 
   // Idle-time prefetch for core workflows (non-blocking)
   useEffect(() => {

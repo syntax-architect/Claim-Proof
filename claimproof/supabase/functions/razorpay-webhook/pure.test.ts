@@ -341,6 +341,7 @@ describe('Pure License & Webhook Utilities', () => {
     interface MockLicenseRecord {
       id: string;
       plan: string;
+      billing_cycle?: 'monthly' | 'annual';
       seats: number;
       status: string;
       subscription_id?: string;
@@ -374,6 +375,7 @@ describe('Pure License & Webhook Utilities', () => {
           const rec: MockLicenseRecord = {
             id,
             plan: lic.plan,
+            billing_cycle: lic.billing_cycle,
             seats: lic.seats,
             status: lic.status,
             subscription_id: lic.subscription_id,
@@ -1820,6 +1822,89 @@ describe('Pure License & Webhook Utilities', () => {
       expect(dispLostRes.status).toBe(200);
       expect(dispLostRes.revoked).toBe(true);
       expect(dispLostRes.emailSent).toBe(false);
+    });
+  });
+
+  describe('billing_cycle persistence on payment.captured', () => {
+    const secret = 'webhook_secret_billing_cycle_test';
+
+    async function computeSig(body: string): Promise<string> {
+      const key = await crypto.subtle.importKey(
+        'raw',
+        new TextEncoder().encode(secret),
+        { name: 'HMAC', hash: 'SHA-256' },
+        false,
+        ['sign']
+      );
+      const mac = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(body));
+      return Array.from(new Uint8Array(mac))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+    }
+
+    it('persists billing_cycle monthly for ₹349/₹599/₹1,199 and annual for ₹2,499/₹4,499/₹8,999', async () => {
+      const cases: Array<{
+        plan: 'starter' | 'claimradar' | 'warehouse';
+        amount: number;
+        expectedCycle: 'monthly' | 'annual';
+      }> = [
+        { plan: 'starter', amount: 34900, expectedCycle: 'monthly' },
+        { plan: 'claimradar', amount: 59900, expectedCycle: 'monthly' },
+        { plan: 'warehouse', amount: 119900, expectedCycle: 'monthly' },
+        { plan: 'starter', amount: 249900, expectedCycle: 'annual' },
+        { plan: 'claimradar', amount: 449900, expectedCycle: 'annual' },
+        { plan: 'warehouse', amount: 899900, expectedCycle: 'annual' }
+      ];
+
+      for (const tc of cases) {
+        const upserted: Array<{ plan: string; billing_cycle?: string }> = [];
+        const events = new Set<string>();
+        const adapter: WebhookDatabaseAdapter = {
+          async isEventProcessed(eventId) {
+            return events.has(eventId);
+          },
+          async recordEvent(eventId) {
+            events.add(eventId);
+          },
+          async upsertLicense(lic) {
+            upserted.push({ plan: lic.plan, billing_cycle: lic.billing_cycle });
+            return { id: `lic_${tc.plan}_${tc.expectedCycle}`, jti: `cp_${tc.plan}_${tc.expectedCycle}` };
+          },
+          async getLicenseBySubscriptionId() {
+            return null;
+          },
+          async getLicenseByPaymentId() {
+            return null;
+          },
+          async updateLicense() {},
+          async revokeLicenseByPaymentId() {},
+          async recordPayment() {}
+        };
+
+        const body = JSON.stringify({
+          event: 'payment.captured',
+          created_at: 1775200000,
+          payload: {
+            payment: {
+              entity: {
+                id: `pay_${tc.plan}_${tc.expectedCycle}`,
+                amount: tc.amount,
+                currency: 'INR',
+                status: 'captured',
+                email: 'seller@saboot.in',
+                notes: { plan: tc.plan }
+              }
+            }
+          }
+        });
+
+        const res = await processRazorpayWebhook(body, await computeSig(body), secret, adapter, {
+          eventIdHeader: `evt_${tc.plan}_${tc.expectedCycle}`
+        });
+        expect(res.ok).toBe(true);
+        expect(res.status).toBe(200);
+        expect(upserted).toEqual([{ plan: tc.plan, billing_cycle: tc.expectedCycle }]);
+      }
     });
   });
 });

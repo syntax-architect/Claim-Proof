@@ -61,6 +61,8 @@ describe('Launch Readiness & Market-Standard Invariants', () => {
       expect(headerMap['X-Permitted-Cross-Domain-Policies']).toBe('none');
       expect(headerMap['X-DNS-Prefetch-Control']).toBe('off');
       expect(headerMap['Content-Security-Policy']).not.toMatch(/script-src[^;]*'unsafe-inline'/);
+      expect(headerMap['Content-Security-Policy']).toContain("frame-src 'self' blob:;");
+      expect(headerMap['Content-Security-Policy']).toContain("frame-ancestors 'none';");
     });
 
     it('keeps a single canonical public/_headers file with all 9 security headers', () => {
@@ -73,6 +75,8 @@ describe('Launch Readiness & Market-Standard Invariants', () => {
       expect(publicHeaders).toContain('Cross-Origin-Opener-Policy: same-origin');
       expect(publicHeaders).toContain('X-Permitted-Cross-Domain-Policies: none');
       expect(publicHeaders).toContain('X-DNS-Prefetch-Control: off');
+      expect(publicHeaders).toContain("frame-src 'self' blob:;");
+      expect(publicHeaders).toContain("frame-ancestors 'none';");
     });
   });
 

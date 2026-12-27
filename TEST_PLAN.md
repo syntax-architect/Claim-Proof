@@ -622,7 +622,7 @@ To ensure warehouse-grade reliability, testing cannot rely solely on synthetic b
 | | `LBL-09` | Courier Handover Manifest generation & math audit | Unit | **Yes** (Real PDFs) | |
 | | `LBL-10` | 4×6 thermal print margin & barcode scannability | **Missing** | **Yes** (Printer/Gun) | |
 | | `LBL-11` | Unicode / Hindi address text handling without crash | **Missing** | **Yes** (Real PDFs) | |
-| | `LBL-12` | 15-label daily free quota enforcement | Unit + E2E | No | |
+| | `LBL-12` | Unlimited Free (standard presets; subtle footer) label cropping & Pro-pack gating | Unit + E2E | No | |
 | **License** | `LIC-01` | Valid ES256 offline JWT verification & activation | Unit + E2E | No | |
 | | `LIC-02` | 100% offline activation with zero network | E2E | No | |
 | | `LIC-03` | Tampered token / invalid signature rejection | Unit + E2E | No | |

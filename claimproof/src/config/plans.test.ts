@@ -142,6 +142,27 @@ describe('src/config/plans.ts — Single Price List & Configurable Pricing', () 
       expect(getPaymentUrl('warehouse', 'annual', env)).toBe('https://rzp.io/l/warehouse_direct');
     });
 
+    it('resolves distinct monthly and annual payment links with fallback to plan-level and generic links', () => {
+      const env = {
+        VITE_PAYMENT_LINK: 'https://rzp.io/l/generic',
+        VITE_PAYMENT_LINK_STARTER: 'https://rzp.io/l/starter_fallback',
+        VITE_PAYMENT_LINK_STARTER_MONTHLY: 'https://rzp.io/l/starter_monthly',
+        VITE_PAYMENT_LINK_STARTER_ANNUAL: 'https://rzp.io/l/starter_annual',
+        VITE_PAYMENT_LINK_CLAIMRADAR: 'https://rzp.io/l/claimradar_fallback',
+        VITE_PAYMENT_LINK_CLAIMRADAR_MONTHLY: 'https://rzp.io/l/claimradar_monthly',
+        VITE_RAZORPAY_PAYMENT_URL_WAREHOUSE_ANNUAL: 'https://rzp.io/l/warehouse_annual_legacy'
+      };
+
+      expect(getPaymentUrl('starter', 'monthly', env)).toBe('https://rzp.io/l/starter_monthly');
+      expect(getPaymentUrl('starter', 'annual', env)).toBe('https://rzp.io/l/starter_annual');
+      expect(getPaymentUrl('claimradar', 'monthly', env)).toBe('https://rzp.io/l/claimradar_monthly');
+      // Falls back to plan-level when annual-specific var is absent
+      expect(getPaymentUrl('claimradar', 'annual', env)).toBe('https://rzp.io/l/claimradar_fallback');
+      // Falls back to generic when neither interval-specific nor plan-level is set
+      expect(getPaymentUrl('warehouse', 'monthly', env)).toBe('https://rzp.io/l/generic');
+      expect(getPaymentUrl('warehouse', 'annual', env)).toBe('https://rzp.io/l/warehouse_annual_legacy');
+    });
+
     it('supports backward-compatible VITE_RAZORPAY_PAYMENT_URL variables', () => {
       const env = {
         VITE_RAZORPAY_PAYMENT_URL: 'https://rzp.io/l/legacy_url',

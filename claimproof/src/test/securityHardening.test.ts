@@ -462,6 +462,12 @@ describe('Security Hardening Regression Suite', () => {
     expect(videoCheck.limit).toBe(5);
 
     // Offline-only builds without VITE_SUPABASE_* gracefully hide account login UI
-    expect(isAccountAuthConfigured()).toBe(false);
+    vi.stubEnv('VITE_SUPABASE_URL', '');
+    vi.stubEnv('VITE_SUPABASE_ANON_KEY', '');
+    try {
+      expect(isAccountAuthConfigured()).toBe(false);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

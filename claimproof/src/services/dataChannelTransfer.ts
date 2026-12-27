@@ -12,6 +12,8 @@
 export const CHUNK_SIZE = 64 * 1024; // 64 KB chunks
 export const MAX_TRANSFER_BYTES = 500 * 1024 * 1024; // 500 MB safety ceiling
 export const MAX_TRANSFER_CHUNKS = 10_000;
+export const BUFFERED_HIGH_WATER_MARK = 4 * 1024 * 1024; // 4 MB pause threshold
+export const BUFFERED_LOW_WATER_MARK = 1 * 1024 * 1024; // 1 MB resume threshold
 
 export interface TransferMetadata {
   awb: string;
@@ -20,6 +22,7 @@ export interface TransferMetadata {
   qty: number;
   mode: 'dispatch' | 'return';
   startedAt: number;
+  durationSec?: number;
 }
 
 export interface TransferStartMessage {
@@ -76,6 +79,8 @@ export type TransferMessage =
 
 export interface MinimalDataChannel {
   readyState: string;
+  bufferedAmount?: number;
+  bufferedAmountLowThreshold?: number;
   send: (data: string) => void;
   addEventListener?: (type: string, listener: (ev: any) => void) => void;
   removeEventListener?: (type: string, listener: (ev: any) => void) => void;
@@ -89,10 +94,16 @@ export interface MinimalDataChannel {
  */
 export async function computeSha256(data: Blob | ArrayBuffer | Uint8Array): Promise<string> {
   let buffer: ArrayBuffer;
-  if (data instanceof Uint8Array) {
-    buffer = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer;
-  } else if (typeof Blob !== 'undefined' && data instanceof Blob) {
-    buffer = await data.arrayBuffer();
+  if (data instanceof Uint8Array || ArrayBuffer.isView(data)) {
+    const view = data as ArrayBufferView;
+    buffer = view.buffer.slice(view.byteOffset, view.byteOffset + view.byteLength) as ArrayBuffer;
+  } else if (
+    (typeof Blob !== 'undefined' && data instanceof Blob) ||
+    (data !== null &&
+      typeof data === 'object' &&
+      typeof (data as { arrayBuffer?: unknown }).arrayBuffer === 'function')
+  ) {
+    buffer = await (data as Blob).arrayBuffer();
   } else {
     buffer = data as ArrayBuffer;
   }
@@ -198,6 +209,7 @@ export async function sendVideoOverDataChannel(
     let completed = false;
     let endMessageSent = false;
     const timeoutMs = options.timeoutMs ?? 45_000;
+    const deadlineMs = Date.now() + timeoutMs;
 
     const timeout = setTimeout(() => {
       cleanup();
@@ -212,8 +224,47 @@ export async function sendVideoOverDataChannel(
       }
     }
 
+    async function waitForBufferDrain(): Promise<void> {
+      if (
+        typeof channel.bufferedAmount !== 'number' ||
+        channel.bufferedAmount <= BUFFERED_HIGH_WATER_MARK
+      ) {
+        return;
+      }
+      if (typeof channel.bufferedAmountLowThreshold === 'number' || channel.addEventListener) {
+        try {
+          channel.bufferedAmountLowThreshold = BUFFERED_LOW_WATER_MARK;
+        } catch {
+          /* best effort on mock/restricted channels */
+        }
+      }
+      while (
+        !completed &&
+        typeof channel.bufferedAmount === 'number' &&
+        channel.bufferedAmount > BUFFERED_LOW_WATER_MARK
+      ) {
+        if (Date.now() >= deadlineMs) {
+          throw new Error('Data channel send queue stayed full and timed out.');
+        }
+        await new Promise<void>((drainResolve) => {
+          let settled = false;
+          const finish = () => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(pollTimer);
+            channel.removeEventListener?.('bufferedamountlow', finish);
+            drainResolve();
+          };
+          const pollTimer = setTimeout(finish, 25);
+          channel.addEventListener?.('bufferedamountlow', finish);
+        });
+      }
+    }
+
     async function sendChunk(index: number) {
-      if (index < 0 || index >= chunkData.length) return;
+      if (completed || index < 0 || index >= chunkData.length) return;
+      await waitForBufferDrain();
+      if (completed) return;
       const c = chunkData[index];
       const msg: TransferChunkMessage = {
         type: 'transfer_chunk',

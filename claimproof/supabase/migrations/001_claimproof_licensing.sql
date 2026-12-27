@@ -83,8 +83,8 @@ create policy cp_devices_owner_select on public.cp_devices
   for select using (owner = auth.uid());
 create policy cp_licenses_owner_select on public.cp_licenses
   for select using (owner = auth.uid());
-create policy cp_payments_owner_select on public.cp_payments
-  for select using (owner = auth.uid());
+-- cp_payments has no `owner` column (linked via `license_id`); access is service_role-only.
+-- All legacy 001 owner policies are replaced by strict deny-all RLS in migration 002.
 -- cp_webhook_events: no user policies at all — service_role bypasses RLS.
 
 -- ═══════════════════════════════════════════════════════════════════════

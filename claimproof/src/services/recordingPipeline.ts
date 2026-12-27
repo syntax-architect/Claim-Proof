@@ -101,6 +101,7 @@ export class RecordingPipeline {
   private events: PipelineEvents | null = null;
   private startedAt = 0;
   private lastElapsedSec = -1;
+  private maxDurationFired = false;
   private photoBlobs: (Blob | null)[] = [null, null, null, null];
   private photoTimers: ReturnType<typeof setTimeout>[] = [];
 
@@ -282,6 +283,7 @@ export class RecordingPipeline {
     this.events = events ?? null;
     this.photoBlobs = [null, null, null, null];
     this.lastElapsedSec = -1;
+    this.maxDurationFired = false;
     this.startedAt = performance.now();
     this.recordedBytes = 0;
     this.maxDurationSec = options?.maxDurationSec ?? 300;
@@ -530,7 +532,8 @@ export class RecordingPipeline {
       if (sec !== this.lastElapsedSec) {
         this.lastElapsedSec = sec;
         this.events.onElapsed(sec);
-        if (this.maxDurationSec > 0 && sec >= this.maxDurationSec) {
+        if (this.maxDurationSec > 0 && sec >= this.maxDurationSec && !this.maxDurationFired) {
+          this.maxDurationFired = true;
           this.events.onMaxDurationReached?.();
         }
       }

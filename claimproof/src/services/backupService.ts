@@ -340,9 +340,69 @@ const TABLE_PRIMARY_KEYS: Record<BackupTableName, string> = {
   settings: 'key'
 };
 
+function stripAutoIncrementId(row: Record<string, unknown>): Record<string, unknown> {
+  const { id: _drop, ...rest } = row;
+  void _drop;
+  return rest;
+}
+
+function normalizeKeyPart(value: unknown): string {
+  return value === undefined || value === null ? '' : String(value).trim();
+}
+
+function getNaturalBusinessKeys(
+  tableName: BackupTableName,
+  row: Record<string, unknown>
+): string[] {
+  switch (tableName) {
+    case 'orders': {
+      const awb = normalizeKeyPart(row.awb);
+      if (!awb) return [];
+      const keys: string[] = [];
+      const createdAt = normalizeKeyPart(row.createdAt);
+      if (createdAt) keys.push(`awb_created:${awb}|${createdAt}`);
+      const orderId = normalizeKeyPart(row.orderId);
+      if (orderId) keys.push(`awb_order:${awb}|${orderId}`);
+      return keys;
+    }
+    case 'recordings':
+    case 'returnVideos': {
+      const awb = normalizeKeyPart(row.awb);
+      if (!awb) return [];
+      const recType = normalizeKeyPart(row.type) || (tableName === 'returnVideos' ? 'return' : '');
+      const startedAt = normalizeKeyPart(row.startedAt);
+      return [`rec:${awb}|${recType}|${startedAt}`];
+    }
+    case 'checklistResults': {
+      const awb = normalizeKeyPart(row.awb);
+      const stepId = normalizeKeyPart(row.stepId);
+      const ts = normalizeKeyPart(row.timestamp);
+      if (!awb || !stepId) return [];
+      return [`chk:${awb}|${stepId}|${ts}`];
+    }
+    case 'claims': {
+      const awb = normalizeKeyPart(row.awb);
+      const returnScanAt = normalizeKeyPart(row.returnScanAt);
+      if (!awb) return [];
+      return [`claim:${awb}|${returnScanAt}`];
+    }
+    case 'operators': {
+      const name = normalizeKeyPart(row.name).toLowerCase();
+      if (!name) return [];
+      return [`op:${name}`];
+    }
+    default:
+      return [];
+  }
+}
+
 /**
  * Non-destructively merges a validated backup into Dexie v8.
  * Existing records with equal or newer timestamps are NEVER overwritten.
+ *
+ * For auto-increment tables, NEVER match or overwrite by raw integer `id`
+ * (which collides across browsers/PCs). Instead, match by natural business keys
+ * and strip `id` on insert so Dexie allocates a fresh non-colliding ID.
  */
 export async function restoreBackupMerge(data: SabootBackupPayload): Promise<BackupRestoreResult> {
   let inserted = 0;
@@ -361,6 +421,64 @@ export async function restoreBackupMerge(data: SabootBackupPayload): Promise<Bac
       const table = db.table(tableName);
       const pk = TABLE_PRIMARY_KEYS[tableName];
 
+      // Auto-increment tables: index existing rows by natural business keys (never raw `id`)
+      if (AUTO_INCREMENT_TABLES.has(tableName)) {
+        const existingRows = await table.toArray();
+        const existingByNaturalKey = new Map<string, Record<string, unknown>>();
+        for (const existingRow of existingRows) {
+          if (!existingRow || typeof existingRow !== 'object') continue;
+          const rec = existingRow as Record<string, unknown>;
+          for (const nk of getNaturalBusinessKeys(tableName, rec)) {
+            if (!existingByNaturalKey.has(nk)) {
+              existingByNaturalKey.set(nk, rec);
+            }
+          }
+        }
+
+        for (const incoming of rows) {
+          if (!incoming || typeof incoming !== 'object') continue;
+          const incomingObj = incoming as unknown as Record<string, unknown>;
+          const naturalKeys = getNaturalBusinessKeys(tableName, incomingObj);
+
+          let matchedExisting: Record<string, unknown> | undefined;
+          for (const nk of naturalKeys) {
+            const hit = existingByNaturalKey.get(nk);
+            if (hit) {
+              matchedExisting = hit;
+              break;
+            }
+          }
+
+          if (!matchedExisting) {
+            const rowWithoutId = stripAutoIncrementId(incomingObj);
+            const assignedId = await table.add(rowWithoutId);
+            const stored = { ...rowWithoutId, id: assignedId };
+            for (const nk of naturalKeys) {
+              existingByNaturalKey.set(nk, stored);
+            }
+            inserted += 1;
+            counts[tableName] += 1;
+            continue;
+          }
+
+          const existingTs = getRecordTimestamp(matchedExisting);
+          const incomingTs = getRecordTimestamp(incomingObj);
+
+          if (incomingTs > existingTs && matchedExisting.id !== undefined) {
+            const preserved = { ...stripAutoIncrementId(incomingObj), id: matchedExisting.id };
+            await table.put(preserved);
+            for (const nk of naturalKeys) {
+              existingByNaturalKey.set(nk, preserved);
+            }
+            updated += 1;
+            counts[tableName] += 1;
+          } else {
+            skippedNewer += 1;
+          }
+        }
+        continue;
+      }
+
       for (const incoming of rows) {
         if (!incoming || typeof incoming !== 'object') continue;
         const incomingObj = incoming as unknown as Record<string, unknown>;
@@ -371,13 +489,7 @@ export async function restoreBackupMerge(data: SabootBackupPayload): Promise<Bac
 
         const keyVal = incomingObj[pk];
         if (keyVal === undefined || keyVal === null) {
-          if (!AUTO_INCREMENT_TABLES.has(tableName)) {
-            skippedNewer += 1;
-            continue;
-          }
-          await table.add(incoming);
-          inserted += 1;
-          counts[tableName] += 1;
+          skippedNewer += 1;
           continue;
         }
 
@@ -415,8 +527,13 @@ export async function restoreBackupMerge(data: SabootBackupPayload): Promise<Bac
           continue;
         }
 
+        // Preserve existing onboarding_state unless incoming explicitly carries a newer timestamp
         const existingTs = getRecordTimestamp(existing);
         const incomingTs = getRecordTimestamp(incoming);
+        if (tableName === 'settings' && keyVal === 'onboarding_state' && incomingTs <= existingTs) {
+          skippedNewer += 1;
+          continue;
+        }
 
         if (incomingTs > existingTs) {
           await table.put(incoming);

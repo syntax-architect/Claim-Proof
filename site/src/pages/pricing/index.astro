@@ -130,7 +130,7 @@ const comparisonData = [
           </ul>
 
           <a
-            href={getPaymentUrl(plan.id) || 'https://app.saboot.in/#/pricing'}
+            href={getPaymentUrl(plan.id, 'annual') || 'https://app.saboot.in/#/pricing'}
             class={`btn ${plan.best ? 'btn-primary' : 'btn-secondary'}`}
             target="_blank"
             rel="noopener noreferrer"

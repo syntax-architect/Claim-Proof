@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { PLANS, getPaymentUrl } from '@claimproof/config/plans';
+import { APP_URL } from '../../config/site';
 
 const formatInr = (amount: number) => new Intl.NumberFormat('en-IN').format(amount);
 const starterPlan = PLANS.find((p) => p.id === 'starter') ?? PLANS[0];
@@ -130,7 +131,7 @@ const comparisonData = [
           </ul>
 
           <a
-            href={getPaymentUrl(plan.id, 'annual') || 'https://app.saboot.in/#/pricing'}
+            href={getPaymentUrl(plan.id, 'annual') || `${APP_URL}/#/pricing`}
             class={`btn ${plan.best ? 'btn-primary' : 'btn-secondary'}`}
             target="_blank"
             rel="noopener noreferrer"
@@ -148,7 +149,7 @@ const comparisonData = [
       <p style="color: var(--color-text-muted); font-size: 0.95rem; margin-bottom: 1.25rem;">
         Crop unlimited standard shipping labels (4×6, 4×4, 4-per-A4) and record up to 5 watermarked AWB videos per day without spending a single rupee. No credit card required.
       </p>
-      <a href="https://app.saboot.in" class="btn btn-secondary" target="_blank" rel="noopener noreferrer">
+      <a href={APP_URL} class="btn btn-secondary" target="_blank" rel="noopener noreferrer">
         Launch Free Tier
       </a>
     </div>

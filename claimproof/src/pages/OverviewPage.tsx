@@ -55,6 +55,7 @@ import {
 import { SectionGroup } from '../components/ui/SectionGroup';
 import { useLicense } from '../services/licenseService';
 import { usePaywall } from '../providers/PaywallProvider';
+import { useI18n } from '../lib/i18n';
 
 function PipelineCard({
   icon: Icon,
@@ -161,33 +162,34 @@ function SetupChecklist({
   vaultStatus: string | undefined;
   plan: string;
 }) {
+  const { t } = useI18n();
   const steps = [
     {
-      label: 'Crop a label batch',
+      label: t('overview.setupCrop'),
       done: (batches ?? 0) > 0,
       route: 'labels' as Route,
       icon: ScanBarcode
     },
     {
-      label: 'Record a parcel proof video',
+      label: t('overview.setupRecord'),
       done: (recordings ?? 0) > 0,
       route: 'recorder' as Route,
       icon: Video
     },
     {
-      label: 'Connect the evidence vault',
+      label: t('overview.setupVault'),
       done: vaultStatus === 'connected',
       route: 'settings' as Route,
       icon: FolderOpen
     },
     {
-      label: 'Prepare a claim pack',
+      label: t('overview.setupClaim'),
       done: (claimsTotal ?? 0) > 0,
       route: 'claims' as Route,
       icon: Radar
     },
     {
-      label: 'Go premium with a plan',
+      label: t('overview.setupPlan'),
       done: plan !== 'free',
       route: 'pricing' as Route,
       icon: IndianRupee
@@ -205,7 +207,7 @@ function SetupChecklist({
         </Ring>
         <div className="min-w-0">
           <div className="font-display text-base font-bold text-white">
-            {all ? 'Station fully armed' : 'Set up your station'}
+            {all ? t('overview.setupDone') : t('overview.setupTitle')}
           </div>
           <div className="text-xs text-slate-500">
             {all
@@ -251,6 +253,7 @@ function SetupChecklist({
 }
 
 export default function OverviewPage({ navigate }: { navigate: (r: Route) => void }) {
+  const { t } = useI18n();
   const license = useLicense();
   const { openPaywall } = usePaywall();
   const [showWalkthroughBanner, setShowWalkthroughBanner] = useState(false);
@@ -396,11 +399,10 @@ export default function OverviewPage({ navigate }: { navigate: (r: Route) => voi
           </div>
           <h1 className="mt-4 font-display text-3xl font-bold tracking-tight text-white sm:text-[2.7rem] sm:leading-[1.08]">
             {greeting()}, seller.{' '}
-            <span className="text-gradient-gold">Every parcel, proven.</span>
+            <span className="text-gradient-gold">{t('overview.heroHeadline')}</span>
           </h1>
           <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-slate-400">
-            Crop labels to thermal size, record uncut barcode-verified packing videos, and track
-            every marketplace claim window. All on this PC, free to start.
+            {t('overview.heroSubtitle')}
           </p>
           <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             <Button
@@ -412,7 +414,7 @@ export default function OverviewPage({ navigate }: { navigate: (r: Route) => voi
               onMouseEnter={() => prefetchRoute('labels')}
               onFocus={() => prefetchRoute('labels')}
             >
-              Crop labels
+              {t('overview.ctaCrop')}
             </Button>
             <Button
               variant="outline"
@@ -423,7 +425,7 @@ export default function OverviewPage({ navigate }: { navigate: (r: Route) => voi
               onMouseEnter={() => prefetchRoute('recorder')}
               onFocus={() => prefetchRoute('recorder')}
             >
-              Open AWB Recorder
+              {t('overview.ctaRecorder')}
             </Button>
           </div>
           <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line/70 pt-4 text-xs text-slate-500">
@@ -448,7 +450,7 @@ export default function OverviewPage({ navigate }: { navigate: (r: Route) => voi
         <StaggerItem>
           <StatCard
             icon={ScanBarcode}
-            label="Labels cropped today"
+            label={t('overview.kpiLabels')}
             value={usage?.labelsCropped ?? 0}
             sub={
               license.plan === 'free' && FREE_LABELS_PER_DAY !== null
@@ -466,7 +468,7 @@ export default function OverviewPage({ navigate }: { navigate: (r: Route) => voi
         <StaggerItem>
           <StatCard
             icon={Video}
-            label="Parcels recorded today"
+            label={t('overview.kpiRecordings')}
             value={recordingsToday ?? 0}
             sub={license.plan === 'free' ? `Free limit ${FREE_AWBS_PER_DAY}/day` : 'Unlimited plan'}
             tone="info"
@@ -480,7 +482,7 @@ export default function OverviewPage({ navigate }: { navigate: (r: Route) => voi
         <StaggerItem>
           <StatCard
             icon={Radar}
-            label="Pending claims"
+            label={t('overview.kpiPendingClaims')}
             value={pendingClaims?.length ?? 0}
             sub={
               nearestClaim
@@ -493,7 +495,7 @@ export default function OverviewPage({ navigate }: { navigate: (r: Route) => voi
         <StaggerItem>
           <StatCard
             icon={TrendingUp}
-            label="Dispute resolution rate"
+            label={t('overview.kpiRate')}
             value={
               claimStats?.rate === null || claimStats?.rate === undefined ? '—' : claimStats.rate
             }
@@ -512,8 +514,8 @@ export default function OverviewPage({ navigate }: { navigate: (r: Route) => voi
       <div>
         <PageHeader
           icon={ChevronRight}
-          kicker="THE DAILY LOOP"
-          title="From label PDF to won claim"
+          kicker={t('overview.pipelineKicker')}
+          title={t('overview.pipelineTitle')}
           className="mb-4 [&>div>h1]:text-lg"
         />
         <Stagger className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-3">
@@ -565,8 +567,8 @@ export default function OverviewPage({ navigate }: { navigate: (r: Route) => voi
         id="overview-trends-section"
         icon={TrendingUp}
         iconTone="info"
-        title="Weekly Activity & Station Setup"
-        subtitle="7-day labels vs proof clips chart and quick setup checklist."
+        title={t('overview.trendsTitle')}
+        subtitle={t('overview.trendsSub')}
       >
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
           <Card className="p-5 lg:col-span-3">

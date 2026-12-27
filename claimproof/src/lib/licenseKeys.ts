@@ -13,12 +13,6 @@ import { BRAND } from '../config/brand';
 export const ACTIVE_LICENSE_JWT_KID = 'saboot-prod-1';
 
 export const LICENSE_PUBLIC_KEYS: Readonly<Record<string, JsonWebKey>> = Object.freeze({
-  'cp-dev-1': Object.freeze({
-    kty: 'EC',
-    crv: 'P-256',
-    x: '-QTAa8SSqlW7XKMzlBBnXtFNWWIFvL98LO9rcUqocCU',
-    y: 'xMz_FMuwRLHBZG9rF3VuNvH2XUPSf6EbgTPz4L9tA3Q'
-  }),
   'saboot-prod-1': Object.freeze({
     kty: 'EC',
     crv: 'P-256',

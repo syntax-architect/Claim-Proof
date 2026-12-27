@@ -161,16 +161,21 @@ export async function verifyEmailOtp(
   }
 }
 
-export async function completeOAuthCallbackIfPresent(): Promise<Session | null> {
-  if (typeof window === 'undefined') return null;
+export async function completeOAuthCallbackIfPresent(): Promise<{
+  session: Session | null;
+  error?: string;
+}> {
+  if (typeof window === 'undefined') return { session: null };
   const params = new URLSearchParams(window.location.search);
   const hasOAuthParams =
     params.has('code') || params.has('error') || params.has('error_description');
-  if (!hasOAuthParams) return null;
+  if (!hasOAuthParams) return { session: null };
+
+  const oauthError = (params.get('error_description') || params.get('error') || '').trim();
 
   const client = getClient();
   let session: Session | null = null;
-  if (client) {
+  if (client && !oauthError) {
     try {
       const { data } = await client.auth.getSession();
       session = data.session ?? null;
@@ -185,7 +190,7 @@ export async function completeOAuthCallbackIfPresent(): Promise<Session | null> 
   const remaining = params.toString();
   const cleanUrl = `${window.location.pathname}${remaining ? `?${remaining}` : ''}${window.location.hash}`;
   window.history.replaceState(null, '', cleanUrl);
-  return session;
+  return oauthError ? { session, error: oauthError } : { session };
 }
 
 export async function signInWithGoogle(): Promise<{ ok: boolean; error?: string }> {

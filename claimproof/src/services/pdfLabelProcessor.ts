@@ -310,10 +310,15 @@ export function extractAwb(text: string): { awb: string; confidence: number } {
     }
   }
 
-  // Fallback: longest standalone digit run between 8 and 18 digits
+  // Fallback: longest standalone digit run between 8 and 18 digits,
+  // skipping lines containing phone / tax / PIN labels so buyer numbers are never misread as AWBs.
+  const NON_AWB_LINE_RE = /\b(?:phone|mob(?:ile)?|tel|contact|gstin|pincode|pin)\b/i;
   let best = '';
-  for (const m of cleaned.matchAll(/\b(\d{8,18})\b/g)) {
-    if (m[1].length > best.length) best = m[1];
+  for (const line of text.split(/\r?\n/)) {
+    if (NON_AWB_LINE_RE.test(line)) continue;
+    for (const m of line.matchAll(/\b(\d{8,18})\b/g)) {
+      if (m[1].length > best.length) best = m[1];
+    }
   }
   if (best) {
     return { awb: best, confidence: 0.7 };
@@ -936,10 +941,12 @@ function drawManifest(
 
   const isFree = opts.isFree ?? true;
 
+  let drawTableHeaderFn: (() => void) | null = null;
   const newPage = () => {
     page = outDoc.addPage([pageW, pageH]);
     manifestPages.push(page);
     y = pageH - margin;
+    drawTableHeaderFn?.();
   };
   const ensure = (needed: number) => {
     const bottomCutoff = isFree ? margin + 50 : margin + 25;
@@ -998,7 +1005,23 @@ function drawManifest(
     });
     y -= 20;
   };
+  drawTableHeaderFn = drawTableHeader;
   drawTableHeader();
+
+  const truncateToWidth = (
+    raw: string,
+    font: import('pdf-lib').PDFFont,
+    size: number,
+    maxW: number
+  ): string => {
+    const safe = toWinAnsiSafe(raw);
+    if (font.widthOfTextAtSize(safe, size) <= maxW) return safe;
+    let out = safe;
+    while (out.length > 1 && font.widthOfTextAtSize(`${out}...`, size) > maxW) {
+      out = out.slice(0, -1);
+    }
+    return `${out}...`;
+  };
 
   const courierTotals = new Map<string, { parcels: number; units: number }>();
   for (const r of rows) {
@@ -1040,8 +1063,20 @@ function drawManifest(
       y -= 22;
     }
     ensure(18);
-    page.drawText(toWinAnsiSafe(row.sku) || '(SKU)', { x: colX[1], y, size: 9, font: helv, color: ink });
-    page.drawText(toWinAnsiSafe(row.size) || '-', { x: colX[2], y, size: 9, font: helv, color: ink });
+    page.drawText(truncateToWidth(row.sku, helv, 9, 170) || '(SKU)', {
+      x: colX[1],
+      y,
+      size: 9,
+      font: helv,
+      color: ink
+    });
+    page.drawText(truncateToWidth(row.size, helv, 9, 52) || '-', {
+      x: colX[2],
+      y,
+      size: 9,
+      font: helv,
+      color: ink
+    });
     page.drawText(toWinAnsiSafe(String(row.units)), { x: colX[3], y, size: 9, font: helvBold, color: ink });
     page.drawText(toWinAnsiSafe(String(row.parcels)), { x: colX[4], y, size: 9, font: helv, color: ink });
     y -= 16;

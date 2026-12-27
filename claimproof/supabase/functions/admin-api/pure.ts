@@ -833,7 +833,10 @@ export async function verifyAdminAccess(
 /**
  * Computes exact MRR and ARR in INTEGER PAISE from active paid licenses.
  */
-export function computeMrrArrPaise(licenses: LicenseRow[]): {
+export function computeMrrArrPaise(
+  licenses: LicenseRow[],
+  nowMs: number = Date.now()
+): {
   mrrPaise: number;
   arrPaise: number;
   activeByPlan: Record<AdminPlan, number>;
@@ -847,6 +850,10 @@ export function computeMrrArrPaise(licenses: LicenseRow[]): {
 
   for (const lic of licenses) {
     if (lic.status !== 'active') continue;
+    if (lic.expires_at) {
+      const expMs = Date.parse(lic.expires_at);
+      if (Number.isFinite(expMs) && expMs <= nowMs) continue;
+    }
     const plan = lic.plan as AdminPlan;
     if (!(plan in PLAN_PRICING_PAISE)) continue;
 
@@ -881,7 +888,7 @@ export function computeOverviewKpis(params: {
 }) {
   const nowMs = params.nowMs ?? Date.now();
   const sevenDaysMs = nowMs + 7 * 24 * 3600 * 1000;
-  const { mrrPaise, arrPaise, activeByPlan } = computeMrrArrPaise(params.licenses);
+  const { mrrPaise, arrPaise, activeByPlan } = computeMrrArrPaise(params.licenses, nowMs);
 
   let expiringIn7Days = 0;
   let failedOrHalted = 0;

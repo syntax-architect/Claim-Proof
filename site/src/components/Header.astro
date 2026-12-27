@@ -1,4 +1,6 @@
 ---
+import { APP_URL } from '../config/site';
+
 interface Props {
   currentPath?: string;
 }
@@ -51,7 +53,7 @@ function isActive(href: string) {
         ))}
         <li>
           <a
-            href="https://app.saboot.in"
+            href={APP_URL}
             class="nav-cta"
             target="_blank"
             rel="noopener noreferrer"
@@ -80,7 +82,7 @@ function isActive(href: string) {
             </a>
           ))}
           <a
-            href="https://app.saboot.in"
+            href={APP_URL}
             class="nav-cta"
             target="_blank"
             rel="noopener noreferrer"

@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { MARKETPLACE_CLAIM_WINDOWS } from '@claimproof/config/claimWindows';
+import { APP_URL } from '../../config/site';
 
 const meesho = MARKETPLACE_CLAIM_WINDOWS.Meesho;
 const flipkart = MARKETPLACE_CLAIM_WINDOWS.Flipkart;
@@ -177,7 +178,7 @@ const modules = [
           <div style="padding-left: 2.5rem;">└── Return/ &lt;AWB&gt;/</div>
         </div>
 
-        <a href="https://app.saboot.in" class="btn btn-primary" target="_blank" rel="noopener noreferrer">
+        <a href={APP_URL} class="btn btn-primary" target="_blank" rel="noopener noreferrer">
           Experience Local Vault in SABOOT Free
         </a>
       </div>

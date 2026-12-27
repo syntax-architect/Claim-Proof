@@ -576,7 +576,7 @@ export function SmartLabelWorkbench() {
                   <Upload className="h-7 w-7" aria-hidden="true" />
                 </div>
                 <div className="mt-5 font-display text-xl font-bold text-white">
-                  Drop shipping label PDFs here
+                  {t('labels.dropTitle')}
                 </div>
                 <div className="mt-1.5 max-w-md text-sm text-slate-400">
                   Accepts PDF files (.pdf) from Meesho, Flipkart, Amazon India, Myntra, and AJIO. We
@@ -598,7 +598,7 @@ export function SmartLabelWorkbench() {
                       inputRef.current?.click();
                     }}
                   >
-                    Select PDF files
+                    {t('labels.selectPdfs')}
                   </Button>
                   <Button
                     variant="secondary"
@@ -609,7 +609,7 @@ export function SmartLabelWorkbench() {
                       void trySampleLabels();
                     }}
                   >
-                    Try with sample labels
+                    {t('labels.trySamples')}
                   </Button>
                 </div>
               </>

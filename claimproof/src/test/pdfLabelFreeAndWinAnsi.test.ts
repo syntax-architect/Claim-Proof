@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { PDFDocument, StandardFonts, degrees, rgb } from 'pdf-lib';
 import { db } from '../db/schema';
 import { FeatureLockedError } from '../services/licenseService';
-import { processLabelFiles, toWinAnsiSafe } from '../services/pdfLabelProcessor';
+import { extractAwb, processLabelFiles, toWinAnsiSafe } from '../services/pdfLabelProcessor';
 
 async function buildSampleLabelPdf(opts?: {
   rotation?: number;
@@ -117,5 +117,25 @@ describe('SmartLabel Free-tier cropping, WinAnsi safety & rotation handling', ()
     expect(size.width).toBeGreaterThan(0);
     expect(size.height).toBeGreaterThan(0);
     expect(outDoc.getPage(0).getRotation().angle).toBe(0);
+  });
+
+  it('skips phone/mobile/GSTIN/PIN lines in extractAwb numeric fallback', () => {
+    const labelWithPhoneOnly = [
+      'Meesho Shipping Label',
+      'Customer: Test Buyer',
+      'Phone: 9876543210',
+      'Mobile: 9123456789',
+      'Tel: 01123456789',
+      'GSTIN: 271234567890',
+      'PIN: 11000100'
+    ].join('\n');
+    expect(extractAwb(labelWithPhoneOnly).awb).toBe('');
+
+    const labelWithFallbackAwb = [
+      'Meesho Shipping Label',
+      'Mobile: 9876543210',
+      '589437281912'
+    ].join('\n');
+    expect(extractAwb(labelWithFallbackAwb)).toEqual({ awb: '589437281912', confidence: 0.7 });
   });
 });

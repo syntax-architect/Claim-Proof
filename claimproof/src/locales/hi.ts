@@ -1253,5 +1253,53 @@ export const hi: Record<I18nKey, string> = {
   'offline.accountBanner':
     'आप ऑफ़लाइन हैं। साइन-इन, लाइसेंस सिंक और PC सीट हटाने के लिए इंटरनेट चाहिए। आपका मौजूदा लाइसेंस और लोकल वॉल्ट वीडियो सामान्य रूप से चलते रहेंगे।',
   'offline.phoneBanner':
-    'आप ऑफ़लाइन हैं। लाइव Wi-Fi पेयरिंग के लिए इंटरनेट चाहिए, पर आप इसी फ़ोन पर वीडियो रिकॉर्ड कर के लोकल डाउनलोड कर सकते हैं।'
+    'आप ऑफ़लाइन हैं। लाइव Wi-Fi पेयरिंग के लिए इंटरनेट चाहिए, पर आप इसी फ़ोन पर वीडियो रिकॉर्ड कर के लोकल डाउनलोड कर सकते हैं।',
+
+  // Primary Camera selector (all tiers)
+  'recorder.primaryCam.selectLabel': 'मुख्य कैमरा',
+  'recorder.primaryCam.defaultOption': 'डिफ़ॉल्ट कैमरा',
+  'recorder.primaryCam.refreshLabel': 'कैमरा सूची रीफ़्रेश करें',
+  'recorder.primaryCam.switched': 'मुख्य कैमरा बदल गया',
+  'recorder.primaryCam.unavailable': 'चुना गया कैमरा उपलब्ध नहीं है — डेमो मोड चालू है',
+
+  // Recorder main status / banners
+  'recorder.status.waitingForScan': 'स्कैन का इंतज़ार है',
+  'recorder.status.returnUnboxing': 'रिटर्न अनबॉक्सिंग',
+  'recorder.status.returnUnboxingScan': 'रिटर्न अनबॉक्सिंग स्कैन',
+  'recorder.status.holdReturnBarcode': 'लौटे हुए पार्सल का बारकोड फ़्रेम में रखें',
+  'recorder.status.holdAwbBarcode': 'AWB बारकोड फ़्रेम में रखें',
+  'recorder.status.scanReturnPrompt': 'अनबॉक्सिंग शुरू करने के लिए रिटर्न पार्सल का AWB बारकोड स्कैन करें',
+  'recorder.status.scanAwbPrompt': 'AWB बारकोड स्कैन करें — या नीचे टाइप कर के Enter दबाएँ',
+
+  // SmartLabel dropzone
+  'labels.dropTitle': 'शिपिंग लेबल PDF यहाँ डालें',
+  'labels.selectPdfs': 'PDF फ़ाइलें चुनें',
+  'labels.trySamples': 'सैंपल लेबल से आज़माएँ',
+
+  // Claim evidence modal
+  'claims.evidence.noDispatch90d': 'इस AWB के लिए पिछले 90 दिनों में कोई डिस्पैच रिकॉर्डिंग नहीं मिली।',
+  'claims.evidence.noReturnLinked':
+    'रिटर्न अनबॉक्सिंग क्लिप लिंक नहीं है — हो सकता है यह ClaimRadar चालू होने से पहले रिकॉर्ड की गई हो।',
+
+  // Overview page
+  'overview.heroHeadline': 'हर पार्सल का पक्का सबूत।',
+  'overview.heroSubtitle':
+    'लेबल को थर्मल साइज़ में क्रॉप करें, बिना कट वाली बारकोड-सत्यापित पैकिंग वीडियो रिकॉर्ड करें और हर मार्केटप्लेस क्लेम की समयसीमा ट्रैक करें। सब आपके डिवाइस पर, शुरुआत मुफ़्त।',
+  'overview.ctaCrop': 'लेबल क्रॉप करें',
+  'overview.ctaRecorder': 'AWB रिकॉर्डर खोलें',
+  'overview.kpiLabels': 'आज क्रॉप किए गए लेबल',
+  'overview.kpiRecordings': 'आज रिकॉर्ड किए गए पार्सल',
+  'overview.kpiPendingClaims': 'बकाया क्लेम',
+  'overview.kpiRate': 'विवाद निपटान दर',
+  'overview.pipelineKicker': 'दैनिक प्रक्रिया',
+  'overview.pipelineTitle': 'लेबल PDF से जीते हुए क्लेम तक',
+  'overview.trendsTitle': 'साप्ताहिक गतिविधि और स्टेशन सेटअप',
+  'overview.trendsSub': '7 दिनों का लेबल बनाम प्रूफ़ क्लिप चार्ट और त्वरित सेटअप सूची।',
+  'overview.setupTitle': 'अपना स्टेशन सेट करें',
+  'overview.setupDone': 'स्टेशन पूरी तरह तैयार है',
+  'overview.setupCrop': 'लेबल बैच क्रॉप करें',
+  'overview.setupRecord': 'पार्सल प्रूफ़ वीडियो रिकॉर्ड करें',
+  'overview.setupVault': 'एविडेंस वॉल्ट जोड़ें',
+  'overview.setupClaim': 'क्लेम पैक तैयार करें',
+  'overview.setupPlan': 'प्लान के साथ प्रीमियम लें'
 };

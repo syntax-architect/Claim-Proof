@@ -476,7 +476,8 @@ export async function handleAccountLicenseRequest(
           seatsUsed: devices.length,
           seatsTotal: maxSeats
         },
-        token: activeLicense.token ?? null,
+        // SECURITY: Never return signed JWT on GET /me; only return on POST /claim after seat verification.
+        token: method === 'POST' ? (activeLicense.token ?? null) : null,
         devices: devices.map(sanitizeDeviceDto)
       },
       200,

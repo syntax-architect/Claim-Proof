@@ -1253,7 +1253,55 @@ export const en = {
   'offline.accountBanner':
     'You are offline. Sign-in, license sync, and PC seat removal need internet. Your existing license and local Vault videos continue working normally.',
   'offline.phoneBanner':
-    'You are offline. Live Wi-Fi pairing needs internet, but you can still record videos directly on this phone and download them locally.'
+    'You are offline. Live Wi-Fi pairing needs internet, but you can still record videos directly on this phone and download them locally.',
+
+  // Primary Camera selector (all tiers)
+  'recorder.primaryCam.selectLabel': 'Primary camera',
+  'recorder.primaryCam.defaultOption': 'Default camera',
+  'recorder.primaryCam.refreshLabel': 'Refresh camera list',
+  'recorder.primaryCam.switched': 'Primary camera switched',
+  'recorder.primaryCam.unavailable': 'Selected camera unavailable — using demo mode',
+
+  // Recorder main status / banners
+  'recorder.status.waitingForScan': 'WAITING FOR SCAN',
+  'recorder.status.returnUnboxing': 'RETURN UNBOXING',
+  'recorder.status.returnUnboxingScan': 'RETURN UNBOXING SCAN',
+  'recorder.status.holdReturnBarcode': 'Hold returned parcel barcode inside frame',
+  'recorder.status.holdAwbBarcode': 'Hold AWB barcode inside frame',
+  'recorder.status.scanReturnPrompt': 'Scan returned parcel AWB barcode to start guided unboxing',
+  'recorder.status.scanAwbPrompt': 'Scan an AWB barcode — or type it below and press Enter',
+
+  // SmartLabel dropzone
+  'labels.dropTitle': 'Drop shipping label PDFs here',
+  'labels.selectPdfs': 'Select PDF files',
+  'labels.trySamples': 'Try with sample labels',
+
+  // Claim evidence modal
+  'claims.evidence.noDispatch90d': 'No dispatch recording found for this AWB within the 90-day window.',
+  'claims.evidence.noReturnLinked':
+    'Return unboxing clip not linked — it may have been recorded before ClaimRadar was active.',
+
+  // Overview page
+  'overview.heroHeadline': 'Every parcel, proven.',
+  'overview.heroSubtitle':
+    'Crop labels to thermal size, record uncut barcode-verified packing videos, and track every marketplace claim window. All on your device, free to start.',
+  'overview.ctaCrop': 'Crop labels',
+  'overview.ctaRecorder': 'Open AWB Recorder',
+  'overview.kpiLabels': 'Labels cropped today',
+  'overview.kpiRecordings': 'Parcels recorded today',
+  'overview.kpiPendingClaims': 'Pending claims',
+  'overview.kpiRate': 'Dispute resolution rate',
+  'overview.pipelineKicker': 'THE DAILY LOOP',
+  'overview.pipelineTitle': 'From label PDF to won claim',
+  'overview.trendsTitle': 'Weekly Activity & Station Setup',
+  'overview.trendsSub': '7-day labels vs proof clips chart and quick setup checklist.',
+  'overview.setupTitle': 'Set up your station',
+  'overview.setupDone': 'Station fully armed',
+  'overview.setupCrop': 'Crop a label batch',
+  'overview.setupRecord': 'Record a parcel proof video',
+  'overview.setupVault': 'Connect the evidence vault',
+  'overview.setupClaim': 'Prepare a claim pack',
+  'overview.setupPlan': 'Go premium with a plan'
 };
 
 export type I18nKey = keyof typeof en;

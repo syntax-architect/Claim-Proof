@@ -209,6 +209,21 @@ function PaymentReturnListener({ navigate }: { navigate: (r: Route) => void }) {
   );
 }
 
+function OAuthCallbackListener() {
+  const toast = useToast();
+  useEffect(() => {
+    void completeOAuthCallbackIfPresent().then((result) => {
+      if (result.error) {
+        toast.error(
+          'Google sign-in did not complete',
+          'Please try signing in again, or use Email OTP instead.'
+        );
+      }
+    });
+  }, [toast]);
+  return null;
+}
+
 export default function App() {
   const [route, navigate] = useHashRoute();
   useRouteSeo(route);
@@ -219,11 +234,6 @@ export default function App() {
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
   const [tourStep, setTourStep] = useState(0);
-
-  // Complete Google OAuth PKCE callback even if redirect lands on `/` (OverviewPage)
-  useEffect(() => {
-    void completeOAuthCallbackIfPresent();
-  }, []);
 
   // Idle-time prefetch for core workflows (non-blocking)
   useEffect(() => {
@@ -406,6 +416,7 @@ export default function App() {
             <PaywallProvider>
               <LicenseSyncListener />
               <PaymentReturnListener navigate={navigate} />
+      <OAuthCallbackListener />
               <DbRecoveryDialog />
             <SkipLink />
             <div className="flex h-full min-h-screen">

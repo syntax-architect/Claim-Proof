@@ -71,8 +71,8 @@ function EvidenceColumn({
           <div className="flex h-56 flex-col items-center justify-center gap-2 border border-dashed border-line-bright px-6 text-center text-xs text-slate-500">
             <Video className="h-6 w-6" />
             {title === 'DISPATCH PROOF'
-              ? 'No dispatch recording found for this AWB within the 10-day window.'
-              : 'Return unboxing clip not linked — it may have been recorded before ClaimRadar was active.'}
+              ? t('claims.evidence.noDispatch90d')
+              : t('claims.evidence.noReturnLinked')}
           </div>
         )}
       </div>

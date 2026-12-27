@@ -7554,6 +7554,294 @@
       "status": "needs-review",
       "reviewedBy": null,
       "domain": "offline"
+    },
+    {
+      "key": "recorder.primaryCam.selectLabel",
+      "en": "Primary camera",
+      "hi": "मुख्य कैमरा",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "recorder"
+    },
+    {
+      "key": "recorder.primaryCam.defaultOption",
+      "en": "Default camera",
+      "hi": "डिफ़ॉल्ट कैमरा",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "recorder"
+    },
+    {
+      "key": "recorder.primaryCam.refreshLabel",
+      "en": "Refresh camera list",
+      "hi": "कैमरा सूची रीफ़्रेश करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "recorder"
+    },
+    {
+      "key": "recorder.primaryCam.switched",
+      "en": "Primary camera switched",
+      "hi": "मुख्य कैमरा बदल गया",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "recorder"
+    },
+    {
+      "key": "recorder.primaryCam.unavailable",
+      "en": "Selected camera unavailable — using demo mode",
+      "hi": "चुना गया कैमरा उपलब्ध नहीं है — डेमो मोड चालू है",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "recorder"
+    },
+    {
+      "key": "recorder.status.waitingForScan",
+      "en": "WAITING FOR SCAN",
+      "hi": "स्कैन का इंतज़ार है",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "recorder"
+    },
+    {
+      "key": "recorder.status.returnUnboxing",
+      "en": "RETURN UNBOXING",
+      "hi": "रिटर्न अनबॉक्सिंग",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "recorder"
+    },
+    {
+      "key": "recorder.status.returnUnboxingScan",
+      "en": "RETURN UNBOXING SCAN",
+      "hi": "रिटर्न अनबॉक्सिंग स्कैन",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "recorder"
+    },
+    {
+      "key": "recorder.status.holdReturnBarcode",
+      "en": "Hold returned parcel barcode inside frame",
+      "hi": "लौटे हुए पार्सल का बारकोड फ़्रेम में रखें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "recorder"
+    },
+    {
+      "key": "recorder.status.holdAwbBarcode",
+      "en": "Hold AWB barcode inside frame",
+      "hi": "AWB बारकोड फ़्रेम में रखें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "recorder"
+    },
+    {
+      "key": "recorder.status.scanReturnPrompt",
+      "en": "Scan returned parcel AWB barcode to start guided unboxing",
+      "hi": "अनबॉक्सिंग शुरू करने के लिए रिटर्न पार्सल का AWB बारकोड स्कैन करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "recorder"
+    },
+    {
+      "key": "recorder.status.scanAwbPrompt",
+      "en": "Scan an AWB barcode — or type it below and press Enter",
+      "hi": "AWB बारकोड स्कैन करें — या नीचे टाइप कर के Enter दबाएँ",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "recorder"
+    },
+    {
+      "key": "labels.dropTitle",
+      "en": "Drop shipping label PDFs here",
+      "hi": "शिपिंग लेबल PDF यहाँ डालें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "labels"
+    },
+    {
+      "key": "labels.selectPdfs",
+      "en": "Select PDF files",
+      "hi": "PDF फ़ाइलें चुनें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "labels"
+    },
+    {
+      "key": "labels.trySamples",
+      "en": "Try with sample labels",
+      "hi": "सैंपल लेबल से आज़माएँ",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "labels"
+    },
+    {
+      "key": "claims.evidence.noDispatch90d",
+      "en": "No dispatch recording found for this AWB within the 90-day window.",
+      "hi": "इस AWB के लिए पिछले 90 दिनों में कोई डिस्पैच रिकॉर्डिंग नहीं मिली।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "claims"
+    },
+    {
+      "key": "claims.evidence.noReturnLinked",
+      "en": "Return unboxing clip not linked — it may have been recorded before ClaimRadar was active.",
+      "hi": "रिटर्न अनबॉक्सिंग क्लिप लिंक नहीं है — हो सकता है यह ClaimRadar चालू होने से पहले रिकॉर्ड की गई हो।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "claims"
+    },
+    {
+      "key": "overview.heroHeadline",
+      "en": "Every parcel, proven.",
+      "hi": "हर पार्सल का पक्का सबूत।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "overview"
+    },
+    {
+      "key": "overview.heroSubtitle",
+      "en": "Crop labels to thermal size, record uncut barcode-verified packing videos, and track every marketplace claim window. All on your device, free to start.",
+      "hi": "लेबल को थर्मल साइज़ में क्रॉप करें, बिना कट वाली बारकोड-सत्यापित पैकिंग वीडियो रिकॉर्ड करें और हर मार्केटप्लेस क्लेम की समयसीमा ट्रैक करें। सब आपके डिवाइस पर, शुरुआत मुफ़्त।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "overview"
+    },
+    {
+      "key": "overview.ctaCrop",
+      "en": "Crop labels",
+      "hi": "लेबल क्रॉप करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "overview"
+    },
+    {
+      "key": "overview.ctaRecorder",
+      "en": "Open AWB Recorder",
+      "hi": "AWB रिकॉर्डर खोलें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "overview"
+    },
+    {
+      "key": "overview.kpiLabels",
+      "en": "Labels cropped today",
+      "hi": "आज क्रॉप किए गए लेबल",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "overview"
+    },
+    {
+      "key": "overview.kpiRecordings",
+      "en": "Parcels recorded today",
+      "hi": "आज रिकॉर्ड किए गए पार्सल",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "overview"
+    },
+    {
+      "key": "overview.kpiPendingClaims",
+      "en": "Pending claims",
+      "hi": "बकाया क्लेम",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "overview"
+    },
+    {
+      "key": "overview.kpiRate",
+      "en": "Dispute resolution rate",
+      "hi": "विवाद निपटान दर",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "overview"
+    },
+    {
+      "key": "overview.pipelineKicker",
+      "en": "THE DAILY LOOP",
+      "hi": "दैनिक प्रक्रिया",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "overview"
+    },
+    {
+      "key": "overview.pipelineTitle",
+      "en": "From label PDF to won claim",
+      "hi": "लेबल PDF से जीते हुए क्लेम तक",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "overview"
+    },
+    {
+      "key": "overview.trendsTitle",
+      "en": "Weekly Activity & Station Setup",
+      "hi": "साप्ताहिक गतिविधि और स्टेशन सेटअप",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "overview"
+    },
+    {
+      "key": "overview.trendsSub",
+      "en": "7-day labels vs proof clips chart and quick setup checklist.",
+      "hi": "7 दिनों का लेबल बनाम प्रूफ़ क्लिप चार्ट और त्वरित सेटअप सूची।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "overview"
+    },
+    {
+      "key": "overview.setupTitle",
+      "en": "Set up your station",
+      "hi": "अपना स्टेशन सेट करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "overview"
+    },
+    {
+      "key": "overview.setupDone",
+      "en": "Station fully armed",
+      "hi": "स्टेशन पूरी तरह तैयार है",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "overview"
+    },
+    {
+      "key": "overview.setupCrop",
+      "en": "Crop a label batch",
+      "hi": "लेबल बैच क्रॉप करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "overview"
+    },
+    {
+      "key": "overview.setupRecord",
+      "en": "Record a parcel proof video",
+      "hi": "पार्सल प्रूफ़ वीडियो रिकॉर्ड करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "overview"
+    },
+    {
+      "key": "overview.setupVault",
+      "en": "Connect the evidence vault",
+      "hi": "एविडेंस वॉल्ट जोड़ें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "overview"
+    },
+    {
+      "key": "overview.setupClaim",
+      "en": "Prepare a claim pack",
+      "hi": "क्लेम पैक तैयार करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "overview"
+    },
+    {
+      "key": "overview.setupPlan",
+      "en": "Go premium with a plan",
+      "hi": "प्लान के साथ प्रीमियम लें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "overview"
     }
   ]
 }

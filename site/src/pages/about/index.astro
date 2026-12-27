@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import { APP_URL } from '../../config/site';
 
 const title = "About SABOOT — Protecting Indian Marketplace Sellers";
 const description = "Learn why we built SABOOT: a local-first, zero-cloud software suite giving Indian e-commerce sellers tamper-evident shipping proof.";
@@ -54,7 +55,7 @@ const description = "Learn why we built SABOOT: a local-first, zero-cloud softwa
 
     <div style="text-align: center; margin-top: 2.5rem;">
       <a href="/features" class="btn btn-secondary">Explore the Features</a>
-      <a href="https://app.saboot.in" class="btn btn-primary" style="margin-left: 0.75rem;" target="_blank" rel="noopener noreferrer">Try SABOOT Free</a>
+      <a href={APP_URL} class="btn btn-primary" style="margin-left: 0.75rem;" target="_blank" rel="noopener noreferrer">Try SABOOT Free</a>
     </div>
   </div>
 </BaseLayout>

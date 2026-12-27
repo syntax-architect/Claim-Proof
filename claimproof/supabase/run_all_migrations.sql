@@ -1,4 +1,4 @@
-﻿-- SABOOT Combined Supabase Migrations (001 through 007)
+-- SABOOT Combined Supabase Migrations (001 through 007)
 -- Paste this entire file into Supabase Dashboard > SQL Editor > New query > Run.
 -- Fixed: removed invalid cp_payments_owner_select policy referencing non-existent 'owner' column in 001.
 
@@ -23,7 +23,7 @@
 create extension if not exists pgcrypto;
 
 -- ── Devices (packing-station workstations bound by hardware fingerprint) ──
-create table public.cp_devices (
+create table if not exists public.cp_devices (
   id              uuid primary key default gen_random_uuid(),
   owner           uuid references auth.users (id) on delete cascade,
   fingerprint_sha text unique not null,
@@ -36,7 +36,7 @@ comment on table public.cp_devices is
   'Packing-station workstations identified by a stable hardware fingerprint (WebGL + hardware + timezone hash).';
 
 -- ── Licenses (one row per paid activation) ──────────────────────────────
-create table public.cp_licenses (
+create table if not exists public.cp_licenses (
   id                  uuid primary key default gen_random_uuid(),
   owner               uuid references auth.users (id) on delete cascade,
   plan                text not null check (plan in ('starter', 'claimradar', 'warehouse')),
@@ -52,12 +52,12 @@ create table public.cp_licenses (
 );
 comment on table public.cp_licenses is
   'Paid plan activations. `token` holds the ES256 license JWT the app verifies offline.';
-create index cp_licenses_owner_idx       on public.cp_licenses (owner);
-create index cp_licenses_fingerprint_idx on public.cp_licenses (fingerprint_sha);
-create index cp_licenses_status_idx      on public.cp_licenses (status);
+create index if not exists cp_licenses_owner_idx       on public.cp_licenses (owner);
+create index if not exists cp_licenses_fingerprint_idx on public.cp_licenses (fingerprint_sha);
+create index if not exists cp_licenses_status_idx      on public.cp_licenses (status);
 
 -- ── Payments (Razorpay capture ledger) ──────────────────────────────────
-create table public.cp_payments (
+create table if not exists public.cp_payments (
   razorpay_payment_id text primary key,
   razorpay_order_id   text,
   amount              int  not null,             -- paise
@@ -71,7 +71,7 @@ create table public.cp_payments (
 comment on table public.cp_payments is 'Razorpay payment.captured ledger — one row per UPI capture.';
 
 -- ── Webhook events (idempotency ledger — Razorpay retries aggressively) ──
-create table public.cp_webhook_events (
+create table if not exists public.cp_webhook_events (
   event_id     text primary key,
   event_type   text not null,
   payload      jsonb,
@@ -89,8 +89,10 @@ alter table public.cp_licenses       enable row level security;
 alter table public.cp_payments       enable row level security;
 alter table public.cp_webhook_events enable row level security;
 
+drop policy if exists cp_devices_owner_select on public.cp_devices;
 create policy cp_devices_owner_select on public.cp_devices
   for select using (owner = auth.uid());
+drop policy if exists cp_licenses_owner_select on public.cp_licenses;
 create policy cp_licenses_owner_select on public.cp_licenses
   for select using (owner = auth.uid());
 -- cp_payments has no `owner` column (linked via `license_id`); access is service_role-only.

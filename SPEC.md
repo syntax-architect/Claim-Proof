@@ -900,4 +900,22 @@ Aligned with `https://razorpay.com/docs/webhooks/disputes`:
 * Enriched `site/src/components/SeoHead.astro` with individual per-plan `Offer` JSON-LD entries, `url`, `description`, `featureList`, and `<link rel="alternate">` tags for `/llms.txt` and `/pricing.md`; added `Article` `image` and `BreadcrumbList` JSON-LD on `site/src/pages/guides/[...slug].astro`.
 * Extended `site/tests/marketingSite.test.ts` (41/41 passing).
 
+---
+
+## 27. Primary Camera Selector, PDF Overflow Guards, Hindi i18n Parity & Cloudflare `404-page`
+
+* **Primary Camera Selector (All Tiers):**
+  * `recordingPipeline.ts` now supports `bind(video, canvas, preferredDeviceId?)` and `switchPrimaryCamera(deviceId)` with clean track teardown, graceful fallback to default/demo mode, and reattached disconnect listeners.
+  * `VideoRecorderStation.tsx` exposes a **Primary Camera** `<select>` and **Refresh cameras** button on **all tiers** (separate from Warehouse-only CAM 2 PiP), persisted in `localStorage['saboot_primary_camera_id']`, disabled during active recording, and re-binding `startCameraScanner` after switching.
+* **PDF Overflow & Phone-Number AWB Parsing:**
+  * `pdfLabelProcessor.ts`: Multi-page manifests redraw `drawTableHeader()` on page 2+; `row.sku` and `row.size` truncate cleanly via `widthOfTextAtSize` (`...`); `extractAwb()` numeric fallback skips lines containing `Phone`, `Mob`, `Mobile`, `Tel`, `Contact`, `GSTIN`, `PIN`, or `Pincode`.
+  * `weightDisputePdf.ts`: Word-wraps every line in `letterLines` to `contentW` and adds a continuation page before drawing `scalePhotoPng` when `y - drawH < margin + 24`.
+* **Hindi (`hi`) Translation Parity:**
+  * Routed `OverviewPage.tsx` hero/CTAs/KPIs/checklist/trends, `SmartLabelWorkbench.tsx` dropzone strings, `VideoRecorderStation.tsx` main status/banners, and `ClaimEvidenceModal.tsx` 90-day empty state through `i18n` (`en.ts`, `hi.ts`, and `translation-metadata.json`).
+* **Cloudflare Workers, Marketing Site `APP_URL` & Idempotent SQL:**
+  * `claimproof/wrangler.jsonc` switched `not_found_handling` to `"404-page"` so unknown paths return HTTP 404 via `404.html` while SPA shortcuts redirect cleanly.
+  * Marketing site CTAs (`index.astro`, `about/index.astro`, `features/index.astro`, `pricing/index.astro`) now import `APP_URL` from `site/src/config/site.ts`.
+  * `claimproof/supabase/run_all_migrations.sql` updated with `create table if not exists`, `create index if not exists`, and `drop policy if exists` before `create policy` for safe idempotent re-runs.
+
+
 

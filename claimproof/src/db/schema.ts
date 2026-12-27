@@ -265,26 +265,48 @@ export async function migrateLegacyClaimproofDb(): Promise<{
   if (typeof window === 'undefined') return { migrated: false, counts };
 
   try {
+    if (localStorage.getItem(BRAND.storageKeys.migratedFromClaimproof) === 'true') {
+      return { migrated: false, counts };
+    }
+  } catch {
+    /* ignore storage read errors */
+  }
+
+  try {
     const legacyExists = await Dexie.exists(BRAND.legacyDbName);
     if (!legacyExists) {
       return { migrated: false, counts };
     }
 
+    // Open legacy DB without forcing version(1) so higher legacy schema versions do not throw VersionError
     const legacyDb = new Dexie(BRAND.legacyDbName);
-    legacyDb.version(1).stores(DB_STORES_V1);
     await legacyDb.open();
 
     const tableNames = Object.keys(DB_STORES_V1) as Array<keyof typeof DB_STORES_V1>;
+    const legacyTableSet = new Set(legacyDb.tables.map((t) => t.name));
     let anyCopied = false;
 
     for (const name of tableNames) {
+      if (!legacyTableSet.has(name)) {
+        counts[name] = 0;
+        continue;
+      }
       const src = legacyDb.table(name);
       const dest = db.table(name);
       const rows = await src.toArray();
       if (rows && rows.length > 0) {
-        await dest.bulkPut(rows);
-        counts[name] = rows.length;
-        anyCopied = true;
+        const pk = dest.schema.primKey.name;
+        const existingKeys = new Set<unknown>(await dest.toCollection().primaryKeys());
+        const missingRows = pk
+          ? rows.filter((row: Record<string, unknown>) => !existingKeys.has(row?.[pk]))
+          : rows;
+        if (missingRows.length > 0) {
+          await dest.bulkPut(missingRows);
+          counts[name] = missingRows.length;
+          anyCopied = true;
+        } else {
+          counts[name] = 0;
+        }
       } else {
         counts[name] = 0;
       }

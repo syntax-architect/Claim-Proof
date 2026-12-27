@@ -57,7 +57,7 @@ const FALLBACK: LicenseState = {
 
 export const CLOCK_ROLLBACK_CODE = 'CLOCK_ROLLBACK_DETECTED' as const;
 const MONOTONIC_TS_KEY = 'saboot_monotonic_ts';
-const CLOCK_DRIFT_TOLERANCE_MS = 60_000;
+const CLOCK_DRIFT_TOLERANCE_MS = 15 * 60 * 1000;
 
 /* In-memory cache ONLY — never trust localStorage['saboot_last_plan'] for unlocks. */
 const PLAN_CACHE_KEY = BRAND.storageKeys.lastPlan;
@@ -886,9 +886,23 @@ export async function syncLicenseIfDue(options?: {
           return { checked: true, status: 'updated' };
         }
       }
+      const serverCheckedMs =
+        typeof body.checkedAt === 'number' && Number.isFinite(body.checkedAt) && body.checkedAt > 0
+          ? Math.floor(body.checkedAt * 1000)
+          : null;
+      if (serverCheckedMs !== null) {
+        try {
+          if (typeof localStorage !== 'undefined') {
+            localStorage.setItem(MONOTONIC_TS_KEY, String(serverCheckedMs));
+          }
+        } catch {
+          /* ignore */
+        }
+      }
       const syncedState: LicenseState = {
         ...attemptState,
-        lastSyncedAt: now
+        lastSyncedAt: serverCheckedMs ?? now,
+        ...(serverCheckedMs !== null ? { lastSeenAt: serverCheckedMs } : {})
       };
       await db.license_state.put({ key: 'active', value: syncedState });
       remember(syncedState);

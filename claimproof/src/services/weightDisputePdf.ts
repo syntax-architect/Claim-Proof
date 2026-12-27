@@ -133,9 +133,42 @@ export async function generateWeightDisputePdf(
     `Kindly review and adjust the excess shipping weight charge accordingly. Thank you.`
   ].filter(Boolean);
 
-  for (const l of letterLines) {
-    page.drawText(ascii(l), { x: margin, y, size: 8.5, font: helv, color: dark });
-    y -= 14;
+  const wrapPdfLine = (raw: string, maxW: number, size: number): string[] => {
+    const words = ascii(raw).split(/\s+/).filter(Boolean);
+    if (words.length === 0) return [''];
+    const lines: string[] = [];
+    let current = words[0];
+    for (let i = 1; i < words.length; i++) {
+      const candidate = `${current} ${words[i]}`;
+      if (helv.widthOfTextAtSize(candidate, size) <= maxW) {
+        current = candidate;
+      } else {
+        lines.push(current);
+        current = words[i];
+      }
+    }
+    lines.push(current);
+    return lines;
+  };
+
+  let activePage = page;
+  const drawFooter = (p: typeof page) => {
+    p.drawText(
+      ascii(`Generated locally by ${BRAND.name} (${BRAND.domain}) - Zero cloud upload.`),
+      { x: margin, y: 20, size: 7.4, font: helv, color: muted }
+    );
+  };
+
+  for (const rawLine of letterLines) {
+    for (const wrapped of wrapPdfLine(rawLine, contentW, 8.5)) {
+      if (y - 14 < margin + 24) {
+        drawFooter(activePage);
+        activePage = pdfDoc.addPage([pageW, pageH]);
+        y = pageH - margin;
+      }
+      activePage.drawText(wrapped, { x: margin, y, size: 8.5, font: helv, color: dark });
+      y -= 14;
+    }
   }
 
   if (input.scalePhotoPng && input.scalePhotoPng.byteLength > 0) {
@@ -143,21 +176,25 @@ export async function generateWeightDisputePdf(
     try {
       const img = await pdfDoc.embedPng(input.scalePhotoPng);
       const scale = Math.min(contentW / img.width, 220 / img.height);
-      page.drawImage(img, {
+      const drawW = img.width * scale;
+      const drawH = img.height * scale;
+      if (y - drawH < margin + 24) {
+        drawFooter(activePage);
+        activePage = pdfDoc.addPage([pageW, pageH]);
+        y = pageH - margin;
+      }
+      activePage.drawImage(img, {
         x: margin,
-        y: y - img.height * scale,
-        width: img.width * scale,
-        height: img.height * scale
+        y: y - drawH,
+        width: drawW,
+        height: drawH
       });
     } catch {
       /* ignore invalid PNG */
     }
   }
 
-  page.drawText(
-    ascii(`Generated locally by ${BRAND.name} (${BRAND.domain}) - Zero cloud upload.`),
-    { x: margin, y: 20, size: 7.4, font: helv, color: muted }
-  );
+  drawFooter(activePage);
 
   return pdfDoc.save();
 }

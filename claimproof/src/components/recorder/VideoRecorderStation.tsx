@@ -384,6 +384,16 @@ export function VideoRecorderStation({ className }: { className?: string }) {
     voiceEnabledRef.current = voiceEnabled;
   }, [voiceEnabled]);
   const [availableCameras, setAvailableCameras] = useState<MediaDeviceInfo[]>([]);
+  const [primaryCamId, setPrimaryCamId] = useState<string>(() => {
+    try {
+      return localStorage.getItem('saboot_primary_camera_id') ?? '';
+    } catch {
+      return '';
+    }
+  });
+  const primaryCamIdRef = useRef(primaryCamId);
+  primaryCamIdRef.current = primaryCamId;
+  const [switchingCamera, setSwitchingCamera] = useState(false);
   const [secondaryCamId, setSecondaryCamId] = useState<string>('');
   const [pipActive, setPipActive] = useState(false);
 
@@ -592,7 +602,7 @@ export function VideoRecorderStation({ className }: { className?: string }) {
       const video = videoRef.current;
       const canvas = canvasRef.current;
       if (!pipeline.bound && video && canvas) {
-        const bound = await pipeline.bind(video, canvas);
+        const bound = await pipeline.bind(video, canvas, primaryCamIdRef.current || undefined);
         setMode(bound);
       }
       const quota = await checkRecordingQuota();
@@ -1424,11 +1434,12 @@ export function VideoRecorderStation({ className }: { className?: string }) {
     const canvas = canvasRef.current;
     if (!pipeline || !video || !canvas) return;
     toast.info('Requesting camera access...');
-    const bound = await pipeline.bind(video, canvas);
+    const bound = await pipeline.bind(video, canvas, primaryCamIdRef.current || undefined);
     setMode(bound);
     const err = pipeline.cameraErrorType;
     setCameraError(err);
     if (bound === 'camera') {
+      void pipeline.listVideoDevices().then(setAvailableCameras);
       setCameraBlocked(false);
       setCameraError(null);
       toast.success('Camera connected', 'Live webcam stream initialized successfully.');
@@ -1486,7 +1497,7 @@ export function VideoRecorderStation({ className }: { className?: string }) {
       const video = videoRef.current;
       const canvas = canvasRef.current;
       if (!video || !canvas || cancelled) return;
-      const bound = await pipeline.bind(video, canvas);
+      const bound = await pipeline.bind(video, canvas, primaryCamIdRef.current || undefined);
       if (cancelled) {
         void pipeline.release();
         return;
@@ -1495,6 +1506,7 @@ export function VideoRecorderStation({ className }: { className?: string }) {
       const err = pipeline.cameraErrorType;
       setCameraError(err);
       if (bound === 'camera') {
+        void pipeline.listVideoDevices().then(setAvailableCameras);
         setCameraBlocked(false);
         setCameraError(null);
         const sc = await startCameraScanner(video, (code) => void handleScanRef.current(code), {
@@ -1917,6 +1929,101 @@ export function VideoRecorderStation({ className }: { className?: string }) {
         subtitle="Scan → uncut video starts itself → scan the next parcel to chain instantly"
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            {/* Primary Camera selector — available on ALL tiers (separate from Warehouse CAM 2 PiP) */}
+            <div className="glass-soft flex min-w-0 max-w-full items-center gap-1.5 px-2.5 py-1.5">
+              <Camera
+                className={cn(
+                  'h-3.5 w-3.5 shrink-0',
+                  mode === 'camera' ? 'text-success-400' : 'text-slate-400'
+                )}
+              />
+              <select
+                aria-label={t('recorder.primaryCam.selectLabel')}
+                data-testid="primary-camera-select"
+                disabled={stage === 'recording' || switchingCamera}
+                value={primaryCamId}
+                onFocus={() => {
+                  void pipelineRef.current?.listVideoDevices().then(setAvailableCameras);
+                }}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  setPrimaryCamId(nextId);
+                  try {
+                    if (nextId) localStorage.setItem('saboot_primary_camera_id', nextId);
+                    else localStorage.removeItem('saboot_primary_camera_id');
+                  } catch {
+                    /* ignore storage errors */
+                  }
+                  const pipeline = pipelineRef.current;
+                  const video = videoRef.current;
+                  if (!pipeline || !video) return;
+                  setSwitchingCamera(true);
+                  void (async () => {
+                    try {
+                      scannerRef.current?.stop();
+                      const nextMode = await pipeline.switchPrimaryCamera(nextId);
+                      setMode(nextMode);
+                      setCameraError(pipeline.cameraErrorType);
+                      if (nextMode === 'camera') {
+                        setCameraBlocked(false);
+                        const sc = await startCameraScanner(
+                          video,
+                          (code) => void handleScanRef.current(code),
+                          {
+                            isRecording: () => stageRef.current === 'recording',
+                            onStatus: (status, detail) => setScanner({ status, detail }),
+                            onInvalidScan: (_raw, scanErr) => {
+                              triggerInvalidScanFlash(400);
+                              toast.warn(
+                                'Invalid barcode',
+                                `${scanErr || 'Code not recognized'}. Re-align the label.`
+                              );
+                            }
+                          }
+                        );
+                        scannerRef.current = sc;
+                        setHasTorch(sc.hasTorch);
+                        setTorchOn(sc.isTorchOn());
+                        const zRange = sc.getZoomRange();
+                        setZoomRange(zRange);
+                        if (zRange) setZoomValue(sc.getZoom());
+                        toast.success(t('recorder.primaryCam.switched'));
+                      } else {
+                        toast.warn(t('recorder.primaryCam.unavailable'));
+                      }
+                    } finally {
+                      setSwitchingCamera(false);
+                    }
+                  })();
+                }}
+                className="max-w-[140px] min-w-0 bg-transparent text-[11px] text-slate-200 focus:outline-none disabled:opacity-50 sm:max-w-[180px]"
+              >
+                <option value="" className="bg-ink-900">
+                  {t('recorder.primaryCam.defaultOption')}
+                </option>
+                {availableCameras.map((cam, idx) => (
+                  <option key={cam.deviceId || idx} value={cam.deviceId} className="bg-ink-900">
+                    {cam.label || `Camera ${idx + 1}`}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                disabled={stage === 'recording' || switchingCamera}
+                onClick={() => {
+                  void pipelineRef.current?.listVideoDevices().then((list) => {
+                    setAvailableCameras(list);
+                    toast.info(t('recorder.pip.refreshed', { count: String(list.length) }));
+                  });
+                }}
+                aria-label={t('recorder.primaryCam.refreshLabel')}
+                title={t('recorder.primaryCam.refreshLabel')}
+                data-testid="primary-camera-refresh-btn"
+                className="rounded p-0.5 text-slate-400 transition hover:bg-ink-800 hover:text-success-300 disabled:opacity-50"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+              </button>
+            </div>
             {isFeatureEnabled('dualCameraPip') &&
               (canDualCam ? (
                 <div className="glass-soft flex min-w-0 max-w-full items-center gap-1.5 px-2.5 py-1.5">
@@ -2153,16 +2260,16 @@ export function VideoRecorderStation({ className }: { className?: string }) {
                   <div className="relative z-10 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/75 px-3 py-1 text-[11px] font-semibold tracking-wider text-pure-white shadow-lg backdrop-blur-sm sm:gap-2 sm:px-3.5 sm:py-1.5 sm:text-[11px]">
                     <ScanLine className="h-3 w-3 animate-rec-pulse text-success-300 sm:h-3.5 sm:w-3.5" />
                     <span>
-                      {returnMode ? 'RETURN UNBOXING' : 'READY · WAITING FOR SCAN'}
+                      {returnMode ? t('recorder.status.returnUnboxing') : t('recorder.status.waitingForScan')}
                     </span>
                   </div>
 
                   <div className="relative z-10 rounded-full border border-white/10 bg-black/75 px-3 py-1 text-center font-mono text-[11px] text-pure-white/90 shadow-lg backdrop-blur-sm sm:px-3.5 sm:text-[11px]">
                     {returnMode ? (
-                      'Hold returned parcel barcode inside frame'
+                      t('recorder.status.holdReturnBarcode')
                     ) : (
                       <>
-                        Hold AWB barcode inside frame
+                        {t('recorder.status.holdAwbBarcode')}
                         <span className="hidden sm:inline"> — or type below &amp; press Enter</span>
                       </>
                     )}
@@ -2178,12 +2285,12 @@ export function VideoRecorderStation({ className }: { className?: string }) {
                   <div className="relative z-10 flex flex-col items-center rounded-2xl border border-white/10 bg-black/70 px-6 py-5 text-center shadow-xl backdrop-blur-sm">
                     <ScanLine className="h-9 w-9 animate-rec-pulse text-success-300" />
                     <div className="mt-3 font-display text-lg font-bold tracking-[0.14em] text-pure-white sm:text-xl sm:tracking-[0.2em]">
-                      {returnMode ? 'RETURN UNBOXING SCAN' : 'WAITING FOR SCAN'}
+                      {returnMode ? t('recorder.status.returnUnboxingScan') : t('recorder.status.waitingForScan')}
                     </div>
                     <div className="mt-2 max-w-[280px] font-mono text-xs leading-relaxed text-pure-white/80 sm:max-w-none">
                       {returnMode
-                        ? 'Scan returned parcel AWB barcode to start guided unboxing'
-                        : 'Scan an AWB barcode — or type it below and press Enter'}
+                        ? t('recorder.status.scanReturnPrompt')
+                        : t('recorder.status.scanAwbPrompt')}
                     </div>
                     {returnMode && (
                       <Badge tone="warn" className="mt-3">

@@ -216,7 +216,53 @@ export class RecordingPipeline {
     return this.recordedBytes;
   }
 
-  async bind(video: HTMLVideoElement, canvas: HTMLCanvasElement): Promise<'camera' | 'demo'> {
+  private async acquirePrimaryStream(preferredDeviceId?: string): Promise<MediaStream> {
+    if (preferredDeviceId) {
+      try {
+        return await navigator.mediaDevices.getUserMedia({
+          video: {
+            deviceId: { exact: preferredDeviceId },
+            width: { ideal: 1280 },
+            height: { ideal: 720 }
+          },
+          audio: false
+        });
+      } catch {
+        // Fallback to default camera if the saved/selected deviceId is disconnected
+      }
+    }
+    return navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } },
+      audio: false
+    });
+  }
+
+  private setCameraErrorFromException(err: unknown): void {
+    const errName =
+      typeof err === 'object' &&
+      err !== null &&
+      'name' in err &&
+      typeof (err as { name: unknown }).name === 'string'
+        ? (err as { name: string }).name
+        : err instanceof Error
+          ? err.name
+          : '';
+    if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {
+      this.cameraError = 'permission_denied';
+    } else if (errName === 'NotFoundError' || errName === 'DevicesNotFoundError') {
+      this.cameraError = 'not_found';
+    } else if (errName === 'NotReadableError' || errName === 'TrackStartError') {
+      this.cameraError = 'in_use';
+    } else {
+      this.cameraError = 'unknown';
+    }
+  }
+
+  async bind(
+    video: HTMLVideoElement,
+    canvas: HTMLCanvasElement,
+    preferredDeviceId?: string
+  ): Promise<'camera' | 'demo'> {
     this.video = video;
     this.canvas = canvas;
     canvas.width = WIDTH;
@@ -224,12 +270,17 @@ export class RecordingPipeline {
     this.ctx = canvas.getContext('2d');
     this.cameraError = null;
 
+    if (this.stream) {
+      this.stream.getTracks().forEach((t) => {
+        t.onended = null;
+        t.stop();
+      });
+      this.stream = null;
+    }
+
     if (!this.forceDemo) {
       try {
-        this.stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } },
-          audio: false
-        });
+        this.stream = await this.acquirePrimaryStream(preferredDeviceId);
         video.srcObject = this.stream;
         video.muted = true;
         video.playsInline = true;
@@ -243,24 +294,7 @@ export class RecordingPipeline {
         // Monitor camera tracks for mid-recording disconnects
         this.attachTrackListeners(this.stream);
       } catch (err: unknown) {
-        const errName =
-          typeof err === 'object' &&
-          err !== null &&
-          'name' in err &&
-          typeof (err as { name: unknown }).name === 'string'
-            ? (err as { name: string }).name
-            : err instanceof Error
-              ? err.name
-              : '';
-        if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {
-          this.cameraError = 'permission_denied';
-        } else if (errName === 'NotFoundError' || errName === 'DevicesNotFoundError') {
-          this.cameraError = 'not_found';
-        } else if (errName === 'NotReadableError' || errName === 'TrackStartError') {
-          this.cameraError = 'in_use';
-        } else {
-          this.cameraError = 'unknown';
-        }
+        this.setCameraErrorFromException(err);
         this.mode = 'demo';
       }
     } else {
@@ -270,6 +304,58 @@ export class RecordingPipeline {
     if (this.mode === 'demo') this.demoT0 = performance.now();
     this.startCompositor();
     this.setupVisibilityListener();
+    return this.mode;
+  }
+
+  /**
+   * Switches the active primary camera (e.g. built-in laptop webcam -> USB webcam / virtual phone camera).
+   * Stops prior stream tracks cleanly and falls back to demo mode if no camera can be opened.
+   */
+  async switchPrimaryCamera(deviceId: string): Promise<'camera' | 'demo'> {
+    if (!this.video || !this.canvas) return this.mode ?? 'demo';
+    if (this.recording) return this.mode ?? 'camera';
+
+    if (this.stream) {
+      this.stream.getTracks().forEach((t) => {
+        t.onended = null;
+        t.stop();
+      });
+      this.stream = null;
+    }
+
+    this.cameraError = null;
+    if (this.forceDemo) {
+      this.mode = 'demo';
+      return 'demo';
+    }
+
+    try {
+      const nextStream = deviceId
+        ? await navigator.mediaDevices.getUserMedia({
+            video: {
+              deviceId: { exact: deviceId },
+              width: { ideal: 1280 },
+              height: { ideal: 720 }
+            },
+            audio: false
+          })
+        : await this.acquirePrimaryStream();
+      this.stream = nextStream;
+      this.video.srcObject = nextStream;
+      this.video.muted = true;
+      this.video.playsInline = true;
+      try {
+        await this.video.play();
+      } catch {
+        /* best effort autoplay */
+      }
+      this.mode = 'camera';
+      this.attachTrackListeners(nextStream);
+    } catch (err: unknown) {
+      this.setCameraErrorFromException(err);
+      this.mode = 'demo';
+      this.demoT0 = performance.now();
+    }
     return this.mode;
   }
 

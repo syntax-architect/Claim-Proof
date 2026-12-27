@@ -83,19 +83,19 @@ export function VaultOpsPanel() {
               <div className="font-mono text-base font-bold text-success-400">
                 {Array.isArray(queue?.restock) ? queue.restock.length : 0}
               </div>
-              <div className="text-[10px] text-slate-300">{t('vaultOps.statusRestock')}</div>
+              <div className="text-[11px] text-slate-300">{t('vaultOps.statusRestock')}</div>
             </div>
             <div className="rounded-lg border border-warn-500/30 bg-warn-500/10 p-2">
               <div className="font-mono text-base font-bold text-warn-400">
                 {Array.isArray(queue?.quarantine) ? queue.quarantine.length : 0}
               </div>
-              <div className="text-[10px] text-slate-300">{t('vaultOps.statusQuarantine')}</div>
+              <div className="text-[11px] text-slate-300">{t('vaultOps.statusQuarantine')}</div>
             </div>
             <div className="rounded-lg border border-danger-500/30 bg-danger-500/10 p-2">
               <div className="font-mono text-base font-bold text-danger-400">
                 {Array.isArray(queue?.dispute) ? queue.dispute.length : 0}
               </div>
-              <div className="text-[10px] text-slate-300">{t('vaultOps.statusDispute')}</div>
+              <div className="text-[11px] text-slate-300">{t('vaultOps.statusDispute')}</div>
             </div>
           </div>
           <Button

@@ -50,7 +50,7 @@ export const PhotoSlotsPanel = memo(function PhotoSlotsPanel({
               />
             ) : (
               <div className="flex h-full flex-col items-center justify-center gap-1 text-slate-300">
-                <span className="font-mono text-[9px] font-medium text-slate-200">
+                <span className="font-mono text-[11px] font-medium text-slate-200">
                   {SLOT_LABELS[i]}
                 </span>
               </div>

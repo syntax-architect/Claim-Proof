@@ -49,7 +49,7 @@ function EvidenceColumn({
       <div className="mb-2 flex items-center justify-between">
         <Badge tone={badge}>{title}</Badge>
         {side?.rec && (
-          <span className="font-mono text-[10px] text-slate-500">
+          <span className="font-mono text-[11px] text-slate-500">
             {side.rec.durationSec}s · {formatBytes(side.rec.videoBytes + side.rec.photoBytes)}
           </span>
         )}
@@ -84,7 +84,7 @@ function EvidenceColumn({
         />
       )}
       {side?.rec && (
-        <div className="mt-2 font-mono text-[10px] text-slate-500">
+        <div className="mt-2 font-mono text-[11px] text-slate-500">
           {recordingTypeLabel(side.rec.type)} · {formatIST(side.rec.startedAt)} · {side.rec.courier}
         </div>
       )}

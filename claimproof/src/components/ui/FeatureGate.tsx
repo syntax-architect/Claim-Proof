@@ -64,7 +64,7 @@ export function FeatureGate({
         className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-proof-400/55 to-transparent"
       />
       <div
-        className={`flex h-12 w-12 items-center justify-center rounded-2xl border shadow-inner ${iconColors}`}
+        className={`flex h-12 w-12 items-center justify-center rounded-2xl border ${iconColors}`}
       >
         <Lock className="h-5 w-5" aria-hidden="true" />
       </div>

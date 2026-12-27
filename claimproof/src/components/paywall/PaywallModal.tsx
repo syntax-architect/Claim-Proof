@@ -326,7 +326,7 @@ export function PaywallModal(): JSX.Element {
           >
             <Sparkles className="h-3.5 w-3.5 text-proof-400" />
             <span>Annual Pass</span>
-            <span className="rounded bg-proof-500/30 px-1.5 py-0.5 text-[10px] font-bold text-proof-300">
+            <span className="rounded bg-proof-500/30 px-1.5 py-0.5 text-[11px] font-bold text-proof-300">
               SAVE UP TO 40%
             </span>
           </button>
@@ -352,7 +352,7 @@ export function PaywallModal(): JSX.Element {
           months of {BRAND.name}!
         </div>
         {import.meta.env.VITE_GST_INVOICING_ENABLED === 'true' && (
-          <Badge tone="proof" className="shrink-0 text-[10px]">
+          <Badge tone="proof" className="shrink-0 text-[11px]">
             18% GST ITC Available
           </Badge>
         )}
@@ -461,7 +461,7 @@ export function PaywallModal(): JSX.Element {
                     <span>
                       ₹{monthlyEquivalent}/mo (₹{plan.dailyAnnualCost}/day)
                     </span>
-                    <span className="rounded bg-proof-500/20 px-1 text-[10px] text-proof-300">
+                    <span className="rounded bg-proof-500/20 px-1 text-[11px] text-proof-300">
                       Save {plan.annualSavingsPercent}%
                     </span>
                   </div>

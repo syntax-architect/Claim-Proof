@@ -417,7 +417,7 @@ export default function PricingPage() {
             </div>
           </div>
           {fingerprint && (
-            <div className="mt-3 break-all rounded-lg border border-line bg-ink-950/70 p-3 font-mono text-[10px] text-slate-500">
+            <div className="mt-3 break-all rounded-lg border border-line bg-ink-950/70 p-3 font-mono text-[11px] text-slate-500">
               {fingerprint}
             </div>
           )}
@@ -478,7 +478,7 @@ export default function PricingPage() {
           >
             <Sparkles className="h-3.5 w-3.5 shrink-0 text-proof-400" />
             <span className="whitespace-nowrap">Annual Pass</span>
-            <span className="whitespace-nowrap rounded bg-proof-600 px-1.5 py-0.5 text-[10px] font-bold text-on-accent shadow-xs">
+            <span className="whitespace-nowrap rounded bg-proof-600 px-1.5 py-0.5 text-[11px] font-bold text-on-accent shadow-xs">
               SAVE UP TO 40%
             </span>
           </button>
@@ -588,7 +588,7 @@ export default function PricingPage() {
                     <span>
                       Just ₹{monthlyEquiv}/mo · ₹{plan.dailyAnnualCost}/day
                     </span>
-                    <span className="rounded border border-warn-500/35 bg-warn-500/15 px-1.5 py-0.5 text-[10px] font-bold text-warn-300">
+                    <span className="rounded border border-warn-500/35 bg-warn-500/15 px-1.5 py-0.5 text-[11px] font-bold text-warn-300">
                       Save {plan.annualSavingsPercent}%
                     </span>
                   </div>

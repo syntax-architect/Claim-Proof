@@ -140,7 +140,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
         }
       >
         <div className="glass border-line-bright w-full max-w-lg space-y-5 rounded-2xl p-6 text-center shadow-2xl sm:p-8">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-proof-500/30 bg-proof-500/10 text-proof-400 shadow-inner">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-proof-500/30 bg-proof-500/10 text-proof-400">
             <ShieldCheck className="h-7 w-7 text-proof-400" />
           </div>
 

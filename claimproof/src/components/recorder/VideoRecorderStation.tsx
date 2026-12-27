@@ -314,7 +314,7 @@ function CameraDiagnostic({ errorType, onRetry }: CameraDiagnosticProps) {
           <ol className="mt-2 space-y-1.5 text-xs text-slate-300">
             {current.steps.map((s, idx) => (
               <li key={idx} className="flex items-start gap-2">
-                <span className="flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full bg-ink-800 text-[10px] font-bold text-proof-300">
+                <span className="flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full bg-ink-800 text-[11px] font-bold text-proof-300">
                   {idx + 1}
                 </span>
                 <span className="leading-relaxed">
@@ -2150,14 +2150,14 @@ export function VideoRecorderStation({ className }: { className?: string }) {
                   <div className="absolute bottom-11 left-4 h-6 w-6 border-b-2 border-l-2 border-proof-400/85 sm:bottom-12 sm:left-5 sm:h-8 sm:w-8" />
                   <div className="absolute bottom-11 right-4 h-6 w-6 border-b-2 border-r-2 border-proof-400/85 sm:bottom-12 sm:right-5 sm:h-8 sm:w-8" />
 
-                  <div className="relative z-10 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/75 px-3 py-1 text-[10px] font-semibold tracking-wider text-pure-white shadow-lg backdrop-blur-sm sm:gap-2 sm:px-3.5 sm:py-1.5 sm:text-[11px]">
+                  <div className="relative z-10 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/75 px-3 py-1 text-[11px] font-semibold tracking-wider text-pure-white shadow-lg backdrop-blur-sm sm:gap-2 sm:px-3.5 sm:py-1.5 sm:text-[11px]">
                     <ScanLine className="h-3 w-3 animate-rec-pulse text-success-300 sm:h-3.5 sm:w-3.5" />
                     <span>
                       {returnMode ? 'RETURN UNBOXING' : 'READY · WAITING FOR SCAN'}
                     </span>
                   </div>
 
-                  <div className="relative z-10 rounded-full border border-white/10 bg-black/75 px-3 py-1 text-center font-mono text-[10px] text-pure-white/90 shadow-lg backdrop-blur-sm sm:px-3.5 sm:text-[11px]">
+                  <div className="relative z-10 rounded-full border border-white/10 bg-black/75 px-3 py-1 text-center font-mono text-[11px] text-pure-white/90 shadow-lg backdrop-blur-sm sm:px-3.5 sm:text-[11px]">
                     {returnMode ? (
                       'Hold returned parcel barcode inside frame'
                     ) : (
@@ -2348,7 +2348,7 @@ export function VideoRecorderStation({ className }: { className?: string }) {
                   onChange={(e) => void handleZoomChange(Number(e.target.value))}
                   className="h-1 w-14 cursor-pointer accent-proof-500"
                 />
-                <span className="font-mono text-[10px]">{zoomValue.toFixed(1)}x</span>
+                <span className="font-mono text-[11px]">{zoomValue.toFixed(1)}x</span>
               </div>
             )}
 

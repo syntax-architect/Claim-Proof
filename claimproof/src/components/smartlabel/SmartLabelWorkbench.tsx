@@ -194,11 +194,34 @@ export function SmartLabelWorkbench() {
 
   const beginParse = useCallback(
     async (incoming: File[]) => {
-      const pdfs = incoming.filter(
+      const candidates = incoming.filter(
         (f) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf')
       );
-      if (pdfs.length === 0) {
+      if (candidates.length === 0) {
         toast.error('No PDFs found', 'Only shipping-label PDFs can be processed.');
+        return;
+      }
+      const MAX_PDF_BYTES = 50 * 1024 * 1024;
+      const pdfs: File[] = [];
+      for (const f of candidates) {
+        if (f.size > MAX_PDF_BYTES) {
+          toast.error('File too large', `${f.name} is over 50 MB. Split the PDF and try again.`);
+          continue;
+        }
+        try {
+          const head = new Uint8Array(await f.slice(0, 5).arrayBuffer());
+          const sig = String.fromCharCode(...head);
+          if (!sig.startsWith('%PDF-')) {
+            toast.error('Invalid PDF file', `${f.name} is not a real PDF document.`);
+            continue;
+          }
+        } catch {
+          toast.error('Could not read file', `Try selecting ${f.name} again.`);
+          continue;
+        }
+        pdfs.push(f);
+      }
+      if (pdfs.length === 0) {
         return;
       }
       if (pdfs.length > 15) {
@@ -686,7 +709,7 @@ export function SmartLabelWorkbench() {
                     <div className="font-display text-xl font-bold text-white mono-tabular">
                       {s.value}
                     </div>
-                    <div className="text-[10px] tracking-normal text-slate-500">
+                    <div className="text-[11px] tracking-normal text-slate-500">
                       {s.label}
                     </div>
                   </div>
@@ -717,7 +740,7 @@ export function SmartLabelWorkbench() {
                     {p.art}
                     <div className="text-center">
                       <div className="text-xs font-semibold text-white">{p.title}</div>
-                      <div className="mt-0.5 text-[9px] leading-tight text-slate-500">{p.sub}</div>
+                      <div className="mt-0.5 text-[11px] leading-tight text-slate-500">{p.sub}</div>
                     </div>
                   </button>
                 ))}
@@ -766,7 +789,7 @@ export function SmartLabelWorkbench() {
                           <button
                             type="button"
                             onClick={openProPackPaywall}
-                            className="inline-flex items-center gap-1 rounded-md border border-warn-500/40 bg-warn-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-warn-300 hover:bg-warn-500/20"
+                            className="inline-flex items-center gap-1 rounded-md border border-warn-500/40 bg-warn-500/10 px-1.5 py-0.5 text-[11px] font-semibold text-warn-300 hover:bg-warn-500/20"
                             data-testid="smartlabel-invoice-lock-badge"
                           >
                             <Lock className="h-2.5 w-2.5" aria-hidden="true" />
@@ -820,7 +843,7 @@ export function SmartLabelWorkbench() {
                             }));
                           }}
                           className={cn(
-                            'inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-semibold transition-colors',
+                            'inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold transition-colors',
                             canUseProPack && options.preset === 'custom'
                               ? 'border-proof-400 bg-proof-500/20 text-proof-300'
                               : 'border-line bg-ink-850 text-slate-400 hover:text-slate-200'
@@ -835,7 +858,7 @@ export function SmartLabelWorkbench() {
                       </div>
                       {canUseProPack && options.preset === 'custom' && (
                         <div className="grid grid-cols-2 gap-2">
-                          <label className="text-[10px] text-slate-400">
+                          <label className="text-[11px] text-slate-400">
                             {t('smartLabel.customCrop.widthMm')}
                             <input
                               type="number"
@@ -854,7 +877,7 @@ export function SmartLabelWorkbench() {
                               className="mt-1 w-full rounded-lg border border-line bg-ink-900 px-2 py-1 text-xs text-slate-100"
                             />
                           </label>
-                          <label className="text-[10px] text-slate-400">
+                          <label className="text-[11px] text-slate-400">
                             {t('smartLabel.customCrop.heightMm')}
                             <input
                               type="number"

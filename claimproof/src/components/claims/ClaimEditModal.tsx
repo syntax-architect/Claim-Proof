@@ -393,7 +393,7 @@ export function ClaimEditModal({ open, onClose, claim, onSaved }: ClaimEditModal
                   <div key={idx} className="border-b border-line/40 pb-2 last:border-b-0 last:pb-0">
                     <div className="flex items-center justify-between text-[11px] text-slate-400">
                       <span>{item.changedAt}</span>
-                      <span className="uppercase text-[10px] text-proof-400 font-bold">
+                      <span className="uppercase text-[11px] text-proof-400 font-bold">
                         {item.source || 'user_edit'}
                       </span>
                     </div>

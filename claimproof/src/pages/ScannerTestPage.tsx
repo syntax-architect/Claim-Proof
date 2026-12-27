@@ -574,7 +574,7 @@ export default function ScannerTestPage({ navigate }: { navigate: (r: Route) => 
                 title={`Key: ${k.key} · Gap: ${k.deltaMs} ms`}
               >
                 <span className="font-bold">{k.key === ' ' ? '␣' : k.key}</span>
-                <span className="text-[10px] text-slate-500">{k.deltaMs}ms</span>
+                <span className="text-[11px] text-slate-500">{k.deltaMs}ms</span>
               </span>
             ))
           )}
@@ -682,7 +682,7 @@ export default function ScannerTestPage({ navigate }: { navigate: (r: Route) => 
                         onChange={(e) => void handleZoomChange(Number(e.target.value))}
                         className="h-1.5 w-16 cursor-pointer accent-proof-500"
                       />
-                      <span className="font-mono text-[10px] text-slate-300">
+                      <span className="font-mono text-[11px] text-slate-300">
                         {zoomValue.toFixed(1)}x
                       </span>
                     </div>
@@ -914,7 +914,7 @@ export default function ScannerTestPage({ navigate }: { navigate: (r: Route) => 
                   <tr key={item.id} className="hover:bg-slate-900/40">
                     <td className="py-2.5 text-slate-400 whitespace-nowrap">{item.timeIST}</td>
                     <td className="py-2.5">
-                      <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300 uppercase">
+                      <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[11px] text-slate-300 uppercase">
                         {item.source}
                       </span>
                     </td>

@@ -67,7 +67,7 @@ async function build(batch) {
 
     /* Dashed cut border around the top-half label area. */
     page.drawRectangle({
-      x: 40, y: top - 380, width: 515, height: 340,
+      x: 40, y: top - 408, width: 515, height: 368,
       borderColor: LINE, borderWidth: 1, borderDashArray: [6, 5]
     });
 
@@ -77,9 +77,9 @@ async function build(batch) {
     page.drawLine({ start: { x: 60, y: top - 116 }, end: { x: 535, y: top - 116 }, thickness: 1, color: LINE });
 
     /* Barcode + AWB. */
-    const end = drawBarcode(page, 60, top - 210, label.awb, 54);
-    page.drawText(`AWB No: ${label.awb}`, { x: 60, y: top - 232, size: 15, font: bold, color: INK });
-    page.drawText('(Scan at every hub)', { x: end + 14, y: top - 196, size: 8, font: helv, color: MUTED });
+    const end = drawBarcode(page, 60, top - 208, label.awb, 54);
+    page.drawText(`AWB No: ${label.awb}`, { x: 60, y: top - 230, size: 15, font: bold, color: INK });
+    page.drawText('(Scan at every hub)', { x: end + 14, y: top - 194, size: 8, font: helv, color: MUTED });
 
     /* Field block. */
     const fields = [
@@ -90,26 +90,28 @@ async function build(batch) {
       `Invoice Total: ${label.total}`,
       `Courier Partner: ${label.courier}`
     ];
-    let fy = top - 262;
+    let fy = top - 258;
     for (const f of fields) {
-      page.drawText(f, { x: 60, y: fy, size: 12, font: bold, color: INK });
-      fy -= 22;
+      page.drawText(f, { x: 60, y: fy, size: 11, font: bold, color: INK });
+      fy -= 17;
     }
 
     /* Address block. */
-    page.drawText('DELIVER TO:', { x: 330, y: top - 262, size: 9, font: bold, color: MUTED });
+    page.drawText('DELIVER TO:', { x: 330, y: top - 258, size: 9, font: bold, color: MUTED });
     const addr = ['Riya Sharma', 'H No 42, Sector 14, Vashi', 'Navi Mumbai, Maharashtra 400703', 'Phone: 98XXXXXX21'];
-    let ay = top - 278;
+    let ay = top - 274;
     for (const line of addr) {
       page.drawText(line, { x: 330, y: ay, size: 10, font: helv, color: INK });
       ay -= 15;
     }
 
+    /* Footer divider & metadata (well below both field and address blocks). */
+    page.drawLine({ start: { x: 60, y: top - 358 }, end: { x: 535, y: top - 358 }, thickness: 0.5, color: LINE });
     page.drawText(`Weight: 0.${(label.qty * 137) % 900} kg   ·   COD: Prepaid`, {
-      x: 60, y: top - 352, size: 9, font: helv, color: MUTED
+      x: 60, y: top - 375, size: 9, font: helv, color: MUTED
     });
     page.drawText('If undelivered, return to origin warehouse. Keep slip for refund claims.', {
-      x: 60, y: top - 368, size: 8, font: helv, color: MUTED
+      x: 60, y: top - 391, size: 8, font: helv, color: MUTED
     });
   }
 

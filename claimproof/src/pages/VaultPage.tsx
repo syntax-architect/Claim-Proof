@@ -197,7 +197,7 @@ export function RecordingPlayer({
           ['Qty', String(recording.qty)]
         ].map(([label, value]) => (
           <div key={label} className="glass-soft p-3">
-            <div className="text-[10px] tracking-normal text-slate-500">{label}</div>
+            <div className="text-[11px] tracking-normal text-slate-500">{label}</div>
             <div className="mt-1 truncate font-mono text-xs font-semibold text-slate-200">
               {value}
             </div>

@@ -51,7 +51,7 @@ export function PortalCopyStepper({
       className="flex flex-wrap items-center gap-1.5 rounded-xl border border-line bg-ink-900/50 p-2.5"
       data-testid="portal-copy-stepper"
     >
-      <span className="mr-1 text-[10px] font-semibold tracking-normal text-slate-400">
+      <span className="mr-1 text-[11px] font-semibold tracking-normal text-slate-400">
         {t('portalStepper.label')}:
       </span>
       {steps.map((s) => (

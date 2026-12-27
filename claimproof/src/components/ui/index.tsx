@@ -268,7 +268,7 @@ export function Kbd({ children, className }: { children: ReactNode; className?: 
   return (
     <kbd
       className={cn(
-        'inline-flex h-5 min-w-5 items-center justify-center rounded-md border border-line-bright bg-ink-800/80 px-1.5 font-mono text-[10px] font-semibold text-slate-400 shadow-[0_1px_0_rgba(0,0,0,0.25)]',
+        'inline-flex h-5 min-w-5 items-center justify-center rounded-md border border-line-bright bg-ink-800/80 px-1.5 font-mono text-[11px] font-semibold text-slate-400 shadow-[0_1px_0_rgba(0,0,0,0.25)]',
         className
       )}
     >
@@ -390,7 +390,7 @@ export function StatCard({
       />
       <div className="relative flex items-start justify-between gap-2 sm:gap-3">
         <div className="min-w-0">
-          <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500 sm:text-[11px] sm:tracking-[0.14em]">
+          <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500 sm:text-[11px] sm:tracking-[0.14em]">
             {label}
           </div>
           <div className="mt-1.5 font-display text-2xl font-bold tracking-tight text-white mono-tabular sm:mt-2 sm:text-3xl">
@@ -401,7 +401,7 @@ export function StatCard({
         </div>
         <div
           className={cn(
-            'flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border shadow-inner transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-105 sm:h-10 sm:w-10',
+            'flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-105 sm:h-10 sm:w-10',
             t.chip
           )}
         >
@@ -812,7 +812,7 @@ export function EmptyState({
       aria-label={title}
       className={cn('flex flex-col items-center justify-center px-6 py-12 text-center', className)}
     >
-      <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-dashed border-line-bright bg-ink-850 text-slate-400 shadow-inner">
+      <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-dashed border-line-bright bg-ink-850 text-slate-400">
         <Icon className="h-6 w-6" aria-hidden="true" />
       </div>
       <HeadingTag className="mt-4 font-display text-base font-semibold text-white">
@@ -1075,7 +1075,7 @@ export function PageHeader({
       {(kicker || actions) && (
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           {kicker && (
-            <span className="rounded-md border border-line bg-ink-800/60 px-2 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">
+            <span className="rounded-md border border-line bg-ink-800/60 px-2 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">
               {kicker}
             </span>
           )}
@@ -1164,7 +1164,7 @@ export function Logo({ className }: { className?: string }) {
           {BRAND.shortName}
           <span className="text-proof-600 dark:text-proof-400">.in</span>
         </div>
-        <div className="mt-1 font-mono text-[9px] font-medium uppercase tracking-[0.24em] text-slate-500">
+        <div className="mt-1 font-mono text-[11px] font-medium uppercase tracking-[0.24em] text-slate-500">
           Proof Suite
         </div>
       </div>

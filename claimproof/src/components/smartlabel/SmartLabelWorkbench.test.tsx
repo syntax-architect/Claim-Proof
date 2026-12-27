@@ -106,7 +106,7 @@ describe('SmartLabelWorkbench Component', () => {
 
     const { container } = renderWorkbench();
 
-    const file = new File(['invalid bytes'], 'corrupt.pdf', {
+    const file = new File(['%PDF-1.4 invalid body'], 'corrupt.pdf', {
       type: 'application/pdf'
     });
     const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;

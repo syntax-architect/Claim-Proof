@@ -521,7 +521,7 @@ export default function SettingsPage() {
                   : t('settings.vault.connect')}
               </Button>
             </div>
-            <div className="rounded-lg border border-line bg-ink-950/70 p-3 font-mono text-[10px] leading-relaxed text-slate-500">
+            <div className="rounded-lg border border-line bg-ink-950/70 p-3 font-mono text-[11px] leading-relaxed text-slate-500">
               {'<vault>\\<YYYY-MM-DD>\\<Dispatch|Return>\\<AWB>\\'}
               <br />
               {'{AWB}_Video.mp4 · {AWB}_Photo_Collage.jpg'}
@@ -830,12 +830,12 @@ export default function SettingsPage() {
                           {config.displayName}
                         </span>
                         {unverified && (
-                          <Badge tone="warn" className="text-[10px]">
+                          <Badge tone="warn" className="text-[11px]">
                             {UNVERIFIED_LABEL}
                           </Badge>
                         )}
                         {isCustom && (
-                          <Badge tone="proof" className="text-[10px]">
+                          <Badge tone="proof" className="text-[11px]">
                             {t('settings.claimWindows.customBadge')}
                           </Badge>
                         )}
@@ -1198,7 +1198,7 @@ export default function SettingsPage() {
               </summary>
               <div className="mt-2 space-y-2 leading-relaxed text-slate-500">
                 <div>{t('settings.about.techStack')}</div>
-                <div className="font-mono text-[10px]">
+                <div className="font-mono text-[11px]">
                   {t('settings.about.techPairingEnv', {
                     status: paired
                       ? t('settings.about.techPairingConfigured')

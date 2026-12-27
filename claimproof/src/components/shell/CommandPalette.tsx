@@ -291,7 +291,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
               ) : (
                 groups.map(({ group, items }) => (
                   <div key={group} className="pb-1">
-                    <div className="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+                    <div className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">
                       {group}
                     </div>
                     {items.map(({ cmd, globalIndex }) => {

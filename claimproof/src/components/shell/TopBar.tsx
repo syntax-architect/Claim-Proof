@@ -66,7 +66,7 @@ function QuotaChip({
           {used}
           <span className="text-slate-500">/{limitLabel}</span>
         </div>
-        <div className="hidden text-[9px] tracking-normal text-slate-500 2xl:block">
+        <div className="hidden text-[11px] tracking-normal text-slate-500 2xl:block">
           {label}
         </div>
       </div>

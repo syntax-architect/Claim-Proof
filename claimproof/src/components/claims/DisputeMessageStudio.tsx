@@ -11,6 +11,8 @@ import {
   Sparkles
 } from 'lucide-react';
 import {
+  FIELD_LABELS_EN,
+  FIELD_LABELS_HI,
   getDisputeTemplate,
   renderDisputeTemplate,
   type DisputeTemplateCategory,
@@ -334,14 +336,18 @@ export function DisputeMessageStudio({
           <div className="space-y-1">
             <p className="font-semibold">{t('dispute.missingFieldsBanner')}</p>
             <div className="flex flex-wrap gap-1.5 pt-1">
-              {renderResult.missingFields.map((field) => (
-                <span
-                  key={field}
-                  className="rounded border border-warn-500/50 bg-warn-500/20 px-1.5 py-0.5 font-mono text-[11px] font-bold text-warn-300"
-                >
-                  {field}
-                </span>
-              ))}
+              {renderResult.missingFields.map((field) => {
+                const labels = language === 'hi' ? FIELD_LABELS_HI : FIELD_LABELS_EN;
+                const display = labels[field as keyof DisputeTemplateData] ?? field;
+                return (
+                  <span
+                    key={field}
+                    className="rounded border border-warn-500/50 bg-warn-500/20 px-1.5 py-0.5 text-[11px] font-medium text-warn-300"
+                  >
+                    {display}
+                  </span>
+                );
+              })}
             </div>
           </div>
         </div>
@@ -363,7 +369,7 @@ export function DisputeMessageStudio({
             <Eye className="h-3.5 w-3.5" />
             {t('dispute.tabPreview')}
             {hasMissing && (
-              <span className="rounded-full bg-warn-500/30 px-1.5 py-0.2 font-mono text-[10px] text-warn-300">
+              <span className="rounded-full bg-warn-500/30 px-1.5 py-0.2 font-mono text-[11px] text-warn-300">
                 {renderResult.missingFields.length}
               </span>
             )}
@@ -457,7 +463,7 @@ export function DisputeMessageStudio({
         </div>
         {isFeatureEnabled('grievanceEscalation') && (
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[10px] tracking-normal text-slate-400">
+            <span className="text-[11px] tracking-normal text-slate-400">
               {t('escalation.label')}:
             </span>
             {(['L1', 'L2', 'L3'] as EscalationLevel[]).map((lvl) => (

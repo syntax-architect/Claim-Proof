@@ -137,7 +137,7 @@ function WeekChart({ data }: { data: { key: string; labels: number; recordings: 
               title={`${d.recordings} proof clips`}
             />
           </div>
-          <div className="font-mono text-[9px] text-slate-500">
+          <div className="font-mono text-[11px] text-slate-500">
             {ddMmm(new Date(`${d.key}T12:00:00+05:30`).getTime())}
           </div>
         </div>

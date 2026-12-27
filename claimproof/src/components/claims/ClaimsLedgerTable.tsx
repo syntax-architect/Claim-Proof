@@ -349,7 +349,7 @@ export function ClaimsLedgerTable({ claims, onRefresh, className }: ClaimsLedger
             aria-label="Claims Ledger Table"
           >
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-line bg-ink-950/60 tracking-normal text-[10px] font-semibold text-slate-400">
+              <thead className="border-b border-line bg-ink-950/60 tracking-normal text-[11px] font-semibold text-slate-400">
                 <tr>
                   <th scope="col" className="px-4 py-3">
                     AWB
@@ -512,7 +512,7 @@ export function ClaimsLedgerTable({ claims, onRefresh, className }: ClaimsLedger
               <div key={idx} className="rounded-xl border border-line bg-ink-950/70 p-3 space-y-1">
                 <div className="flex items-center justify-between text-[11px] text-slate-400">
                   <span>{entry.changedAt}</span>
-                  <span className="uppercase text-[10px] font-bold text-proof-400">
+                  <span className="uppercase text-[11px] font-bold text-proof-400">
                     {entry.source || 'user_edit'}
                   </span>
                 </div>

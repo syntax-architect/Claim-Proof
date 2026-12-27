@@ -185,7 +185,7 @@ export function CancellationWatchlistModal({
                   <div className="min-w-0">
                     <span className="font-mono font-semibold text-white">{entry.awb}</span>
                     <span className="ml-2 text-slate-400">{entry.reason}</span>
-                    <span className="ml-2 font-mono text-[10px] text-slate-500">
+                    <span className="ml-2 font-mono text-[11px] text-slate-500">
                       {formatISTShort(entry.addedAt)}
                     </span>
                   </div>

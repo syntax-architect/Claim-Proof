@@ -442,3 +442,47 @@ html[data-recording-active='true'] .animate-rec-pulse {
 input[data-scansink='true']:focus-visible {
   outline: none;
 }
+
+/* Unslop: uniform industry-standard 1.5px stroke on all Lucide line icons */
+svg.lucide {
+  stroke-width: 1.5 !important;
+}
+
+/* Executive polish: display typography, crisp hairlines, tabular numbers, refined scrollbars */
+.font-display {
+  letter-spacing: -0.025em;
+  font-feature-settings: "liga" 1, "kern" 1;
+}
+
+.font-mono,
+.mono-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* Crisp keyboard focus ring */
+:focus-visible {
+  outline: 2px solid color-mix(in srgb, currentColor 45%, transparent);
+  outline-offset: 2px;
+}
+
+/* Quiet custom scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.22);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.38);
+}

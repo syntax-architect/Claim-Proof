@@ -532,7 +532,7 @@ export function AccountPanel({
                         <MonitorSmartphone className="h-3.5 w-3.5 shrink-0 text-proof-400" />
                         <span className="truncate">{dev.label}</span>
                       </div>
-                      <div className="font-mono text-[10px] text-slate-500">
+                      <div className="font-mono text-[11px] text-slate-500">
                         {dev.fingerprintPrefix}
                         {formatTimestampSafe(dev.lastSeenAt)
                           ? ` · ${formatTimestampSafe(dev.lastSeenAt)}`

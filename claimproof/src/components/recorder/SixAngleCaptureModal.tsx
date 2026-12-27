@@ -180,7 +180,7 @@ export function SixAngleCaptureModal({
                   <span className="font-semibold text-slate-200">
                     {slot.order}. {slot.label}
                   </span>
-                  <span className="inline-flex items-center gap-1 text-[10px]">
+                  <span className="inline-flex items-center gap-1 text-[11px]">
                     <Upload className="h-3 w-3" /> Upload / Snap
                   </span>
                 </div>

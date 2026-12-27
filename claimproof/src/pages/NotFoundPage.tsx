@@ -71,7 +71,7 @@ export default function NotFoundPage({ navigate, path }: NotFoundPageProps) {
 
         {displayPath && (
           <div className="mt-5 rounded-lg border border-line bg-ink-850/80 p-2.5 text-left">
-            <div className="text-[10px] font-semibold tracking-normal text-slate-500">
+            <div className="text-[11px] font-semibold tracking-normal text-slate-500">
               Unrecognized path
             </div>
             <div className="mt-1 font-mono text-xs text-slate-300 break-all">{displayPath}</div>

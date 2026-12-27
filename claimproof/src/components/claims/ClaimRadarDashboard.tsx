@@ -465,7 +465,7 @@ function ClaimRow({
           <Ring progress={progress} size={64} stroke={6} tone={ringTone}>
             <span
               className={cn(
-                'font-mono text-[10px] font-bold',
+                'font-mono text-[11px] font-bold',
                 ringTone === 'danger'
                   ? 'text-danger-300'
                   : ringTone === 'warn'
@@ -912,7 +912,7 @@ export function ClaimRadarDashboard({ className }: { className?: string }) {
                 <span className="font-semibold text-white">
                   Marketplace dispute deadlines tracked:
                 </span>
-                <span className="font-mono text-[10px] text-warn-300">
+                <span className="font-mono text-[11px] text-warn-300">
                   {UNVERIFIED_LABEL}
                 </span>
               </div>

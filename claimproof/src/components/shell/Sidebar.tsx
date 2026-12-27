@@ -282,10 +282,10 @@ export default function Sidebar({
           <ShieldCheck className="h-4 w-4 shrink-0 text-proof-400" />
           <div className="min-w-0">
             <div className="text-[11px] font-semibold text-slate-200">Local-first storage</div>
-            <div className="text-[10px] text-slate-500">₹0 server · files stay on this PC</div>
+            <div className="text-[11px] text-slate-500">₹0 server · files stay on this PC</div>
           </div>
         </div>
-        <div className="px-3 font-mono text-[10px] text-slate-600">{BRAND.legalName} v1.0.0</div>
+        <div className="px-3 font-mono text-[11px] text-slate-600">{BRAND.legalName} v1.0.0</div>
       </div>
     </aside>
   );
@@ -387,7 +387,7 @@ export function MobileNav({ route, navigate }: { route: Route; navigate: (r: Rou
               <Icon className={cn('relative z-10 h-4 w-4 shrink-0', isActive ? iconColor : 'text-slate-500')} />
               <span className="relative z-10">{label}</span>
               {badge !== undefined && badge > 0 && (
-                <span className="relative z-10 rounded-full bg-danger-500 px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none text-pure-white">
+                <span className="relative z-10 rounded-full bg-danger-500 px-1.5 py-0.5 font-mono text-[11px] font-bold leading-none text-pure-white">
                   {badge}
                 </span>
               )}

@@ -77,7 +77,7 @@ export const ForensicsPanel = memo(function ForensicsPanel({
               <button
                 type="button"
                 onClick={onToggleScale}
-                className="text-[10px] font-semibold text-proof-300 hover:underline"
+                className="text-[11px] font-semibold text-proof-300 hover:underline"
               >
                 {scaleConnected
                   ? t('captureDetails.scaleDisconnect')

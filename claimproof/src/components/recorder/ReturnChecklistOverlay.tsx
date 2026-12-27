@@ -97,24 +97,24 @@ export function ReturnChecklistOverlay({
         <div className="flex items-center gap-2">
           <Package className="h-4 w-4 text-proof-300" />
           <span className="font-display text-sm font-bold text-white">{profile.displayName}</span>
-          <Badge tone="warn" className="text-[10px]">
+          <Badge tone="warn" className="text-[11px]">
             {profile.status}
           </Badge>
         </div>
 
         <div className="flex items-center gap-2">
           {allStepsComplete && (
-            <Badge tone="proof" className="text-[10px]">
+            <Badge tone="proof" className="text-[11px]">
               ALL STEPS VERIFIED
             </Badge>
           )}
           {linkedDispatch ? (
-            <Badge tone="proof" className="text-[10px]">
+            <Badge tone="proof" className="text-[11px]">
               <LinkIcon className="h-3 w-3" />
               Linked to Dispatch #{linkedDispatch.id} ({linkedDispatch.sku || 'SKU matched'})
             </Badge>
           ) : (
-            <Badge tone="neutral" className="text-[10px]">
+            <Badge tone="neutral" className="text-[11px]">
               Standalone Return (No dispatch video on file)
             </Badge>
           )}
@@ -200,9 +200,9 @@ export function ReturnChecklistOverlay({
                     >
                       {step.order}. {step.title}
                     </span>
-                    <Kbd className="text-[9px]">{step.hotkey}</Kbd>
+                    <Kbd className="text-[11px]">{step.hotkey}</Kbd>
                     {isDone && offset !== undefined && (
-                      <span className="font-mono text-[10px] text-proof-400">T+{offset}s</span>
+                      <span className="font-mono text-[11px] text-proof-400">T+{offset}s</span>
                     )}
                   </div>
                   <p className="mt-0.5 text-[11px] text-slate-400">{step.instruction}</p>
@@ -253,7 +253,7 @@ export function ReturnChecklistOverlay({
                 aria-pressed={isSelected}
               >
                 <span className="text-xs font-bold leading-tight">{cond.label}</span>
-                <span className="mt-1 text-[9px] line-clamp-2 leading-tight opacity-75">
+                <span className="mt-1 text-[11px] line-clamp-2 leading-tight opacity-75">
                   {cond.description}
                 </span>
               </button>

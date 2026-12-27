@@ -360,7 +360,7 @@ export function OnboardingModal({ open, onClose, navigate }: OnboardingModalProp
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-1">
                           <span className="font-semibold text-sm">{m.name}</span>
-                          <span className="rounded bg-ink-950/80 px-1.5 py-0.5 font-mono text-[9px] text-proof-300">
+                          <span className="rounded bg-ink-950/80 px-1.5 py-0.5 font-mono text-[11px] text-proof-300">
                             {m.badge}
                           </span>
                         </div>
@@ -483,7 +483,7 @@ export function OnboardingModal({ open, onClose, navigate }: OnboardingModalProp
                 ) : (
                   <div className="space-y-3">
                     <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-ink-800 text-slate-400">
-                      <ScanLine className="h-6 w-6 animate-pulse text-proof-400" />
+                      <ScanLine className="h-6 w-6 text-proof-400" />
                     </div>
                     <div className="space-y-1">
                       <div className="font-semibold text-sm text-white">Scan any barcode now</div>

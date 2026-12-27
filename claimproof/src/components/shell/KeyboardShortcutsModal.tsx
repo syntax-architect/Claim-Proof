@@ -48,7 +48,7 @@ function ShortcutGroup({ title, rows }: { title: string; rows: ShortcutRow[] }) 
             <div className="flex shrink-0 items-center gap-1">
               {row.keys.map((k, idx) => (
                 <span key={k} className="flex items-center gap-1">
-                  {idx > 0 && <span className="text-[10px] text-slate-500">+</span>}
+                  {idx > 0 && <span className="text-[11px] text-slate-500">+</span>}
                   <Kbd>{k}</Kbd>
                 </span>
               ))}

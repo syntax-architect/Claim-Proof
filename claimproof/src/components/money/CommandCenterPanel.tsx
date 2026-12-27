@@ -201,13 +201,13 @@ export function CommandCenterPanel() {
             <div className="space-y-3" data-testid="settlement-summary">
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <div className="rounded-xl border border-line bg-ink-900/60 p-3">
-                  <div className="text-[10px] uppercase text-slate-500">
+                  <div className="text-[11px] uppercase text-slate-500">
                     {t('phase3.reconcile.rowsParsed')}
                   </div>
                   <div className="font-mono text-lg font-bold text-white">{summary.totalRows}</div>
                 </div>
                 <div className="rounded-xl border border-line bg-ink-900/60 p-3">
-                  <div className="text-[10px] uppercase text-slate-500">
+                  <div className="text-[11px] uppercase text-slate-500">
                     {t('phase3.reconcile.matchedOrders')}
                   </div>
                   <div className="font-mono text-lg font-bold text-success-400">
@@ -215,7 +215,7 @@ export function CommandCenterPanel() {
                   </div>
                 </div>
                 <div className="rounded-xl border border-line bg-ink-900/60 p-3">
-                  <div className="text-[10px] uppercase text-slate-500">
+                  <div className="text-[11px] uppercase text-slate-500">
                     {t('phase3.reconcile.totalSettled')}
                   </div>
                   <div className="font-mono text-lg font-bold text-white">
@@ -223,7 +223,7 @@ export function CommandCenterPanel() {
                   </div>
                 </div>
                 <div className="rounded-xl border border-line bg-ink-900/60 p-3">
-                  <div className="text-[10px] uppercase text-slate-500">
+                  <div className="text-[11px] uppercase text-slate-500">
                     {t('phase3.reconcile.flaggedGap')}
                   </div>
                   <div className="font-mono text-lg font-bold text-danger-400">

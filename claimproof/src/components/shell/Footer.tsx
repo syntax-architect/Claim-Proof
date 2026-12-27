@@ -24,7 +24,7 @@ export default function Footer({ navigate }: { navigate?: (r: Route) => void }) 
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2 sm:gap-3">
               <Logo />
-              <span className="rounded-full border border-proof-500/30 bg-proof-500/10 px-2.5 py-0.5 text-[10px] font-semibold text-proof-300 sm:text-[11px]">
+              <span className="rounded-full border border-proof-500/30 bg-proof-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-proof-300 sm:text-[11px]">
                 Local-First Storage
               </span>
             </div>

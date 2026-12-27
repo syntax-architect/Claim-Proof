@@ -345,7 +345,7 @@ Database version 2 adds stores for guided return unboxing:
 | :--- | :--- | :--- | :--- | :--- |
 | **Pricing (Monthly)** | Free Forever | ₹349 / month | ₹599 / month | ₹1,199 / month |
 | **Pricing (Annual)** | Free Forever | ₹2,499 / year *(₹208/mo)* | ₹4,499 / year *(₹375/mo)* | ₹8,999 / year *(₹750/mo)* |
-| **Label Cropping & Sorting** | 15 labels / day | Unlimited | Unlimited | Unlimited |
+| **Label Cropping & Sorting** | Unlimited Free (standard presets; subtle footer) | Unlimited | Unlimited | Unlimited |
 | **AWB Video Recording** | 5 videos / day | Unlimited | Unlimited | Unlimited |
 | **Live Timestamp Watermark** | Standard | Burnt-in HD | Burnt-in HD | Burnt-in HD |
 | **Picklist & Manifests** | Included (SABOOT seal) | Clean / White-label | Clean / White-label | Clean / White-label |
@@ -628,7 +628,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the complete 3-workspace map (`claimp
 ## 14. Tier Locking, Rebalanced Free Quotas & Progressive Disclosure
 
 ### 14.1 Rebalanced Free Tier Quotas (`FREE_TIER_LIMITS` in `src/config/plans.ts`)
-* Updated Free Forever daily limits from `40 labels / 10 videos` to **`15 labels / 5 videos` per IST day**, keeping **`1` sample ClaimRadar preview + `1` trial Claim Kit**.
+* Updated Free Forever limits to **`Unlimited Free (standard presets; subtle footer)`** for label cropping and **`5 videos / IST day`**, keeping **`1` sample ClaimRadar preview + `1` trial Claim Kit**.
 * `src/lib/quota.ts`, `PricingPage.tsx`, `OverviewPage.tsx`, `site/src/pages/pricing/index.astro`, and `claimproof/public/landing.html` all reflect these rebalanced limits.
 
 ### 14.2 Phase 1–5 Feature Tier Mapping & Service-Layer Enforcement
@@ -815,20 +815,20 @@ Aligned with `https://razorpay.com/docs/webhooks/disputes`:
 
 ---
 
-## 22. Return-Video Playback, Chaining Race Fix, 90-Day Lookback & Split-Screen Ergonomics
+## 23. Return-Video Playback, Chaining Race Fix, 90-Day Lookback & Split-Screen Ergonomics
 
-### 22.1 Return Video Filename Resolution (`vaultPaths.ts`, `mediaLibrary.ts`, `claimKitBuilder.ts`, `evidenceSearch.ts`, `VideoRecorderStation.tsx`)
+### 23.1 Return Video Filename Resolution (`vaultPaths.ts`, `mediaLibrary.ts`, `claimKitBuilder.ts`, `evidenceSearch.ts`, `VideoRecorderStation.tsx`)
 * Added optional `takeIndex?: number` on `RecordingMeta` (persisted for return clips).
 * Added `resolveRecordingVideoFileName(rec)` in `src/lib/vaultPaths.ts` returning `returnVideoFileName(rec.awb, rec.videoMime, rec.takeIndex ?? 1)` for `type === 'return'` and `videoFileName(rec.awb, rec.videoMime)` for `dispatch`.
 * Updated `mediaLibrary.ts`, `claimKitBuilder.ts`, and `evidenceSearch.ts` to resolve via `resolveRecordingVideoFileName(rec)` with fallback to legacy `videoFileName(rec.awb, rec.videoMime)`.
 
-### 22.2 Chained Scan Serialization, Quota Timing, Size Guard & Video Compression
+### 23.2 Chained Scan Serialization, Quota Timing, Size Guard & Video Compression
 * `VideoRecorderStation.tsx`: Serializes chained scans with `pendingChainRef` / `isChainingRef` so `await stopAndPersist()` completes before `await startRecordingFor(code)`. In Return Unboxing Mode, prompts for mandatory condition selection before chaining.
 * `quota.ts` & `VideoRecorderStation.tsx`: Added `checkRecordingQuota()`, fixed hardcoded `'10 recorded AWBs'` message to use `FREE_AWBS_PER_DAY` (`5`), and calls `addAwbsRecorded()` only after `pipeline.startRecording()` succeeds.
 * `RecordingTimerHud.tsx`: Shows live amber warning when approaching (`>= 85%`) or exceeding target size while keeping the original Vault file untouched (Rule 11).
 * `videoProcessing.ts`: Starts `renderLoop()` inside `video.play().then(() => renderLoop())` (fixing 0-frame bug) and never skips re-encoding when `options?.blurLabelAddress === true` even if `currentSize <= targetSizeBytes`.
 
-### 22.3 Voice Callouts, Phone-Webcam Refresh & 90-Day Dispatch Lookback
+### 23.3 Voice Callouts, Phone-Webcam Refresh & 90-Day Dispatch Lookback
 * `voiceCallouts.ts` & `VideoRecorderStation.tsx`: Passes active UI `locale` (`'en'` / `'hi'`) and `matched` flag to `formatParcelCallout` on both idle and chained scans, sets `utter.lang` (`'hi-IN'` / `'en-IN'`), and announces `"Unmatched parcel, recording started"` / `"अनमैच्ड पार्सल, रिकॉर्डिंग शुरू"` when an AWB is not found in `db.orders`.
 * Added a 1-click **Refresh camera list** button (`RefreshCw`) next to the camera selector for virtual phone webcams (Vivo Office Kit, Iriun, DroidCam) and responsive wrapping for 680–768px split-screen windows.
 * `claimEngine.ts`: Increased dispatch lookback cutoff from `TEN_DAYS_MS` to `NINETY_DAYS_MS = 90 * 24 * 3_600_000`.
@@ -836,13 +836,13 @@ Aligned with `https://razorpay.com/docs/webhooks/disputes`:
 
 ---
 
-## 23. Evidence & Database Protection (Auto-Persist, Full Backup/Restore & Low-Disk Guard)
+## 24. Evidence & Database Protection (Auto-Persist, Full Backup/Restore & Low-Disk Guard)
 
-### 23.1 Automatic Persistent Storage & Low-Disk Pre-Record Check (`storageHealth.ts`, `VideoRecorderStation.tsx`)
+### 24.1 Automatic Persistent Storage & Low-Disk Pre-Record Check (`storageHealth.ts`, `VideoRecorderStation.tsx`)
 * `ensurePersistentStorageAfterFirstSave()`: Automatically calls `navigator.storage.persist()` once after the seller's first saved recording, caching the outcome in `localStorage['saboot_auto_persist_attempted']` so it never spams permission prompts.
 * `checkLowDiskWarning()`: Checks `navigator.storage.estimate()` before starting a recording; warns when remaining quota is `< 200 MB` or `> 90%` full with actionable plain-language guidance (`recorder.lowDisk.*`).
 
-### 23.2 Complete All-Table Backup & Validated Merge Restore (`backupService.ts`, `SettingsPage.tsx`)
+### 24.2 Complete All-Table Backup & Validated Merge Restore (`backupService.ts`, `SettingsPage.tsx`)
 * `buildFullBackupPayload()` exports all 13 Dexie v8 user-data tables (`orders`, `batches`, `recordings`, `returnVideos`, `checklistResults`, `claims`, `usage_counters`, `operators`, `cancelledAwbs`, `skuCosts`, `skuLocations`, `rtoPincodes`, and safe `settings`), explicitly excluding `vault` directory handles, `media_cache` binary blobs, and license/JWT/secret keys.
 * `parseAndValidateBackup()` rejects malformed JSON, unsupported schema versions, invalid table shapes, and prototype-pollution keys (`__proto__`, `constructor`, `prototype`) with plain-language errors.
 * `restoreBackupMerge()` previews per-table record counts in `SettingsPage.tsx` and merges non-destructively inside a single Dexie `rw` transaction without overwriting newer local records.
@@ -851,7 +851,7 @@ Aligned with `https://razorpay.com/docs/webhooks/disputes`:
 
 ---
 
-## 24. Razorpay KYC Readiness, Honest Copy, Single-Source Deadlines & Brand Audit
+## 25. Razorpay KYC Readiness, Honest Copy, Single-Source Deadlines & Brand Audit
 
 * **Support & Placeholder Removal (`brand.ts`, `support.ts`, `claimproof/vite.config.ts`):** Removed the hardcoded `+919876543210` placeholder fallback from `BRAND` and `SUPPORT_CONFIG`. Added `getSupportWhatsAppNumber()`, `hasSupportWhatsApp()`, `getSupportMailtoUrl()`, and `getSupportContactUrl()`, falling back gracefully to `mailto:support@saboot.in` when `VITE_SUPPORT_WHATSAPP_NUMBER` is missing or a placeholder. Added a Vite production build-time warning when `VITE_SUPPORT_WHATSAPP_NUMBER` is unset or a placeholder.
 * **Legal, Contact & Guides (`site/src/pages/` & `site/src/content/guides/`):** Replaced every `[TODO real copy ...]` placeholder across `privacy`, `contact`, `about`, `refund`, `terms`, and all 3 guides with accurate Razorpay payment-processing and local-first terms. Added complete Razorpay KYC contact details on `site/src/pages/contact/index.astro` (Business Name: `SABOOT`, Support Email: `support@saboot.in`, configurable WhatsApp/Phone, Operating Hours: `Mon–Sat, 9:30 AM – 7:30 PM IST`, Operating Location: `West Bengal, India`).
@@ -860,9 +860,9 @@ Aligned with `https://razorpay.com/docs/webhooks/disputes`:
 
 ---
 
-## 25. Tier Locking, Double-Payment Prevention, Payment/Offline Modals, Email Templates & AI SEO (`llms.txt`)
+## 26. Tier Locking, Double-Payment Prevention, Payment/Offline Modals, Email Templates & AI SEO (`llms.txt`)
 
-### 25.1 Strict Tier Locking & Feature-Gate Hardening (`tierUpgradeGuard`)
+### 26.1 Strict Tier Locking & Feature-Gate Hardening (`tierUpgradeGuard`)
 * **Double-Payment Prevention (`PaywallModal.tsx`, `PricingPage.tsx`):** Both surfaces now read `useLicense()` and compare tiers using `PLAN_RANK` (excluding demo or expired plans).
   * Active current tier is disabled and badged `ACTIVE` (`"Current plan active"`).
   * Lower tiers already outranked by the active license are grayed out, disabled, non-selectable, and badged `INCLUDED` (`"Already included in your plan"`) with zero Buy/WhatsApp CTA.
@@ -878,22 +878,22 @@ Aligned with `https://razorpay.com/docs/webhooks/disputes`:
   * `MoneyPage.tsx`: Wraps main Claims Ledger (`Date Filter`, `Plan Breakeven Meter`, KPIs, `ClaimsLedgerTable`) in `<FeatureGate feature="moneyLedger" requiredPlan="claimradar">` while keeping `settlementReconciliation` and `skuCogsPnl` gates visible below.
   * `VerifyProofPage.tsx`: Keeps offline cert verification open for all users with a non-blocking ClaimRadar Pro banner explaining creating new SHA-256 hash chains requires ClaimRadar Pro.
 
-### 25.2 Payment & Activation Status Modals (`paymentStatusModals`)
+### 26.2 Payment & Activation Status Modals (`paymentStatusModals`)
 * Added `src/components/paywall/PaymentStatusModal.tsx` supporting `activated`, `upgraded`, `moved`, `checkout_opened`, `return_success`, `payment_pending`, `payment_failed`, and `payment_cancelled` states with IST expiry timestamps (`formatISTShort`), `₹` `en-IN` amounts, payment reference IDs, plain-language next steps, and `support@saboot.in` links.
 * Added `parsePaymentReturnParams()` / `clearPaymentReturnParams()` wired via `PaymentReturnListener` in `App.tsx` (never grants paid access from URL params; strips handled params via `history.replaceState`).
 
-### 25.3 Offline Action Modal & Connectivity Guards (`offlineActionModal`)
+### 26.3 Offline Action Modal & Connectivity Guards (`offlineActionModal`)
 * Added `src/components/ui/OfflineActionModal.tsx` and `src/providers/OfflineActionProvider.tsx` (`guardOnlineAction`, `openOfflineModal`, `isOnline`) gated by `offlineActionModal` feature flag. Reassures sellers that local SmartLabel cropping, barcode recording, Vault playback/Claim Kits, and offline ES256 license key paste continue working 100% offline.
 * Wired into `TopBar.tsx` (clickable offline status badge), `PaywallModal.tsx`, `PricingPage.tsx`, `AccountPanel.tsx` (inline banner + guards for OTP/Google/Claim/Remove PC; passive mount and local sign-out remain non-blocking), `VideoRecorderStation.tsx` (phone pairing), `PhoneCompanionPage.tsx` (inline offline banner + skips dead signaling timeout), `SettingsPage.tsx` (marketplace policy links + WhatsApp problem report with offline copy fallback), `SupportPage.tsx` (WhatsApp support link with offline copy fallback), and `ClaimRadarDashboard.tsx` (marketplace policy links).
 
-### 25.4 Transactional & Lifecycle Email Templates (`supabase/functions/_shared/emailTemplates.ts`)
+### 26.4 Transactional & Lifecycle Email Templates (`supabase/functions/_shared/emailTemplates.ts`)
 * Zero-dependency pure module delivering 14 Obsidian & Champagne HTML + plain-text email templates (strict HTML escaping, IST timestamps, `en-IN` integer paise `₹`, `support@saboot.in`, Mon–Sat 9:30 AM–7:30 PM IST, 7-day refund link, Vault safety reassurance, zero invented WhatsApp numbers or GST claims): license delivery receipt, plan upgrade, subscription renewal, expiry reminder, payment failed / 3-day grace, subscription cancelled, refund processed, license revoked, license reinstated, device seat removed, seat limit reached, manual license issued, internal admin alert, and support auto-ack.
 * Fixed `warehouse` display name mismatch in `razorpay-webhook` to `'Warehouse 3-Table Pack'`.
 * Wired best-effort lifecycle emails into `razorpay-webhook/pure.ts` and `index.ts` (never fails webhook 200 ack if Resend throws or is unset).
 * Added Supabase Auth 6-digit OTP template at `claimproof/supabase/templates/magic-link-otp.html` using `{{ .Token }}`.
 * Covered by `supabase/functions/_shared/emailTemplates.test.ts` (20 tests) and extended `razorpay-webhook/pure.test.ts`.
 
-### 25.5 AI SEO & Machine-Readable Discovery (`site/` & `claimproof/public/`)
+### 26.5 AI SEO & Machine-Readable Discovery (`site/` & `claimproof/public/`)
 * Added `site/public/llms.txt` (llmstxt.org index), `site/public/llms-full.txt` (full extractable seller Q&A, architecture, tier matrix, and marketplace claim windows), `site/public/pricing.md` (machine-readable INR pricing), and `claimproof/public/llms.txt` (canonical pointer to `https://saboot.in/llms.txt`).
 * Updated `site/public/robots.txt` and `claimproof/public/robots.txt` preserving `User-agent: *` / `Allow: /` and `Sitemap:`, while explicitly allowing AI search-discovery & retrieval bots (`OAI-SearchBot`, `ChatGPT-User`, `PerplexityBot`, `Perplexity-User`, `Claude-SearchBot`, `Claude-User`, `Applebot`, `Bingbot`, `Googlebot`).
 * Added UTF-8 `Content-Type` and `Cache-Control: public, max-age=3600` headers in `site/public/_headers` for `/llms.txt`, `/llms-full.txt`, and `/pricing.md`.

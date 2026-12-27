@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  canRebindDeviceRow,
   handleAccountLicenseRequest,
   type AccountDeviceRow,
   type AccountLicenseDbAdapter,
@@ -97,9 +98,23 @@ function createMockAccountDb() {
         .filter((d) => d.license_jti === jti && !d.revoked_at)
         .sort((a, b) => (a.created_at ?? '').localeCompare(b.created_at ?? ''));
     },
-    async upsertDevice({ jti, owner, fingerprintHash, label, nowIso }) {
+    async upsertDevice({ jti, owner, fingerprintHash, label, nowIso, allowedJtis = [] }) {
       for (const [id, d] of devices.entries()) {
         if (d.fingerprint_hash === fingerprintHash) {
+          if (
+            !canRebindDeviceRow({
+              existing: d,
+              targetJti: jti,
+              targetOwner: owner,
+              ownedJtis: allowedJtis
+            })
+          ) {
+            const err = new Error('Device fingerprint bound to another active account') as Error & {
+              code?: string;
+            };
+            err.code = 'DEVICE_BOUND_OTHER_ACCOUNT';
+            throw err;
+          }
           const updated: AccountDeviceRow = {
             ...d,
             license_jti: jti,
@@ -355,5 +370,200 @@ describe('account-license Edge Function security & self-serve seats', () => {
       opts
     );
     expect(suspRes.status).toBe(403);
+  });
+
+  it('allows same-customer upgrade from jti_starter_old to jti_pro_new on the same PC, while blocking another user with 409', async () => {
+    const customers = new Map<string, CustomerRow>([
+      [
+        'cust_upg',
+        { id: 'cust_upg', email: 'seller@upgrade.in', auth_user_id: 'uid_upg', status: 'active' }
+      ],
+      [
+        'cust_intruder',
+        { id: 'cust_intruder', email: 'intruder@other.in', auth_user_id: 'uid_intruder', status: 'active' }
+      ]
+    ]);
+    const licenses: AccountLicenseRow[] = [
+      {
+        id: 'lic_starter_old',
+        customer_id: 'cust_upg',
+        owner: null,
+        jti: 'jti_starter_old',
+        plan: 'starter',
+        status: 'expired',
+        seats: 1,
+        max_seats: 1,
+        expires_at: '2026-12-01T00:00:00.000Z',
+        token: 'eyJhbGciOiJFUzI1NiJ9.STARTER_OLD.SIG'
+      },
+      {
+        id: 'lic_pro_new',
+        customer_id: 'cust_upg',
+        owner: 'uid_upg',
+        jti: 'jti_pro_new',
+        plan: 'claimradar',
+        status: 'active',
+        seats: 1,
+        max_seats: 1,
+        expires_at: '2027-12-27T00:00:00.000Z',
+        token: 'eyJhbGciOiJFUzI1NiJ9.PRO_NEW.SIG'
+      },
+      {
+        id: 'lic_intruder',
+        customer_id: 'cust_intruder',
+        owner: 'uid_intruder',
+        jti: 'jti_intruder',
+        plan: 'starter',
+        status: 'active',
+        seats: 1,
+        max_seats: 1,
+        expires_at: '2027-12-27T00:00:00.000Z',
+        token: 'eyJhbGciOiJFUzI1NiJ9.INTRUDER.SIG'
+      }
+    ];
+    // Existing PC row previously bound to jti_starter_old with owner: null (pre-link license)
+    const devices = new Map<string, AccountDeviceRow>([
+      [
+        'dev_pc_upg',
+        {
+          id: 'dev_pc_upg',
+          license_jti: 'jti_starter_old',
+          owner: null,
+          fingerprint_hash: FP1,
+          fingerprint_sha: FP1,
+          label: 'Main Packing PC',
+          created_at: '2026-11-01T00:00:00.000Z',
+          last_seen_at: '2026-11-25T00:00:00.000Z',
+          revoked_at: null
+        }
+      ]
+    ]);
+
+    const db: AccountLicenseDbAdapter = {
+      async findCustomerByAuthUserId(uid) {
+        for (const c of customers.values()) {
+          if (c.auth_user_id === uid) return c;
+        }
+        return null;
+      },
+      async findCustomerByEmail(email) {
+        for (const c of customers.values()) {
+          if (c.email.toLowerCase() === email.toLowerCase()) return c;
+        }
+        return null;
+      },
+      async linkCustomerAuthUser(customerId, authUserId) {
+        const c = customers.get(customerId);
+        if (c) customers.set(customerId, { ...c, auth_user_id: authUserId });
+      },
+      async listCustomerLicenses({ customerId, ownerId }) {
+        return licenses.filter((l) => l.customer_id === customerId || l.owner === ownerId);
+      },
+      async isJtiRevoked() {
+        return false;
+      },
+      async listActiveDevicesByJti(jti) {
+        return Array.from(devices.values()).filter((d) => d.license_jti === jti && !d.revoked_at);
+      },
+      async upsertDevice({ jti, owner, fingerprintHash, label, nowIso, allowedJtis = [] }) {
+        for (const [id, d] of devices.entries()) {
+          if (d.fingerprint_hash === fingerprintHash) {
+            if (
+              !canRebindDeviceRow({
+                existing: d,
+                targetJti: jti,
+                targetOwner: owner,
+                ownedJtis: allowedJtis
+              })
+            ) {
+              const err = new Error('Device fingerprint bound to another active account') as Error & {
+                code?: string;
+              };
+              err.code = 'DEVICE_BOUND_OTHER_ACCOUNT';
+              throw err;
+            }
+            const updated: AccountDeviceRow = {
+              ...d,
+              license_jti: jti,
+              owner,
+              label: label ?? d.label,
+              last_seen_at: nowIso,
+              revoked_at: null
+            };
+            devices.set(id, updated);
+            return updated;
+          }
+        }
+        throw new Error('Expected existing device row');
+      },
+      async getDeviceById(id) {
+        return devices.get(id) ?? null;
+      },
+      async revokeDeviceById(id, nowIso) {
+        const d = devices.get(id);
+        if (d) devices.set(id, { ...d, revoked_at: nowIso });
+      },
+      async insertAuditLog() {
+        // no-op
+      }
+    };
+
+    const upgUsers: Record<string, { id: string; email: string; email_confirmed_at: string | null }> = {
+      tok_upg: { id: 'uid_upg', email: 'seller@upgrade.in', email_confirmed_at: '2026-11-01T00:00:00.000Z' },
+      tok_intruder: { id: 'uid_intruder', email: 'intruder@other.in', email_confirmed_at: '2026-11-01T00:00:00.000Z' }
+    };
+    const opts = {
+      allowedOriginsCsv: ORIGIN,
+      verifyAuthUser: async (tok: string) => upgUsers[tok] ?? null,
+      db,
+      nowMs: () => Date.parse('2026-12-27T05:00:00.000Z')
+    };
+
+    // Same customer upgrading from jti_starter_old (owner: null) -> jti_pro_new succeeds and rebinds PC
+    const upgradeRes = await handleAccountLicenseRequest(
+      new Request('https://api.saboot.in/account-license/claim', {
+        method: 'POST',
+        headers: {
+          origin: ORIGIN,
+          authorization: 'Bearer tok_upg',
+          'content-type': 'application/json'
+        },
+        body: JSON.stringify({ deviceFingerprintHash: FP1, deviceLabel: 'Main Packing PC' })
+      }),
+      opts
+    );
+    expect(upgradeRes.status).toBe(200);
+    const upgradeBody = await upgradeRes.json();
+    expect(upgradeBody.status).toBe('valid');
+    expect(upgradeBody.token).toContain('PRO_NEW');
+    expect(devices.get('dev_pc_upg')?.license_jti).toBe('jti_pro_new');
+    expect(devices.get('dev_pc_upg')?.owner).toBe('uid_upg');
+
+    // Another user trying to claim the same fingerprint still gets 409
+    const hijackRes = await handleAccountLicenseRequest(
+      new Request('https://api.saboot.in/account-license/claim', {
+        method: 'POST',
+        headers: {
+          origin: ORIGIN,
+          authorization: 'Bearer tok_intruder',
+          'content-type': 'application/json'
+        },
+        body: JSON.stringify({ deviceFingerprintHash: FP1, deviceLabel: 'Hijack Attempt' })
+      }),
+      opts
+    );
+    expect(hijackRes.status).toBe(409);
+    expect(devices.get('dev_pc_upg')?.license_jti).toBe('jti_pro_new');
+    expect(devices.get('dev_pc_upg')?.owner).toBe('uid_upg');
+
+    // Unit check: same owner with different jti allowed even when ownedJtis is empty
+    expect(
+      canRebindDeviceRow({
+        existing: { license_jti: 'jti_starter_old', owner: 'uid_upg', revoked_at: null },
+        targetJti: 'jti_pro_new',
+        targetOwner: 'uid_upg',
+        ownedJtis: []
+      })
+    ).toBe(true);
   });
 });

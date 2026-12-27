@@ -70,6 +70,7 @@ export interface AccountLicenseDbAdapter {
     fingerprintHash: string;
     label: string | null;
     nowIso: string;
+    allowedJtis?: string[];
   }): Promise<AccountDeviceRow>;
   getDeviceById(deviceId: string): Promise<AccountDeviceRow | null>;
   revokeDeviceById(deviceId: string, nowIso: string): Promise<void>;
@@ -80,6 +81,28 @@ export interface AccountLicenseDbAdapter {
     action: string;
     details?: Record<string, unknown>;
   }): Promise<void>;
+}
+
+/**
+ * Determines whether an existing `cp_devices` row may be rebound to `(targetJti, targetOwner)`.
+ * Blocks ONLY when actively bound (`!revoked_at`) to a different owner or another customer's active license.
+ */
+export function canRebindDeviceRow(params: {
+  existing: { license_jti?: string | null; owner?: string | null; revoked_at?: string | null } | null;
+  targetJti: string;
+  targetOwner: string;
+  ownedJtis: Iterable<string>;
+  existingLicenseIsInactive?: boolean;
+}): boolean {
+  const { existing, targetJti, targetOwner, ownedJtis, existingLicenseIsInactive } = params;
+  if (!existing || existing.revoked_at) return true;
+  if (existing.owner) {
+    return existing.owner === targetOwner;
+  }
+  if (!existing.license_jti || existing.license_jti === targetJti) return true;
+  const ownedSet = ownedJtis instanceof Set ? ownedJtis : new Set(ownedJtis);
+  if (ownedSet.has(existing.license_jti)) return true;
+  return Boolean(existingLicenseIsInactive);
 }
 
 export interface AccountLicenseHandlerOptions {
@@ -350,13 +373,15 @@ export async function handleAccountLicenseRequest(
           deviceFingerprintHash
       );
 
+      const allowedJtis = candidates.map((l) => l.jti);
       if (existingMatch) {
         await options.db.upsertDevice({
           jti: activeLicense.jti,
           owner: user.id,
           fingerprintHash: deviceFingerprintHash,
           label: deviceLabel ?? existingMatch.label ?? null,
-          nowIso
+          nowIso,
+          allowedJtis
         });
         devices = await options.db.listActiveDevicesByJti(activeLicense.jti);
       } else if (devices.length < maxSeats) {
@@ -367,7 +392,8 @@ export async function handleAccountLicenseRequest(
             owner: user.id,
             fingerprintHash: deviceFingerprintHash,
             label: deviceLabel,
-            nowIso
+            nowIso,
+            allowedJtis
           });
         } catch (err) {
           if ((err as { code?: string })?.code === 'DEVICE_BOUND_OTHER_ACCOUNT') {

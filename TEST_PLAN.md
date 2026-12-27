@@ -270,7 +270,7 @@ The browser-based shipping label parser, vector cropper, and warehouse manifest 
 | `LBL-09` | Courier Handover Manifest generation and mathematical audit | Auto/Man | `pdfLabelProcessor.ts` | No | **Yes** | |
 | `LBL-10` | 4×6 thermal print output margin and barcode scan check | Manual | `SmartLabelWorkbench.tsx` | **Yes** | **Yes** | |
 | `LBL-11` | Unicode / Hindi address text handling without font crash | Manual | `pdfLabelProcessor.ts` | No | **Yes** | |
-| `LBL-12` | 15-label daily free quota enforcement and paywall trigger | Auto/Man | `quota.ts` | No | No | |
+| `LBL-12` | Unlimited Free (standard presets; subtle footer) label cropping & Pro-pack gating | Auto/Man | `quota.ts` | No | No | |
 
 ---
 

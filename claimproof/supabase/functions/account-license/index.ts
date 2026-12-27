@@ -12,6 +12,7 @@ import {
   hashRateLimitKey
 } from '../_shared/security.ts';
 import {
+  canRebindDeviceRow,
   handleAccountLicenseRequest,
   type AccountDeviceRow,
   type AccountLicenseDbAdapter,
@@ -109,8 +110,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
         return (data ?? []) as AccountDeviceRow[];
       },
 
-      async upsertDevice({ jti, owner, fingerprintHash, label, nowIso }) {
-        // Prevent hijacking an active device row already bound to another customer/license
+      async upsertDevice({ jti, owner, fingerprintHash, label, nowIso, allowedJtis = [] }) {
+        // Allow rebinding on same-account upgrades/renewals (same owner or same customer's license
+        // before owner was linked). Block ONLY when actively bound to a different account or
+        // another customer's active license.
         const { data: existingDev, error: devLookupErr } = await supabase
           .from('cp_devices')
           .select('id, license_jti, owner, revoked_at')
@@ -118,11 +121,49 @@ Deno.serve(async (req: Request): Promise<Response> => {
           .maybeSingle();
         if (devLookupErr) throw devLookupErr;
 
+        let existingLicenseIsInactive = false;
         if (
           existingDev &&
           !existingDev.revoked_at &&
-          ((existingDev.owner && existingDev.owner !== owner) ||
-            (existingDev.license_jti && existingDev.license_jti !== jti))
+          !existingDev.owner &&
+          existingDev.license_jti &&
+          existingDev.license_jti !== jti &&
+          !allowedJtis.includes(existingDev.license_jti)
+        ) {
+          const { data: revRow, error: revErr } = await supabase
+            .from('cp_revocations')
+            .select('jti')
+            .eq('jti', existingDev.license_jti)
+            .maybeSingle();
+          if (revErr) throw revErr;
+
+          if (revRow) {
+            existingLicenseIsInactive = true;
+          } else {
+            const { data: oldLic, error: oldLicErr } = await supabase
+              .from('cp_licenses')
+              .select('status, expires_at')
+              .eq('jti', existingDev.license_jti)
+              .maybeSingle();
+            if (oldLicErr) throw oldLicErr;
+            if (
+              !oldLic ||
+              oldLic.status !== 'active' ||
+              (oldLic.expires_at && Date.parse(oldLic.expires_at) <= Date.parse(nowIso))
+            ) {
+              existingLicenseIsInactive = true;
+            }
+          }
+        }
+
+        if (
+          !canRebindDeviceRow({
+            existing: existingDev,
+            targetJti: jti,
+            targetOwner: owner,
+            ownedJtis: allowedJtis,
+            existingLicenseIsInactive
+          })
         ) {
           const conflictErr = new Error('Device fingerprint bound to another active account') as Error & {
             code?: string;

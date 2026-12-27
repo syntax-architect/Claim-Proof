@@ -135,6 +135,45 @@ Deno.serve(async (req: Request): Promise<Response> => {
       // Malformed JSON handled cleanly by processLicenseSync below
     }
 
+    async function canRebindSyncedDevice(
+      existingDev: { license_jti?: string | null; revoked_at?: string | null } | null,
+      targetJti: string,
+      nowIso: string
+    ): Promise<boolean> {
+      if (!existingDev || !existingDev.license_jti) return true;
+      if (existingDev.license_jti === targetJti) {
+        // Avoid clearing an explicit unbind (revoked_at) on the same license
+        return !existingDev.revoked_at;
+      }
+      if (existingDev.revoked_at) return true;
+
+      // existingDev.license_jti !== targetJti and !existingDev.revoked_at:
+      // Allow rebind ONLY if the old license is revoked/expired or belongs to the same customer_id.
+      const { data: revRow, error: revErr } = await supabase
+        .from('cp_revocations')
+        .select('jti')
+        .eq('jti', existingDev.license_jti)
+        .maybeSingle();
+      if (revErr) throw revErr;
+      if (revRow) return true;
+
+      const { data: licRows, error: licErr } = await supabase
+        .from('cp_licenses')
+        .select('jti, customer_id, status, expires_at')
+        .in('jti', [existingDev.license_jti, targetJti]);
+      if (licErr) throw licErr;
+
+      const oldLic = (licRows ?? []).find((r) => r.jti === existingDev.license_jti);
+      const newLic = (licRows ?? []).find((r) => r.jti === targetJti);
+      if (!oldLic) return true;
+      if (oldLic.status !== 'active') return true;
+      if (oldLic.expires_at && Date.parse(oldLic.expires_at) <= Date.parse(nowIso)) return true;
+      if (oldLic.customer_id && newLic?.customer_id && oldLic.customer_id === newLic.customer_id) {
+        return true;
+      }
+      return false;
+    }
+
     const dbAdapter: LicenseSyncDbAdapter = {
       async findRevocation(jti: string) {
         const { data, error } = await supabase
@@ -168,7 +207,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
           .filter(Boolean);
       },
       async registerDevice(jti, deviceFingerprintHash, nowIso) {
-        // Prevent cross-license device theft and avoid clearing an explicit unbind (revoked_at)
+        // Allow same-customer/expired/revoked rebinds; block cross-customer hijacks
+        // and avoid clearing an explicit unbind (revoked_at) on the same license.
         const { data: existingDev, error: lookupErr } = await supabase
           .from('cp_devices')
           .select('id, license_jti, revoked_at')
@@ -176,13 +216,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
           .maybeSingle();
         if (lookupErr) throw lookupErr;
 
-        if (existingDev) {
-          if (existingDev.license_jti && existingDev.license_jti !== jti && !existingDev.revoked_at) {
-            return;
-          }
-          if (existingDev.license_jti === jti && existingDev.revoked_at) {
-            return;
-          }
+        if (!(await canRebindSyncedDevice(existingDev, jti, nowIso))) {
+          return;
         }
 
         const { error: upsertErr } = await supabase.from('cp_devices').upsert(
@@ -190,7 +225,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
             fingerprint_sha: deviceFingerprintHash,
             fingerprint_hash: deviceFingerprintHash,
             license_jti: jti,
-            last_seen_at: nowIso
+            last_seen_at: nowIso,
+            revoked_at: null
           },
           { onConflict: 'fingerprint_sha' }
         );
@@ -205,11 +241,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
           .maybeSingle();
         if (lookupErr) throw lookupErr;
 
-        const canUpsert =
-          !existingDev ||
-          (!existingDev.license_jti ||
-            (existingDev.license_jti === jti && !existingDev.revoked_at) ||
-            (existingDev.license_jti !== jti && Boolean(existingDev.revoked_at)));
+        const canUpsert = await canRebindSyncedDevice(existingDev, jti, nowIso);
 
         if (canUpsert) {
           const { error: upsertErr } = await supabase.from('cp_devices').upsert(
@@ -217,7 +249,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
               fingerprint_sha: deviceFingerprintHash,
               fingerprint_hash: deviceFingerprintHash,
               license_jti: jti,
-              last_seen_at: nowIso
+              last_seen_at: nowIso,
+              revoked_at: null
             },
             { onConflict: 'fingerprint_sha' }
           );

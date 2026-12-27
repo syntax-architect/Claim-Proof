@@ -5,6 +5,7 @@ test.describe('Phase 4 Unreachable Lead Sprint', () => {
   test('Recorder opens Cancel Watchlist and 6-Angle Proof modals and toggles voice callouts', async ({
     page
   }) => {
+    await activateTestLicense(page, 'claimradar');
     await page.goto('/#/recorder');
     await expect(page.getByTestId('voice-callout-toggle')).toBeVisible();
     await page.getByTestId('voice-callout-toggle').click();

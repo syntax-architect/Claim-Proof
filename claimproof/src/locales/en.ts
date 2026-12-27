@@ -1301,7 +1301,28 @@ export const en = {
   'overview.setupRecord': 'Record a parcel proof video',
   'overview.setupVault': 'Connect the evidence vault',
   'overview.setupClaim': 'Prepare a claim pack',
-  'overview.setupPlan': 'Go premium with a plan'
+  'overview.setupPlan': 'Go premium with a plan',
+
+  // Reset all settings to defaults
+  'settings.reset.title': 'Reset Settings to Defaults',
+  'settings.reset.sub': 'Restore app preferences without deleting any business data',
+  'settings.reset.button': 'Reset Settings to Defaults',
+  'settings.reset.hint':
+    'Resets theme, language, workspace view, claim windows, scanner rules, recorder limits, camera selection, beeps, and telemetry.',
+  'settings.reset.modalTitle': 'Reset all settings to factory defaults?',
+  'settings.reset.modalDesc':
+    'Choose Reset to restore only your preferences back to default values. Your business data and evidence videos are never touched.',
+  'settings.reset.willResetHeading': 'What will reset:',
+  'settings.reset.willResetBody':
+    'Theme (Dark), language (English), pseudo-localization (Off), workspace view (Daily Essentials), custom claim windows, barcode scanner settings, recorder target size (25 MB) & max duration (5 min), saved primary camera, voice callouts (On), audio beeps (On), and telemetry opt-in (Off).',
+  'settings.reset.willKeepHeading': 'What stays completely safe:',
+  'settings.reset.willKeepBody':
+    'All orders, batches, dispatch & return videos, Vault folder & disk files, claims, active license, daily counters, operators, cancelled AWBs, SKU costs/bins, and RTO pincodes.',
+  'settings.reset.confirm': 'Yes, Reset Settings',
+  'settings.reset.cancel': 'Cancel',
+  'settings.reset.successTitle': 'Settings reset to defaults',
+  'settings.reset.successBody':
+    'Preferences restored. All orders, videos, claims, and license data remain intact.'
 };
 
 export type I18nKey = keyof typeof en;

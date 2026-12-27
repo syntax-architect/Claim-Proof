@@ -178,25 +178,39 @@ export function OnboardingModal({ open, onClose, navigate }: OnboardingModalProp
   const handleSkip = useCallback(async () => {
     await skipOnboarding();
     toast.info('Onboarding skipped', 'You can re-open this walkthrough anytime from Settings.');
+    const returnEl = triggerRef.current;
+    triggerRef.current = null;
     onClose();
+    if (returnEl && typeof returnEl.focus === 'function') {
+      requestAnimationFrame(() => returnEl.focus());
+    }
   }, [onClose, toast]);
 
   useEffect(() => {
-    if (open) {
+    if (!open) return;
+    if (!triggerRef.current) {
       triggerRef.current = document.activeElement as HTMLElement | null;
-      closeButtonRef.current?.focus();
-      const onKey = (e: KeyboardEvent) => {
-        if (e.key === 'Escape') {
-          e.preventDefault();
-          void handleSkip();
-        }
-      };
-      window.addEventListener('keydown', onKey);
-      return () => window.removeEventListener('keydown', onKey);
-    } else if (triggerRef.current) {
-      triggerRef.current.focus();
-      triggerRef.current = null;
     }
+    closeButtonRef.current?.focus();
+    return () => {
+      const returnEl = triggerRef.current;
+      triggerRef.current = null;
+      if (returnEl && typeof returnEl.focus === 'function') {
+        requestAnimationFrame(() => returnEl.focus());
+      }
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        void handleSkip();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
   }, [open, handleSkip]);
 
   if (!open) return null;

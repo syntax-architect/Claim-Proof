@@ -54,6 +54,7 @@ import { AccountPanel } from '../components/account/AccountPanel';
 import { isAccountAuthConfigured } from '../services/accountAuthService';
 import { navigateTo } from '../lib/router';
 import { RECORDER_CONFIG } from '../config/recorderConfig';
+import { resetAppSettingsToDefaults } from '../lib/settingsReset';
 import {
   MARKETPLACE_CLAIM_WINDOWS,
   UNVERIFIED_LABEL,
@@ -66,6 +67,7 @@ import {
 import {
   getScannerSettings,
   saveScannerSettings,
+  SCANNER_SETTINGS_CHANGED_EVENT,
   type ScannerSettings,
   type ScannerSuffix,
   type CaseHandling
@@ -137,8 +139,23 @@ export default function SettingsPage() {
 
   useEffect(() => {
     const onClaimWindowsChanged = () => setCustomClaimWindowsState(getCustomClaimWindows());
+    const onScannerChanged = () => setScannerSettings(getScannerSettings());
+    const onSettingsReset = () => {
+      setBeepsMutedState(isBeepsMuted());
+      setTelemetryEnabledState(isTelemetryEnabled());
+      setTargetSizeMB(RECORDER_CONFIG.defaultTargetSizeMB);
+      setMaxDurationSec(RECORDER_CONFIG.defaultMaxDurationSec);
+      setCustomClaimWindowsState(getCustomClaimWindows());
+      setScannerSettings(getScannerSettings());
+    };
     window.addEventListener('cp-claim-windows-changed', onClaimWindowsChanged);
-    return () => window.removeEventListener('cp-claim-windows-changed', onClaimWindowsChanged);
+    window.addEventListener(SCANNER_SETTINGS_CHANGED_EVENT, onScannerChanged);
+    window.addEventListener('cp-settings-reset', onSettingsReset);
+    return () => {
+      window.removeEventListener('cp-claim-windows-changed', onClaimWindowsChanged);
+      window.removeEventListener(SCANNER_SETTINGS_CHANGED_EVENT, onScannerChanged);
+      window.removeEventListener('cp-settings-reset', onSettingsReset);
+    };
   }, []);
 
   useEffect(() => {
@@ -222,6 +239,25 @@ export default function SettingsPage() {
     totalRecords: number;
   } | null>(null);
   const [restoring, setRestoring] = useState(false);
+  const [resetModalOpen, setResetModalOpen] = useState(false);
+  const [resettingSettings, setResettingSettings] = useState(false);
+
+  async function confirmResetSettings() {
+    if (resettingSettings) return;
+    setResettingSettings(true);
+    try {
+      await resetAppSettingsToDefaults();
+      setResetModalOpen(false);
+      toast.success(t('settings.reset.successTitle'), t('settings.reset.successBody'));
+    } catch {
+      toast.error(
+        t('settings.reset.title'),
+        'Could not reset all preferences right now. Please try again.'
+      );
+    } finally {
+      setResettingSettings(false);
+    }
+  }
 
   async function exportData() {
     try {
@@ -958,6 +994,15 @@ export default function SettingsPage() {
               {t('settings.data.restoreJson')}
             </Button>
             <Button
+              variant="outline"
+              size="sm"
+              icon={RotateCcw}
+              onClick={() => setResetModalOpen(true)}
+              data-testid="reset-settings-defaults-btn"
+            >
+              {t('settings.reset.button')}
+            </Button>
+            <Button
               variant="danger"
               size="sm"
               icon={Trash2}
@@ -1014,7 +1059,8 @@ export default function SettingsPage() {
               </div>
             </div>
           )}
-          <div className="mt-3 text-[11px] text-slate-500">{t('settings.data.wipeHint')}</div>
+          <div className="mt-3 text-[11px] text-slate-500">{t('settings.reset.hint')}</div>
+          <div className="mt-1 text-[11px] text-slate-500">{t('settings.data.wipeHint')}</div>
         </Section>
 
         <Section
@@ -1210,6 +1256,74 @@ export default function SettingsPage() {
           </div>
         </Section>
       </div>
+
+      {resetModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="reset-settings-modal-title"
+          data-testid="reset-settings-modal"
+        >
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label={t('settings.reset.cancel')}
+            onClick={() => !resettingSettings && setResetModalOpen(false)}
+            className="absolute inset-0 bg-black/70 backdrop-blur-sm"
+          />
+          <div className="relative z-10 w-full max-w-md rounded-2xl border border-warn-500/35 bg-ink-950 p-5 shadow-2xl">
+            <h2
+              id="reset-settings-modal-title"
+              className="font-display text-base font-bold text-white"
+            >
+              {t('settings.reset.modalTitle')}
+            </h2>
+            <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
+              {t('settings.reset.modalDesc')}
+            </p>
+            <div className="mt-3 space-y-2.5 text-xs">
+              <div className="rounded-xl border border-warn-500/30 bg-warn-500/10 p-3">
+                <div className="font-semibold text-warn-300">
+                  {t('settings.reset.willResetHeading')}
+                </div>
+                <p className="mt-1 text-[11px] leading-relaxed text-slate-300">
+                  {t('settings.reset.willResetBody')}
+                </p>
+              </div>
+              <div className="rounded-xl border border-success-500/30 bg-success-500/10 p-3">
+                <div className="font-semibold text-success-300">
+                  {t('settings.reset.willKeepHeading')}
+                </div>
+                <p className="mt-1 text-[11px] leading-relaxed text-slate-300">
+                  {t('settings.reset.willKeepBody')}
+                </p>
+              </div>
+            </div>
+            <div className="mt-4 flex flex-wrap justify-end gap-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={resettingSettings}
+                onClick={() => setResetModalOpen(false)}
+              >
+                {t('settings.reset.cancel')}
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                icon={RotateCcw}
+                disabled={resettingSettings}
+                loading={resettingSettings}
+                onClick={() => void confirmResetSettings()}
+                data-testid="reset-settings-confirm-btn"
+              >
+                {t('settings.reset.confirm')}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {problemReportText !== null && (
         <div

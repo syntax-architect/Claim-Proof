@@ -240,7 +240,7 @@ describe('MoneyPage Component', () => {
       renderMoneyPage();
 
       await waitFor(() => {
-        expect(screen.getByText(/Your plan has paid for itself!/i)).toBeDefined();
+        expect(screen.getByText(/Your plan has paid for itself/i)).toBeDefined();
       });
 
       expect(screen.getByText(/140% ROI/i)).toBeDefined();

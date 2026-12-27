@@ -917,5 +917,21 @@ Aligned with `https://razorpay.com/docs/webhooks/disputes`:
   * Marketing site CTAs (`index.astro`, `about/index.astro`, `features/index.astro`, `pricing/index.astro`) now import `APP_URL` from `site/src/config/site.ts`.
   * `claimproof/supabase/run_all_migrations.sql` updated with `create table if not exists`, `create index if not exists`, and `drop policy if exists` before `create policy` for safe idempotent re-runs.
 
+---
+
+## 28. Reset All Settings to Defaults, Webhook State Machine & Modal Escape Hardening
+
+* **Reset All Settings to Defaults (Rule 11 Safe):**
+  * Added `src/lib/settingsReset.ts` (`resetAppSettingsToDefaults()`) resetting ONLY user preferences (theme `'dark'`, locale `'en'`, pseudo-localization `false`, workspace mode `'essentials'`, custom claim windows, barcode scanner settings, recorder target size 25 MB & max duration 5 min, saved primary camera ID, voice callouts enabled, audio beeps enabled, telemetry opt-in `false`) without touching `orders`, `batches`, `recordings`, `returnVideos`, `checklistResults`, `claims`, `license_state`, `usage_counters`, `operators`, `cancelledAwbs`, `skuCosts`, `skuLocations`, `rtoPincodes`, `vault`, `media_cache`, or local Vault video files.
+  * Added **"Reset Settings to Defaults"** button + accessible confirmation dialog in `SettingsPage.tsx` routed through i18n (`en.ts`, `hi.ts`, `translation-metadata.json`, 994 total keys).
+  * Covered by `src/test/settingsReset.test.ts`.
+* **Razorpay Webhook Lifecycle Fix:**
+  * Fixed `canTransitionStatus()` in `supabase/functions/razorpay-webhook/pure.ts` so newer or timestamp-less non-terminal lifecycle events (`active` → `halted`, `cancelled`, `payment_failed`, or recovery → `active`) succeed instead of being blocked by static rank order while preserving terminal immutability (`revoked` / `refunded`) and out-of-order rejection. All **41/41** tests in `razorpay-webhook/pure.test.ts` pass.
+* **Global Modal `Escape` & `i18n` Sync Hardening:**
+  * Added `window` `Escape` listeners in `GlobalEvidenceSearchModal.tsx` and `CommandPalette.tsx` so both modals dismiss reliably regardless of active element focus.
+  * Fixed `I18nProvider` initial Dexie read to run once on mount (prevents racing `setLang()`).
+  * Synced `VideoRecorderStation.tsx` `voiceEnabled` state with `localStorage['saboot_voice_enabled']` and `cp-settings-reset`.
+
+
 
 

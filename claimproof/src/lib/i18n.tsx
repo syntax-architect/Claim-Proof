@@ -241,13 +241,25 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  // Sync with document element and initial Dexie DB setting
+  // Sync with document element and initial Dexie DB setting (once on mount, never racing setLang)
   useEffect(() => {
     document.documentElement.lang = lang;
-    void getSetting<string>('language', 'en').then((saved) => {
-      if ((saved === 'hi' || saved === 'en') && saved !== lang) {
-        setLangState(saved);
-        currentLocale = saved;
+  }, [lang]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void getSetting<string>('language', '').then((saved) => {
+      if (cancelled) return;
+      if ((saved === 'hi' || saved === 'en') && saved !== currentLocale) {
+        try {
+          if (!localStorage.getItem(STORAGE_KEY)) {
+            setLangState(saved);
+            currentLocale = saved;
+          }
+        } catch {
+          setLangState(saved);
+          currentLocale = saved;
+        }
       }
     });
 
@@ -258,9 +270,20 @@ export function I18nProvider({ children }: { children: ReactNode }) {
         currentLocale = custom.detail;
       }
     };
+    const onPseudoChanged = (e: Event) => {
+      const custom = e as CustomEvent<boolean>;
+      const next = Boolean(custom.detail);
+      setPseudoModeState(next);
+      currentPseudoMode = next;
+    };
     window.addEventListener('cp-language-changed', onLangChanged);
-    return () => window.removeEventListener('cp-language-changed', onLangChanged);
-  }, [lang]);
+    window.addEventListener('cp-pseudo-changed', onPseudoChanged);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('cp-language-changed', onLangChanged);
+      window.removeEventListener('cp-pseudo-changed', onPseudoChanged);
+    };
+  }, []);
 
   const translate = useCallback(
     (key: I18nKey, params?: Record<string, string | number>) => {

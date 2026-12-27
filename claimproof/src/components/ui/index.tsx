@@ -229,7 +229,8 @@ export type BadgeTone =
 const BADGE_TONES: Record<BadgeTone, string> = {
   neutral: 'bg-ink-700/80 text-slate-300 border border-line',
   proof: 'bg-proof-500/15 text-proof-300 border border-proof-500/30',
-  success: 'bg-success-500/15 text-success-300 border border-success-500/30',
+  success:
+    'bg-success-500/10 text-slate-100 border border-success-500/40 dark:bg-success-500/15 dark:text-success-300 dark:border-success-500/30',
   warn: 'bg-warn-500/15 text-warn-300 border border-warn-500/30',
   danger: 'bg-danger-500/15 text-danger-300 border border-danger-500/30',
   info: 'bg-info-500/15 text-info-300 border border-info-500/30',

@@ -73,17 +73,20 @@ export function canTransitionStatus(
   }
   const currentRank = LICENSE_STATE_PRECEDENCE[currentStatus] ?? 0;
   const nextRank = LICENSE_STATE_PRECEDENCE[nextStatus] ?? 0;
-  if (nextRank > currentRank) return true;
+  if (isProtectedTerminalStatus(nextStatus)) {
+    return nextRank >= currentRank;
+  }
   if (
     incomingEventAt !== undefined &&
     incomingEventAt !== null &&
     currentLastEventAt !== undefined &&
-    currentLastEventAt !== null &&
-    incomingEventAt < currentLastEventAt
+    currentLastEventAt !== null
   ) {
-    return false;
+    if (incomingEventAt < currentLastEventAt) return false;
+    if (incomingEventAt === currentLastEventAt) return nextRank >= currentRank;
+    return true;
   }
-  return nextRank >= currentRank;
+  return true;
 }
 
 /**

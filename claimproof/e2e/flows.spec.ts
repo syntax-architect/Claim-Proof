@@ -113,7 +113,7 @@ test.describe('SABOOT Suite E2E Flows', () => {
     await expect(
       page.getByText(/RETURN UNBOXING · SCANNING|RETURN UNBOXING SCAN|WAITING FOR SCAN/i).first()
     ).toBeVisible({ timeout: 10000 });
-    await expect(page.getByPlaceholder(/Scan \/ type AWB then Enter/i)).toBeVisible({
+    await expect(page.getByPlaceholder(/Scan or type AWB number|Scan \/ type AWB then Enter/i)).toBeVisible({
       timeout: 10000
     });
     // Brief settle time to let fake camera device attach to canvas

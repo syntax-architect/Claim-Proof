@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { activateTestLicense } from './test-helpers';
 
 test.describe('Phase 1 Competitive Upgrades', () => {
   test('Verify Proof page hashes a video locally and detects authentic vs tampered', async ({
@@ -28,6 +29,7 @@ test.describe('Phase 1 Competitive Upgrades', () => {
   });
 
   test('Command Barcodes Sheet opens from AWB Recorder toolbar', async ({ page }) => {
+    await activateTestLicense(page, 'starter');
     await page.goto('/#/recorder');
     const btn = page.getByTestId('open-command-sheet-btn');
     await expect(btn).toBeVisible();

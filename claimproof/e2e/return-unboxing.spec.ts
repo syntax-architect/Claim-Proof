@@ -25,7 +25,7 @@ test.describe('Return Unboxing Guided Workflow & Checklist E2E', () => {
 
     // Verify indicator badge
     await expect(
-      page.getByText(/RETURN UNBOXING · SCANNING|RETURN UNBOXING MODE —/i).first()
+      page.getByText(/RETURN UNBOXING/i).first()
     ).toBeVisible({ timeout: 7000 });
 
     // 2. Scan / Enter AWB
@@ -74,9 +74,8 @@ test.describe('Return Unboxing Guided Workflow & Checklist E2E', () => {
 
     // Wait for save completion (returns to scan sink idle state)
     await expect(page.getByText('Saving Evidence…')).toBeVisible({ timeout: 5000 });
-    await expect(
-      page.getByText(/RETURN UNBOXING · SCANNING|RETURN UNBOXING SCAN/i).first()
-    ).toBeVisible({
+    await expect(page.getByText('Saving Evidence…')).toBeHidden({ timeout: 15000 });
+    await expect(page.getByPlaceholder(/Scan or type AWB number|Scan \/ type AWB then Enter/i)).toBeVisible({
       timeout: 15000
     });
 

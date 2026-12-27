@@ -26,6 +26,7 @@ claimproof/scripts/.license-dev-keys.json
 # Test & audit artifacts
 test-results/
 test-fixtures/
+demo-recordings/
 playwright-report/
 **/e2e/screenshots/
 lighthouse*.json

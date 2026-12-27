@@ -7842,6 +7842,118 @@
       "status": "needs-review",
       "reviewedBy": null,
       "domain": "overview"
+    },
+    {
+      "key": "settings.reset.title",
+      "en": "Reset Settings to Defaults",
+      "hi": "सेटिंग्स को डिफ़ॉल्ट पर रीसेट करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.reset.sub",
+      "en": "Restore app preferences without deleting any business data",
+      "hi": "किसी भी बिज़नेस डेटा को हटाए बिना ऐप की प्राथमिकताएँ रीसेट करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.reset.button",
+      "en": "Reset Settings to Defaults",
+      "hi": "सेटिंग्स डिफ़ॉल्ट पर रीसेट करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.reset.hint",
+      "en": "Resets theme, language, workspace view, claim windows, scanner rules, recorder limits, camera selection, beeps, and telemetry.",
+      "hi": "थीम, भाषा, वर्कस्पेस व्यू, क्लेम विंडो, स्कैनर नियम, रिकॉर्डर सीमाएँ, मुख्य कैमरा, बीप और टेलीमेट्री को डिफ़ॉल्ट पर लाता है।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.reset.modalTitle",
+      "en": "Reset all settings to factory defaults?",
+      "hi": "क्या सभी सेटिंग्स डिफ़ॉल्ट पर रीसेट करें?",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.reset.modalDesc",
+      "en": "Choose Reset to restore only your preferences back to default values. Your business data and evidence videos are never touched.",
+      "hi": "रीसेट चुनने पर केवल आपकी प्राथमिकताएँ डिफ़ॉल्ट मानों पर लौटेंगी। आपका बिज़नेस डेटा और एविडेंस वीडियो बिल्कुल सुरक्षित रहेंगे।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.reset.willResetHeading",
+      "en": "What will reset:",
+      "hi": "क्या रीसेट होगा:",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.reset.willResetBody",
+      "en": "Theme (Dark), language (English), pseudo-localization (Off), workspace view (Daily Essentials), custom claim windows, barcode scanner settings, recorder target size (25 MB) & max duration (5 min), saved primary camera, voice callouts (On), audio beeps (On), and telemetry opt-in (Off).",
+      "hi": "थीम (डार्क), भाषा (English), स्यूडो-लोकलाइज़ेशन (बंद), वर्कस्पेस व्यू (डेली एसेंशियल्स), कस्टम क्लेम विंडो, बारकोड स्कैनर सेटिंग्स, रिकॉर्डर साइज़ (25 MB) व अधिकतम समय (5 मिनट), सहेजा गया मुख्य कैमरा, वॉइस कॉलआउट (चालू), ऑडियो बीप (चालू) और टेलीमेट्री (बंद)।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.reset.willKeepHeading",
+      "en": "What stays completely safe:",
+      "hi": "क्या पूरी तरह सुरक्षित रहेगा:",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.reset.willKeepBody",
+      "en": "All orders, batches, dispatch & return videos, Vault folder & disk files, claims, active license, daily counters, operators, cancelled AWBs, SKU costs/bins, and RTO pincodes.",
+      "hi": "सभी ऑर्डर, बैच, डिस्पैच व रिटर्न वीडियो, वॉल्ट फ़ोल्डर व डिस्क फ़ाइलें, क्लेम, सक्रिय लाइसेंस, दैनिक काउंटर, ऑपरेटर, रद्द AWB, SKU लागत/बिन और RTO पिनकोड।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.reset.confirm",
+      "en": "Yes, Reset Settings",
+      "hi": "हाँ, सेटिंग्स रीसेट करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.reset.cancel",
+      "en": "Cancel",
+      "hi": "रद्द करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.reset.successTitle",
+      "en": "Settings reset to defaults",
+      "hi": "सेटिंग्स डिफ़ॉल्ट पर रीसेट हो गईं",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.reset.successBody",
+      "en": "Preferences restored. All orders, videos, claims, and license data remain intact.",
+      "hi": "प्राथमिकताएँ बहाल हो गईं। आपके सभी ऑर्डर, वीडियो, क्लेम और लाइसेंस डेटा सुरक्षित हैं।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
     }
   ]
 }

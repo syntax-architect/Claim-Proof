@@ -5,6 +5,7 @@ test.describe('Phase 2 Competitive Upgrades', () => {
   test('Recorder shows Evidence Capture Details panel (weight, security seal, item/IMEI scan)', async ({
     page
   }) => {
+    await activateTestLicense(page, 'warehouse');
     await page.goto('/#/recorder');
     const panel = page.getByTestId('capture-details-panel');
     await expect(panel).toBeVisible();

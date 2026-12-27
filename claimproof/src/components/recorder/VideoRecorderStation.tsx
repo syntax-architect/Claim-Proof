@@ -377,12 +377,32 @@ export function VideoRecorderStation({ className }: { className?: string }) {
   const [commandSheetOpen, setCommandSheetOpen] = useState(false);
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
   const [sixAngleOpen, setSixAngleOpen] = useState(false);
-  const [voiceEnabled, setVoiceEnabled] = useState(true);
+  const [voiceEnabled, setVoiceEnabled] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('saboot_voice_enabled');
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
   const [cancelledAlert, setCancelledAlert] = useState<{ awb: string; reason: string } | null>(null);
   const voiceEnabledRef = useRef(true);
   useEffect(() => {
     voiceEnabledRef.current = voiceEnabled;
+    try {
+      localStorage.setItem('saboot_voice_enabled', String(voiceEnabled));
+    } catch {
+      /* ignore storage errors */
+    }
   }, [voiceEnabled]);
+  useEffect(() => {
+    const onSettingsReset = () => {
+      setVoiceEnabled(true);
+      setPrimaryCamId('');
+    };
+    window.addEventListener('cp-settings-reset', onSettingsReset);
+    return () => window.removeEventListener('cp-settings-reset', onSettingsReset);
+  }, []);
   const [availableCameras, setAvailableCameras] = useState<MediaDeviceInfo[]>([]);
   const [primaryCamId, setPrimaryCamId] = useState<string>(() => {
     try {

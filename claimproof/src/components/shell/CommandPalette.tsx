@@ -206,6 +206,18 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     activeRef.current?.scrollIntoView({ block: 'nearest' });
   }, [index]);
 
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
   function runCommand(cmd: Command | undefined): void {
     if (!cmd) return;
     onClose();

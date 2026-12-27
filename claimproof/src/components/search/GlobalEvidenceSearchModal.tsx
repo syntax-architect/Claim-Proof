@@ -116,6 +116,19 @@ export function GlobalEvidenceSearchModal({
     setPage(1);
   };
 
+  // Global Escape handler so the modal always closes regardless of focus
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !selectedRecording) {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose, selectedRecording]);
+
   // Laser barcode scanner gun listener
   useEffect(() => {
     if (!open) return;

@@ -12,9 +12,11 @@ import {
   extractClientIp,
   hashRateLimitKey
 } from '../_shared/security.ts';
+import { sendEmailViaResend } from '../_shared/emailTemplates.ts';
 import {
   MAX_WEBHOOK_BODY_BYTES,
   processRazorpayWebhook,
+  sendLicenseEmailViaResend,
   type WebhookDatabaseAdapter
 } from './pure.ts';
 
@@ -46,10 +48,15 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
   let eventId = 'unknown';
   try {
-    const supabase = createClient(
-      Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
-    );
+    const supabaseUrl = (Deno.env.get('SUPABASE_URL') ?? '').trim();
+    const serviceRoleKey = (Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '').trim();
+    if (!supabaseUrl || !serviceRoleKey) {
+      console.error(
+        '[razorpay-webhook] Missing required Supabase env vars: SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY'
+      );
+      return json({ ok: false, error: 'Server misconfigured' }, 500);
+    }
+    const supabase = createClient(supabaseUrl, serviceRoleKey);
 
     // Distributed burst rate limit per hashed IP BEFORE reading 256 KB body
     const ipKey = await hashRateLimitKey('rzp_wh_ip', extractClientIp(req));
@@ -96,19 +103,27 @@ Deno.serve(async (req: Request): Promise<Response> => {
         return Boolean(data);
       },
 
-      async recordEvent(id, eventType, payload, meta): Promise<void> {
-        const { error } = await supabase.from('cp_webhook_events').upsert(
-          {
-            event_id: id,
-            event_type: eventType,
-            payload,
-            alert_reason: meta?.alertReason ?? null,
-            event_created_at: meta?.eventCreatedAt ?? null
-          },
-          { onConflict: 'event_id', ignoreDuplicates: true }
-        );
-        if (error && error.code !== '23505' && !error.message?.includes('duplicate key')) {
+      async recordEvent(id, eventType, payload, meta): Promise<boolean> {
+        const { error } = await supabase.from('cp_webhook_events').insert({
+          event_id: id,
+          event_type: eventType,
+          payload,
+          alert_reason: meta?.alertReason ?? null,
+          event_created_at: meta?.eventCreatedAt ?? null
+        });
+        if (error) {
+          if (error.code === '23505' || error.message?.includes('duplicate key')) {
+            return false;
+          }
           throw error;
+        }
+        return true;
+      },
+
+      async releaseEvent(id: string): Promise<void> {
+        const { error } = await supabase.from('cp_webhook_events').delete().eq('event_id', id);
+        if (error) {
+          console.warn('[webhook] Failed to release event claim:', error.message);
         }
       },
 
@@ -148,6 +163,54 @@ Deno.serve(async (req: Request): Promise<Response> => {
           .single();
         if (error) throw error;
         return data;
+      },
+
+      async upsertCustomer({ email, phone, business_name }) {
+        const { data: existing, error: findErr } = await supabase
+          .from('cp_customers')
+          .select('id, auth_user_id, phone, business_name')
+          .eq('email', email)
+          .maybeSingle();
+        if (findErr) throw findErr;
+        if (existing) {
+          const patch: Record<string, unknown> = {};
+          if (phone && !existing.phone) patch.phone = phone;
+          if (business_name && !existing.business_name) patch.business_name = business_name;
+          if (Object.keys(patch).length > 0) {
+            const { error: updErr } = await supabase
+              .from('cp_customers')
+              .update(patch)
+              .eq('id', existing.id);
+            if (updErr) console.warn('[webhook] Customer patch failed:', updErr.message);
+          }
+          return {
+            id: existing.id as string,
+            auth_user_id: (existing.auth_user_id as string | null) ?? null
+          };
+        }
+        const { data, error } = await supabase
+          .from('cp_customers')
+          .insert({
+            email,
+            phone: phone ?? null,
+            business_name: business_name ?? null,
+            status: 'active'
+          })
+          .select('id, auth_user_id')
+          .single();
+        if (error) {
+          if (error.code === '23505' || error.message?.includes('duplicate key')) {
+            const { data: raced, error: reFindErr } = await supabase
+              .from('cp_customers')
+              .select('id, auth_user_id')
+              .eq('email', email)
+              .single();
+            if (reFindErr) throw reFindErr;
+            return raced as { id: string; auth_user_id?: string | null };
+          }
+          throw error;
+        }
+        return data as { id: string; auth_user_id?: string | null };
       },
 
       async upsertLicense(license) {
@@ -200,7 +263,6 @@ Deno.serve(async (req: Request): Promise<Response> => {
           .update({
             status: 'revoked',
             revoked_at: new Date().toISOString(),
-            expires_at: new Date().toISOString(),
             revocation_reason: reason ?? 'Refund processed'
           })
           .eq('razorpay_payment_id', paymentId);
@@ -258,16 +320,20 @@ Deno.serve(async (req: Request): Promise<Response> => {
     };
 
     let privateJwk: JsonWebKey | undefined;
-    const keyB64 = Deno.env.get('LICENSE_SIGNING_KEY_JWK_B64');
+    const keyB64 = (Deno.env.get('LICENSE_SIGNING_KEY_JWK_B64') ?? '').trim();
     if (keyB64) {
       try {
         privateJwk = JSON.parse(atob(keyB64)) as JsonWebKey;
       } catch {
-        // key missing or invalid
+        console.error('[razorpay-webhook] LICENSE_SIGNING_KEY_JWK_B64 is present but failed to decode as valid JWK JSON');
       }
+    } else {
+      console.error('[razorpay-webhook] LICENSE_SIGNING_KEY_JWK_B64 is not configured');
     }
 
-    const kid = Deno.env.get('LICENSE_JWT_KID') ?? 'cp-dev-1';
+    const kid =
+      (Deno.env.get('LICENSE_JWT_KID') ?? Deno.env.get('LICENSE_SIGNING_KEY_KID') ?? '').trim() ||
+      'cp-dev-1';
     const headerEventId = req.headers.get('x-razorpay-event-id')?.trim();
     if (headerEventId) {
       eventId = headerEventId;
@@ -278,10 +344,58 @@ Deno.serve(async (req: Request): Promise<Response> => {
         .join('')}`;
     }
 
+    const resendApiKey = (Deno.env.get('RESEND_API_KEY') ?? '').trim();
+    const licenseFromEmail =
+      (Deno.env.get('LICENSE_FROM_EMAIL') ?? '').trim() || 'licenses@saboot.in';
+    const adminAlertEmail = (Deno.env.get('ADMIN_ALERT_EMAIL') ?? '').trim() || undefined;
+
+    const lookupCustomerEmail = async (licenseId: string): Promise<string | null> => {
+      try {
+        const { data: licRow, error: licErr } = await supabase
+          .from('cp_licenses')
+          .select('customer_id')
+          .eq('id', licenseId)
+          .maybeSingle();
+        if (licErr || !licRow?.customer_id) return null;
+        const { data: custRow, error: custErr } = await supabase
+          .from('cp_customers')
+          .select('email')
+          .eq('id', licRow.customer_id)
+          .maybeSingle();
+        if (custErr || !custRow?.email) return null;
+        return String(custRow.email);
+      } catch {
+        return null;
+      }
+    };
+
     const result = await processRazorpayWebhook(raw, signature, secret, dbAdapter, {
       signingKey: privateJwk,
       kid,
-      eventIdHeader: eventId
+      eventIdHeader: eventId,
+      requireSigningKey: true,
+      adminAlertEmail,
+      lookupCustomerEmail,
+      sendLicenseEmail: resendApiKey
+        ? (payload) =>
+            sendLicenseEmailViaResend({
+              apiKey: resendApiKey,
+              fromEmail: licenseFromEmail,
+              payload
+            })
+        : undefined,
+      sendTransactionalEmail: resendApiKey
+        ? (payload) =>
+            sendEmailViaResend({
+              apiKey: resendApiKey,
+              fromEmail: licenseFromEmail,
+              to: payload.to,
+              subject: payload.subject,
+              html: payload.html,
+              text: payload.text,
+              redactValues: payload.redactValues
+            })
+        : undefined
     });
 
     // Never expose internal alert diagnostic strings to unauthenticated callers

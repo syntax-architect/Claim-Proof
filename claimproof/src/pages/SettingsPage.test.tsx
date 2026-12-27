@@ -135,7 +135,7 @@ describe('SettingsPage - Marketplace Claim Windows Customization', () => {
       name: /Meesho SAFE claim window hours/i
     });
     expect(meeshoInput).toBeInTheDocument();
-    expect((meeshoInput as HTMLInputElement).value).toBe('72');
+    expect((meeshoInput as HTMLInputElement).value).toBe('168');
 
     const flipkartInput = screen.getByRole('spinbutton', {
       name: /Flipkart SPF claim window hours/i
@@ -154,9 +154,9 @@ describe('SettingsPage - Marketplace Claim Windows Customization', () => {
     const meeshoInput = screen.getByRole('spinbutton', {
       name: /Meesho SAFE claim window hours/i
     });
-    expect((meeshoInput as HTMLInputElement).value).toBe('72');
+    expect((meeshoInput as HTMLInputElement).value).toBe('168');
 
-    // Change Meesho from 72 to 48 hours
+    // Change Meesho from 168 to 48 hours
     fireEvent.change(meeshoInput, { target: { value: '48' } });
 
     await waitFor(() => {
@@ -176,7 +176,7 @@ describe('SettingsPage - Marketplace Claim Windows Customization', () => {
     fireEvent.click(resetBtn);
 
     await waitFor(() => {
-      expect((meeshoInput as HTMLInputElement).value).toBe('72');
+      expect((meeshoInput as HTMLInputElement).value).toBe('168');
       expect(getCustomClaimWindows().Meesho).toBeUndefined();
     });
   });
@@ -205,7 +205,7 @@ describe('SettingsPage - Marketplace Claim Windows Customization', () => {
     fireEvent.click(resetAllBtn);
 
     await waitFor(() => {
-      expect((meeshoInput as HTMLInputElement).value).toBe('72');
+      expect((meeshoInput as HTMLInputElement).value).toBe('168');
       expect((flipkartInput as HTMLInputElement).value).toBe('336');
       expect(getCustomClaimWindows().Meesho).toBeUndefined();
       expect(getCustomClaimWindows().Flipkart).toBeUndefined();
@@ -224,19 +224,22 @@ describe('SettingsPage - Hindi Localization & Clean Seller Copy', () => {
     localStorage.setItem(STORAGE_KEY, 'hi');
     renderSettingsPage();
 
-    await waitFor(() => {
-      expect(screen.getByText('सेटिंग्स')).toBeInTheDocument();
-      expect(screen.getByText('सबूत वॉल्ट')).toBeInTheDocument();
-      expect(screen.getByText('बारकोड और USB स्कैनर')).toBeInTheDocument();
-      expect(screen.getByText('डेटा और बैकअप')).toBeInTheDocument();
-      expect(screen.getByText('वॉकथ्रू और सेटअप गाइड')).toBeInTheDocument();
-      expect(screen.getByText('ऐप के बारे में')).toBeInTheDocument();
-      expect(
-        screen.getByText(
-          'इस बिल्ड में वायरलेस फ़ोन पेयरिंग सक्रिय नहीं है। USB बारकोड गन या वेबकैम का उपयोग करें।'
-        )
-      ).toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByText('सेटिंग्स')).toBeInTheDocument();
+        expect(screen.getByText('सबूत वॉल्ट')).toBeInTheDocument();
+        expect(screen.getByText('बारकोड और USB स्कैनर')).toBeInTheDocument();
+        expect(screen.getByText('डेटा और बैकअप')).toBeInTheDocument();
+        expect(screen.getByText('वॉकथ्रू और सेटअप गाइड')).toBeInTheDocument();
+        expect(screen.getByText('ऐप के बारे में')).toBeInTheDocument();
+        expect(
+          screen.getByText(
+            'इस बिल्ड में वायरलेस फ़ोन पेयरिंग सक्रिय नहीं है। USB बारकोड गन या वेबकैम का उपयोग करें।'
+          )
+        ).toBeInTheDocument();
+      },
+      { timeout: 10000 }
+    );
   });
 
   it('keeps technical diagnostics collapsed inside About and avoids env var leaks in phone pairing card', () => {

@@ -280,17 +280,17 @@ export const en = {
   'pricing.planFreeTitle': 'Free Tier',
   'pricing.planFreePrice': '₹0 / month',
   'pricing.planFreeDesc':
-    'Basic label cropping (15/day) and 5 video recordings per day. Ideal for new sellers starting out.',
+    'Unlimited basic label cropping and 5 video recordings per day. Ideal for new sellers starting out.',
   'pricing.planStarterTitle': 'Starter',
   'pricing.planStarterPrice': '₹349 / month',
   'pricing.planStarterDesc':
     'Unlimited packing videos, 4x6 thermal batch exporter, and local vault organization.',
   'pricing.planProTitle': 'ClaimRadar Pro',
-  'pricing.planProPrice': '₹799 / month',
+  'pricing.planProPrice': '₹599 / month',
   'pricing.planProDesc':
     'Full automated dispute kit generator, video compression under 25MB, and return checklist watermarking.',
   'pricing.planWarehouseTitle': 'Warehouse Team',
-  'pricing.planWarehousePrice': '₹1,499 / month',
+  'pricing.planWarehousePrice': '₹1,199 / month',
   'pricing.planWarehouseDesc':
     'Multi-workstation barcode gun support, audit logs, and priority seller dispute templates.',
   'pricing.currentPlanBadge': 'Your Current Plan',
@@ -607,6 +607,8 @@ export const en = {
   'recorder.pip.selectLabel': 'Select secondary camera (PiP)',
   'recorder.pip.offOption': 'Cam 2: Off',
   'recorder.pip.connected': 'Dual-camera PiP active',
+  'recorder.pip.refreshLabel': 'Refresh camera list (detect phone webcams)',
+  'recorder.pip.refreshed': 'Detected {count} camera(s)',
   'recorder.pip.failed':
     'Could not open the second camera. Check that no other app is using it and retry.',
 
@@ -1029,7 +1031,20 @@ export const en = {
   'settings.data.wipeHint':
     'Wiping clears the label memory and claim queue — export a backup first.',
   'settings.data.backupExported': 'Backup exported',
-  'settings.data.backupExportedBody': 'All metadata (no media) as JSON.',
+  'settings.data.backupExportedBody': 'All 13 local database tables (no video files) saved as JSON.',
+  'settings.data.restoreJson': 'Restore Backup',
+  'settings.data.noVideoNote':
+    'This backup saves your order index, claims, and ledger records — NOT your video files. Always keep a copy of your local Vault folder.',
+  'settings.data.restorePreviewTitle': 'Backup preview ({total} records)',
+  'settings.data.restoreConfirm': 'Confirm Merge Restore',
+  'settings.data.restoreCancel': 'Cancel',
+  'settings.data.restoreSuccess': 'Backup restored safely',
+  'settings.data.restoreSuccessBody':
+    'Added {inserted}, updated {updated}, kept {skipped} newer local record(s).',
+  'settings.data.restoreFailed': 'Backup restore failed',
+  'recorder.lowDisk.title': 'Storage is nearly full',
+  'recorder.lowDisk.body':
+    'Storage is nearly full — free disk space or connect an external drive in Settings before recording long clips.',
   'settings.tour.title': 'Walkthrough & setup guide',
   'settings.tour.sub':
     'Replay the 1-minute guided tour or reconfigure marketplaces, vault, and scanner',
@@ -1082,6 +1097,13 @@ export const en = {
     'Optional phone pairing build flags: VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY (Supabase Realtime broadcast). Status: {status}.',
   'settings.about.techPairingConfigured': 'configured',
   'settings.about.techPairingUnset': 'not set',
+  'settings.report.button': 'Send Problem Report',
+  'settings.report.modalTitle': 'Privacy-Safe Problem Report',
+  'settings.report.modalSub':
+    'Review the exact report below before sending. No AWBs, order IDs, SKUs, customer names, file paths, or videos are included.',
+  'settings.report.openWhatsApp': 'Open in WhatsApp',
+  'settings.report.openEmail': 'Open in Email',
+  'settings.report.close': 'Close',
   'license.revokedNotice':
     'Your paid license was refunded or revoked, so this workstation has switched to the Free plan. Contact support if you think this is a mistake.',
   'workspace.dailyMode': 'Daily Mode',
@@ -1106,7 +1128,132 @@ export const en = {
   'dbRecovery.corruptStep2':
     'If the message returns, export a backup from Settings and contact support before clearing browser site data.',
   'dbRecovery.vaultSafeNote': 'SABOOT never deletes video files stored in your local Vault folder.',
-  'dbRecovery.reloadButton': 'Reload app'
+  'dbRecovery.reloadButton': 'Reload app',
+
+  // ==========================================
+  // Optional Paid Account Login & Seat Management
+  // ==========================================
+  'account.sectionTitle': 'Account & Bound PCs',
+  'account.sectionSub': 'Optional sign-in to auto-activate your paid license and manage PC seats. Free tools need no login.',
+  'account.privacyNote': 'Only your email, license status, and hashed PC seat IDs sync. Videos, labels, AWBs, orders, and buyer data never leave this PC.',
+  'account.signInHeading': 'Sign in to link your license (Email OTP / Google)',
+  'account.signInSub': 'Signing in links your Razorpay purchase automatically — zero copy-paste.',
+  'account.emailPlaceholder': 'you@yourstore.in',
+  'account.sendCode': 'Send 6-digit code',
+  'account.codePlaceholder': 'Enter 6-digit code',
+  'account.verifyCode': 'Verify & Sign In',
+  'account.changeEmail': 'Change email',
+  'account.continueGoogle': 'Continue with Google',
+  'account.codeSent': '6-digit sign-in code sent to your email.',
+  'account.signedInAs': 'Signed in as {email}',
+  'account.syncNow': 'Sync License Now',
+  'account.ivePaidActivate': "I've Paid — Activate Automatically",
+  'account.noPaidLicense': 'No active paid license found for this email yet.',
+  'account.activatedAuto': 'License activated automatically on this PC!',
+  'account.seatsUsed': '{used} / {total} PCs',
+  'account.removePc': 'Remove PC',
+  'account.pcRemoved': 'PC removed from license. That seat is now free.',
+  'account.signOut': 'Sign Out',
+  'account.signOutNote': 'Signing out never deletes local Vault videos or records.',
+  'account.noDevices': 'No PCs bound yet.',
+  'account.pasteKeyAlt': 'Already have an offline license key? Paste key below.',
+  'account.expiresLabel': 'Expires',
+  'account.continueWithoutSignIn': 'Continue to Razorpay without sign-in',
+  'account.err.sendOtp': 'Could not send OTP. Check your email address and try again.',
+  'account.err.invalidCode': 'Invalid or expired code. Enter the latest 6-digit code from your email.',
+  'account.err.googleFailed': 'Google sign-in failed. Please try again or use Email OTP.',
+  'account.err.seatLimit': 'All workstation seats are in use. Remove an old PC below and try again.',
+  'account.err.activationFailed': 'Activation failed. Try again or paste your offline license key.',
+  'account.err.removePcFailed': 'Could not remove PC. Check your internet connection and try again.',
+
+  // ==========================================
+  // Tier Locking, Upgrade & Double-Payment Guard
+  // ==========================================
+  'tier.currentActive': 'Current plan active',
+  'tier.alreadyIncluded': 'Already included in your plan',
+  'tier.alreadyPurchasedBadge': 'INCLUDED',
+  'tier.currentBadge': 'ACTIVE',
+  'tier.upgradeTo': 'Upgrade to {plan}',
+  'tier.buyPlan': 'Buy {plan}',
+  'tier.buyViaRazorpay': 'Buy {plan} via Razorpay',
+  'tier.upgradeViaRazorpay': 'Upgrade to {plan} via Razorpay',
+  'tier.highestPlanTitle': "You're on our highest plan — {plan}",
+  'tier.highestPlanDesc':
+    'Every SmartLabel, Packing Recorder, ClaimRadar Pro, and Warehouse 3-Table feature is already unlocked on this workstation. No additional payment is needed.',
+  'tier.noDoublePayNotice':
+    'Your current plan ({current}) is already active. Lower tiers and your current plan are locked to prevent accidental double payments.',
+  'tier.lockedBadge': 'Locked · {plan}',
+  'tier.lockedFeatureReason': '{feature} is included on {plan} and higher plans.',
+  'tier.upgradeButton': 'Upgrade to {plan}',
+
+  // ==========================================
+  // Payment & Activation Status Modals
+  // ==========================================
+  'payment.activatedTitle': '{plan} activated!',
+  'payment.activatedSubtitle': 'Your offline license is verified and ready on this workstation.',
+  'payment.movedTitle': 'License moved to this PC',
+  'payment.movedSubtitle': 'Your active plan has been transferred cleanly to this workstation.',
+  'payment.upgradedTitle': 'Upgraded to {plan}!',
+  'payment.upgradedSubtitle': 'New higher-tier features are unlocked immediately on this PC.',
+  'payment.detailPlan': 'Active plan',
+  'payment.detailSeats': 'Workstation seats',
+  'payment.detailValidUntil': 'Valid until',
+  'payment.detailPaymentId': 'Payment reference',
+  'payment.detailOfflineNote':
+    'Verified locally using an ES256 cryptographic signature. Zero internet needed to keep working.',
+  'payment.startWorking': 'Start using features',
+  'payment.checkoutOpenedTitle': 'Checkout opened in a new tab',
+  'payment.checkoutOpenedSubtitle':
+    'Complete your payment safely there. Avoid clicking Buy again to prevent duplicate charges.',
+  'payment.checkoutOpenedBody':
+    'After completing payment for {plan} ({amount}), return to this window. Sign in to auto-activate your license or paste the signed license key sent to your email.',
+  'payment.ivePaidButton': 'Paste license key',
+  'payment.doneClose': 'Close',
+  'payment.pendingTitle': 'Payment confirmation pending',
+  'payment.pendingSubtitle':
+    'We have not received final confirmation from Razorpay yet. Please do not pay again.',
+  'payment.pendingBody':
+    'UPI and bank payments sometimes take a few minutes to settle. Once confirmed, your signed offline license key will be emailed to you. If money was deducted, contact support@saboot.in with your payment reference.',
+  'payment.failedTitle': 'Payment could not be completed',
+  'payment.failedSubtitle': 'No plan was changed on this workstation.',
+  'payment.failedBody':
+    'Your payment did not go through or was interrupted. Check your UPI app, card limit, or internet connection and try again. If money was deducted, it usually reverses in 5–7 business days or write to support@saboot.in.',
+  'payment.cancelledTitle': 'Checkout cancelled',
+  'payment.cancelledSubtitle': 'No charge was initiated from this page.',
+  'payment.cancelledBody':
+    'You can keep using Free Forever tools offline anytime, or return whenever you are ready to upgrade.',
+  'payment.returnSuccessTitle': 'Payment received — activate your license',
+  'payment.returnSuccessSubtitle':
+    'Thank you for choosing SABOOT. Complete activation on this workstation below.',
+  'payment.returnSuccessBody':
+    'Your payment appears successful. Paste the signed offline license key emailed to you (or use Account Sign-In to auto-activate immediately).',
+  'payment.retryButton': 'Try again',
+  'payment.contactSupport': 'Email support@saboot.in',
+  'payment.viewPlans': 'Review plans',
+
+  // ==========================================
+  // Offline Mode Action Modal
+  // ==========================================
+  'offline.modalTitle': 'Internet connection required',
+  'offline.modalSubtitle': 'You are currently offline. This action needs an active connection.',
+  'offline.actionSummary': 'Cannot run "{action}" while offline.',
+  'offline.nextStep':
+    'Reconnect to Wi-Fi or mobile data, then click Check Connection & Retry. Do not worry — none of your local data or videos are affected.',
+  'offline.stillWorksTitle': 'What still works offline right now',
+  'offline.stillWorksLabels': 'SmartLabel cropping, sorting & thermal PDF export',
+  'offline.stillWorksRecorder': 'AWB packing & return unboxing video recording',
+  'offline.stillWorksVault': 'Evidence Vault playback, Claim Kits & local searches',
+  'offline.stillWorksLicense': 'Pasting an existing ES256 offline license key',
+  'offline.retryOnline': 'Check connection & retry',
+  'offline.stillOfflineToast': 'Still offline. Please check your Wi-Fi or mobile data and try again.',
+  'offline.backOnlineToast': 'Back online! Continuing your action now.',
+  'offline.useKeyOffline': 'Enter license key offline',
+  'offline.copyInstead': 'Copy text offline',
+  'offline.badgeHint': 'Offline mode — click to see what works offline',
+  'offline.accountBanner':
+    'You are offline. Sign-in, license sync, and PC seat removal need internet. Your existing license and local Vault videos continue working normally.',
+  'offline.phoneBanner':
+    'You are offline. Live Wi-Fi pairing needs internet, but you can still record videos directly on this phone and download them locally.'
 };
 
 export type I18nKey = keyof typeof en;

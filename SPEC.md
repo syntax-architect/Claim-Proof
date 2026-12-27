@@ -235,6 +235,12 @@ A hardware-bound, offline-verifiable cryptographic licensing system.
   - `"expired, features limited"`: Rendered when license and 3-day grace have lapsed (pro features revert to Free tier quota).
 * **ES256 Offline JWT Tokens:** Licenses are digitally signed using an ECDSA P-256 private key and validated strictly on-device using a public JWK (`src/lib/licenseKeys.ts`). Verification requires zero network calls or server round-trips. Every token includes `plan`, `exp` (expiry), and `cid`/`sub` (customer ID).
 * **Soft Device Binding:** Tokens support soft binding to up to 2 workstations per license. If a customer upgrades their PC or hits the limit, the app provides a 1-click "Move license to this device" option rather than a rigid lockout.
+* **Optional Paid Account Login (`paidAccountLogin` feature flag):**
+  - Free tier (unlimited basic label cropping, 5 watermarked videos/day, 1 trial Claim Kit) remains 100% usable with **zero login**.
+  - Migration `007_customer_auth_link.sql` adds `cp_customers.auth_user_id` (`uuid unique references auth.users(id)`) with RLS enabled and zero direct `anon`/`authenticated` grants on all 10 tables.
+  - Authenticated Edge Function `account-license` (`verify_jwt = true`, fail-closed `APP_ALLOWED_ORIGINS` CORS, distributed rate limiting, anti-IDOR ownership checks) exposes `GET /me`, `POST /claim` (links `auth_user_id` on first verified email match, checks `max_seats`, returns `{ account, token, devices[] }` or `seat_limit_exceeded` without leaking token), and `DELETE /devices/:id` (revokes own device only, returns `403` on cross-customer attempts, logs `self_service_device_unbind` in `cp_license_audit_log`).
+  - `razorpay-webhook` links both `cp_licenses.customer_id` and `owner` (when `cp_customers.auth_user_id` exists) so paid buyers auto-activate on return.
+  - Client `src/services/accountAuthService.ts` reuses `@supabase/supabase-js` (Email 6-digit OTP + Google OAuth) and hides gracefully when `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` are unset. Wired via `AccountPanel.tsx` into `PaywallModal.tsx`, `PricingPage.tsx`, and `SettingsPage.tsx` (syncs only email, license JWT, and hashed device seats; signing out never touches Vault videos).
 
 ### 1.8 Opt-In Analytics & Scrubbed Error Monitoring
 * **Strictly Opt-In:** Disabled by default (`defaultOptIn: false`). Can be toggled on/off anytime in Settings.
@@ -605,9 +611,13 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the complete 3-workspace map (`claimp
   * `estimatedOverchargePaise = overchargedSlabs * ratePerSlabPaise`
 * **Same-Slab Guard:** Clearly surfaces when a raw gram difference falls inside the *same* billing slab (`₹0` slab overcharge) so sellers never file false weight disputes.
 
-### 13.2 ClaimRadar Free-Tier Interactive Preview (`claimRadarFreePreview`)
+### 13.2 ClaimRadar Free-Tier Interactive Preview & Unlimited Free Label Cropping (`claimRadarFreePreview`)
 * **Feature Flag:** Controlled via `claimRadarFreePreview` in `src/config/featureFlags.ts` (default `true`).
-* **Quota Limits (`src/lib/quota.ts`):** Free-tier sellers can track up to **2 free active claims** (`FREE_ACTIVE_CLAIMS_LIMIT = 2`) and run **1 free 1-Click Claim Kit trial** (`FREE_CLAIM_KIT_TRIAL_LIMIT = 1`), tracked locally in IndexedDB settings.
+* **Quota Limits (`src/lib/quota.ts` & `src/config/plans.ts`):**
+  * Standard `4×6`, `4×4`, and `4-per-A4` label cropping is **Unlimited Free** (`labelsPerDay: null`), with a subtle `"Cropped free on saboot.in"` picklist manifest footer on Free.
+  * `smartLabelProPack` (`preset === 'custom'`, GST invoice retention `invoiceMode !== 'remove'`, white-label manifests) remains gated to **Starter+**.
+  * Free conversion gates: **5 watermarked AWB videos/day**, **1 sample ClaimRadar preview**, and **1 free trial Claim Kit** (`FREE_CLAIM_KIT_TRIAL_LIMIT = 1`).
+* **WinAnsi & Rotation Hardening (`pdfLabelProcessor.ts`):** `toWinAnsiSafe()` sanitizes `₹`, `—`/`–`, `×`, `·`, smart quotes, Devanagari SKUs, and emojis before every `widthOfTextAtSize` / `drawText` call. Rotated (`90°`/`180°`/`270°`) source pages are embedded upright via explicit inverse rotation anchors inside output thermal pages and retained invoices.
 * **1-Click Sample Dispute (`ClaimRadarDashboard.tsx`):** Free users on `/#claims` see a calm Free Preview banner with a **"Load Sample Dispute"** button loading an in-memory `SAMPLE-MEESHO-0001` preview row (never saved to Dexie or the vault) showcasing the live deadline countdown, side-by-side matcher, dispute message studio, and Claim Kit preflight audit.
 
 ### 13.3 Single Source of Truth Docs
@@ -790,4 +800,104 @@ Aligned with `https://razorpay.com/docs/webhooks/disputes`:
 ### 16.3 Full-Workspace Verification (`admin/` Included)
 * Root `package.json`: Added `lint:admin` and `check:all` (`npm run check && npm run test:build && npm run test:supabase && npm run typecheck:admin && npm --prefix admin run lint && npm run test:admin && npm run build:admin`).
 * `admin/tsconfig.test.json` & `admin/package.json`: `typecheck:admin` now typechecks both app source (`tsconfig.json`) and test files (`tsconfig.test.json`).
+
+---
+
+## 22. Admin Control Plane Live-DB Contract Fixes & RS256 Cloudflare Access Verification
+
+* **Migration (`claimproof/supabase/migrations/006_admin_contract_fixes.sql`):** Additive on top of `001`–`005`. Adds `payment_ref text` on `cp_licenses` with a case-insensitive partial unique index (`cp_licenses_payment_ref_unique_idx`), keeps RLS enabled, and revokes all table privileges from `anon` and `authenticated`.
+* **Signed License Token Persistence (`claimproof/supabase/functions/admin-api/pure.ts`):** `POST /licenses/issue` now persists `token` in `cp_licenses`, and `PATCH /licenses/:jti` persists `token: refreshedToken` so `license-sync` delivers admin upgrades/extensions to customer devices.
+* **First-Time TOTP MFA Enrollment (`admin/src/components/LoginMfaGate.tsx`):** Checks `data.user?.app_metadata?.role === 'super_admin'` immediately after password sign-in (signing out non-admins with `"Access denied: administrator role required"`). Adds the `'enroll_mfa'` step when no verified TOTP factor exists: calls `supabase.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'SABOOT Admin Authenticator' })`, renders the QR SVG safely via `<img>` (`data:image/svg+xml`) plus copyable secret, completes `challenge()` + `verify()`, verifies `aal === 'aal2'`, and unlocks the panel.
+* **Live Snake-Case API Mapping (`admin-api/pure.ts`, `admin-api/index.ts`, `admin/src/lib/adminApi.ts`):** `GET /customers` joins each customer's `licenses` (newest first) and bound `devices`. `adminApi` cleanly maps raw snake_case responses from `GET /customers`, `GET /webhooks` (`webhooks` array), and `GET /audit-logs` (`admin_email`, `before_state`, `after_state`, ISO `created_at`) into `AdminAccount[]`, `WebhookEventRow[]`, and `AuditLogEntry[]` with zero undefined fields.
+* **RS256 Cloudflare Access Verification (`admin-api/pure.ts`, `admin-api/index.ts`):** When `REQUIRE_CF_ACCESS=true`, `verifyCfAccessHeader` verifies the RS256 cryptographic signature of `Cf-Access-Jwt-Assertion` via WebCrypto `crypto.subtle.verify` against Cloudflare Access JWKS (`https://${CF_ACCESS_TEAM_DOMAIN}/cdn-cgi/access/certs`, cached in memory with 10-minute TTL and single rotation refresh), failing closed (`403`) on missing/invalid team domain, forged/tampered signatures, expired/not-yet-valid tokens, or `aud` mismatch.
+* **Tests:** Added RS256 JWKS verification, `token` persistence, and `GET /customers` join assertions in `claimproof/supabase/functions/admin-api/pure.test.ts`; added raw snake_case payload mapping/view-rendering integration test and first-time `enroll_mfa` QR setup test in `admin/src/admin.test.ts`.
+
+
+---
+
+## 22. Return-Video Playback, Chaining Race Fix, 90-Day Lookback & Split-Screen Ergonomics
+
+### 22.1 Return Video Filename Resolution (`vaultPaths.ts`, `mediaLibrary.ts`, `claimKitBuilder.ts`, `evidenceSearch.ts`, `VideoRecorderStation.tsx`)
+* Added optional `takeIndex?: number` on `RecordingMeta` (persisted for return clips).
+* Added `resolveRecordingVideoFileName(rec)` in `src/lib/vaultPaths.ts` returning `returnVideoFileName(rec.awb, rec.videoMime, rec.takeIndex ?? 1)` for `type === 'return'` and `videoFileName(rec.awb, rec.videoMime)` for `dispatch`.
+* Updated `mediaLibrary.ts`, `claimKitBuilder.ts`, and `evidenceSearch.ts` to resolve via `resolveRecordingVideoFileName(rec)` with fallback to legacy `videoFileName(rec.awb, rec.videoMime)`.
+
+### 22.2 Chained Scan Serialization, Quota Timing, Size Guard & Video Compression
+* `VideoRecorderStation.tsx`: Serializes chained scans with `pendingChainRef` / `isChainingRef` so `await stopAndPersist()` completes before `await startRecordingFor(code)`. In Return Unboxing Mode, prompts for mandatory condition selection before chaining.
+* `quota.ts` & `VideoRecorderStation.tsx`: Added `checkRecordingQuota()`, fixed hardcoded `'10 recorded AWBs'` message to use `FREE_AWBS_PER_DAY` (`5`), and calls `addAwbsRecorded()` only after `pipeline.startRecording()` succeeds.
+* `RecordingTimerHud.tsx`: Shows live amber warning when approaching (`>= 85%`) or exceeding target size while keeping the original Vault file untouched (Rule 11).
+* `videoProcessing.ts`: Starts `renderLoop()` inside `video.play().then(() => renderLoop())` (fixing 0-frame bug) and never skips re-encoding when `options?.blurLabelAddress === true` even if `currentSize <= targetSizeBytes`.
+
+### 22.3 Voice Callouts, Phone-Webcam Refresh & 90-Day Dispatch Lookback
+* `voiceCallouts.ts` & `VideoRecorderStation.tsx`: Passes active UI `locale` (`'en'` / `'hi'`) and `matched` flag to `formatParcelCallout` on both idle and chained scans, sets `utter.lang` (`'hi-IN'` / `'en-IN'`), and announces `"Unmatched parcel, recording started"` / `"अनमैच्ड पार्सल, रिकॉर्डिंग शुरू"` when an AWB is not found in `db.orders`.
+* Added a 1-click **Refresh camera list** button (`RefreshCw`) next to the camera selector for virtual phone webcams (Vivo Office Kit, Iriun, DroidCam) and responsive wrapping for 680–768px split-screen windows.
+* `claimEngine.ts`: Increased dispatch lookback cutoff from `TEN_DAYS_MS` to `NINETY_DAYS_MS = 90 * 24 * 3_600_000`.
+* Added regression tests in `src/test/recorderAndReturnFixes.test.ts` and updated outdated assertions in `src/services/claimEngine.test.ts`.
+
+---
+
+## 23. Evidence & Database Protection (Auto-Persist, Full Backup/Restore & Low-Disk Guard)
+
+### 23.1 Automatic Persistent Storage & Low-Disk Pre-Record Check (`storageHealth.ts`, `VideoRecorderStation.tsx`)
+* `ensurePersistentStorageAfterFirstSave()`: Automatically calls `navigator.storage.persist()` once after the seller's first saved recording, caching the outcome in `localStorage['saboot_auto_persist_attempted']` so it never spams permission prompts.
+* `checkLowDiskWarning()`: Checks `navigator.storage.estimate()` before starting a recording; warns when remaining quota is `< 200 MB` or `> 90%` full with actionable plain-language guidance (`recorder.lowDisk.*`).
+
+### 23.2 Complete All-Table Backup & Validated Merge Restore (`backupService.ts`, `SettingsPage.tsx`)
+* `buildFullBackupPayload()` exports all 13 Dexie v8 user-data tables (`orders`, `batches`, `recordings`, `returnVideos`, `checklistResults`, `claims`, `usage_counters`, `operators`, `cancelledAwbs`, `skuCosts`, `skuLocations`, `rtoPincodes`, and safe `settings`), explicitly excluding `vault` directory handles, `media_cache` binary blobs, and license/JWT/secret keys.
+* `parseAndValidateBackup()` rejects malformed JSON, unsupported schema versions, invalid table shapes, and prototype-pollution keys (`__proto__`, `constructor`, `prototype`) with plain-language errors.
+* `restoreBackupMerge()` previews per-table record counts in `SettingsPage.tsx` and merges non-destructively inside a single Dexie `rw` transaction without overwriting newer local records.
+* Displays an explicit note that JSON backups cover database records only — never video files — reminding sellers to keep a copy of their local Vault folder.
+* Covered by `src/test/backupAndStorageProtection.test.ts`.
+
+---
+
+## 24. Razorpay KYC Readiness, Honest Copy, Single-Source Deadlines & Brand Audit
+
+* **Support & Placeholder Removal (`brand.ts`, `support.ts`, `claimproof/vite.config.ts`):** Removed the hardcoded `+919876543210` placeholder fallback from `BRAND` and `SUPPORT_CONFIG`. Added `getSupportWhatsAppNumber()`, `hasSupportWhatsApp()`, `getSupportMailtoUrl()`, and `getSupportContactUrl()`, falling back gracefully to `mailto:support@saboot.in` when `VITE_SUPPORT_WHATSAPP_NUMBER` is missing or a placeholder. Added a Vite production build-time warning when `VITE_SUPPORT_WHATSAPP_NUMBER` is unset or a placeholder.
+* **Legal, Contact & Guides (`site/src/pages/` & `site/src/content/guides/`):** Replaced every `[TODO real copy ...]` placeholder across `privacy`, `contact`, `about`, `refund`, `terms`, and all 3 guides with accurate Razorpay payment-processing and local-first terms. Added complete Razorpay KYC contact details on `site/src/pages/contact/index.astro` (Business Name: `SABOOT`, Support Email: `support@saboot.in`, configurable WhatsApp/Phone, Operating Hours: `Mon–Sat, 9:30 AM – 7:30 PM IST`, Operating Location: `West Bengal, India`).
+* **Single-Source Deadlines & Verification Tags:** Replaced hardcoded `72-hr / 14-day / 30-day` / `72h / 14d / 15d` strings across `plans.ts`, `PricingPage.tsx`, `OverviewPage.tsx`, `ClaimRadarDashboard.tsx`, `OnboardingModal.tsx`, `landing.html`, `site/src/pages/index.astro`, and `site/src/pages/pricing/index.astro` with values derived from `src/config/claimWindows.ts` (citing Amazon SAFE-T 15d verified `2026-12-26`; prompting sellers to confirm other rules in their seller panel). Removed all visible `[needs verification]`, `(needs verification)`, and `[NEEDS LEGAL REVIEW]` badges from user-facing UI, legal pages, and marketing pages.
+* **Honest Warehouse Copy & Brand Hygiene:** Updated Warehouse plan copy in `plans.ts`, `landing.html`, and synced docs to `"Save videos to a shared LAN/NAS folder (independent local PC indexes)"` and clarified Phone Companion requires online Wi-Fi pairing. Confirmed zero user-visible `ClaimProof`/`Claim Proof` brand leaks remain (retaining only internal legacy migration keys in `brand.ts`/`schema.ts`/`upi.ts`). Synced `README.md`, `claimproof/README.md`, and `BUG_BASH.md` to Unlimited Free basic label cropping and 5 watermarked videos/day.
+
+---
+
+## 25. Tier Locking, Double-Payment Prevention, Payment/Offline Modals, Email Templates & AI SEO (`llms.txt`)
+
+### 25.1 Strict Tier Locking & Feature-Gate Hardening (`tierUpgradeGuard`)
+* **Double-Payment Prevention (`PaywallModal.tsx`, `PricingPage.tsx`):** Both surfaces now read `useLicense()` and compare tiers using `PLAN_RANK` (excluding demo or expired plans).
+  * Active current tier is disabled and badged `ACTIVE` (`"Current plan active"`).
+  * Lower tiers already outranked by the active license are grayed out, disabled, non-selectable, and badged `INCLUDED` (`"Already included in your plan"`) with zero Buy/WhatsApp CTA.
+  * Higher tiers display `"Upgrade to {plan}"` CTAs instead of generic `"Buy"` copy.
+  * When on `warehouse` (highest tier), `PaywallModal` displays a dedicated `"You're on our highest plan"` summary with no Buy button.
+  * Checkout buttons include short click-lock guards preventing accidental duplicate checkout tabs.
+* **Module-Level Tier Gating (All 33 `FEATURE_REQUIRED_PLAN` Capabilities Closed):**
+  * `SmartLabelWorkbench.tsx`: Gates Pro Pack (`invoiceMode`, `custom` size, duplicate AWB guard) with `Lock` indicators + `openPaywall`, normalizes effective options for Free PDF parsing, and catches `FeatureLockedError` in both `beginParse()` and `runExport()`.
+  * `VideoRecorderStation.tsx`: Gates `dualCameraPip`, `commandBarcodes`, `voiceCallouts`, `cancellationWatchlist`, `sixAngleCapture`, `phoneCompanion`, `sha256HashChain`, and `weighingScale` with `Lock` icons, `openPaywall` redirects, and `FeatureLockedError` handling (suppresses voice callouts on Free; passes explicit `plan: 'claimradar'` for `collage`).
+  * `CancellationWatchlistModal.tsx` & `SixAngleCaptureModal.tsx`: Show lock banners with Upgrade CTAs and catch `FeatureLockedError` cleanly instead of unhandled rejections.
+  * `ForensicsPanel.tsx`: Gates `weighingScale`, `itemSerialSealVerify`, and `operatorProfiles` behind `planHasFeature()` with Upgrade to Warehouse CTAs.
+  * `DisputeMessageStudio.tsx`: Gates L1/L2/L3 `grievanceEscalation` buttons via `useOptionalPaywall()` + `planHasFeature()`.
+  * `MoneyPage.tsx`: Wraps main Claims Ledger (`Date Filter`, `Plan Breakeven Meter`, KPIs, `ClaimsLedgerTable`) in `<FeatureGate feature="moneyLedger" requiredPlan="claimradar">` while keeping `settlementReconciliation` and `skuCogsPnl` gates visible below.
+  * `VerifyProofPage.tsx`: Keeps offline cert verification open for all users with a non-blocking ClaimRadar Pro banner explaining creating new SHA-256 hash chains requires ClaimRadar Pro.
+
+### 25.2 Payment & Activation Status Modals (`paymentStatusModals`)
+* Added `src/components/paywall/PaymentStatusModal.tsx` supporting `activated`, `upgraded`, `moved`, `checkout_opened`, `return_success`, `payment_pending`, `payment_failed`, and `payment_cancelled` states with IST expiry timestamps (`formatISTShort`), `₹` `en-IN` amounts, payment reference IDs, plain-language next steps, and `support@saboot.in` links.
+* Added `parsePaymentReturnParams()` / `clearPaymentReturnParams()` wired via `PaymentReturnListener` in `App.tsx` (never grants paid access from URL params; strips handled params via `history.replaceState`).
+
+### 25.3 Offline Action Modal & Connectivity Guards (`offlineActionModal`)
+* Added `src/components/ui/OfflineActionModal.tsx` and `src/providers/OfflineActionProvider.tsx` (`guardOnlineAction`, `openOfflineModal`, `isOnline`) gated by `offlineActionModal` feature flag. Reassures sellers that local SmartLabel cropping, barcode recording, Vault playback/Claim Kits, and offline ES256 license key paste continue working 100% offline.
+* Wired into `TopBar.tsx` (clickable offline status badge), `PaywallModal.tsx`, `PricingPage.tsx`, `AccountPanel.tsx` (inline banner + guards for OTP/Google/Claim/Remove PC; passive mount and local sign-out remain non-blocking), `VideoRecorderStation.tsx` (phone pairing), `PhoneCompanionPage.tsx` (inline offline banner + skips dead signaling timeout), `SettingsPage.tsx` (marketplace policy links + WhatsApp problem report with offline copy fallback), `SupportPage.tsx` (WhatsApp support link with offline copy fallback), and `ClaimRadarDashboard.tsx` (marketplace policy links).
+
+### 25.4 Transactional & Lifecycle Email Templates (`supabase/functions/_shared/emailTemplates.ts`)
+* Zero-dependency pure module delivering 14 Obsidian & Champagne HTML + plain-text email templates (strict HTML escaping, IST timestamps, `en-IN` integer paise `₹`, `support@saboot.in`, Mon–Sat 9:30 AM–7:30 PM IST, 7-day refund link, Vault safety reassurance, zero invented WhatsApp numbers or GST claims): license delivery receipt, plan upgrade, subscription renewal, expiry reminder, payment failed / 3-day grace, subscription cancelled, refund processed, license revoked, license reinstated, device seat removed, seat limit reached, manual license issued, internal admin alert, and support auto-ack.
+* Fixed `warehouse` display name mismatch in `razorpay-webhook` to `'Warehouse 3-Table Pack'`.
+* Wired best-effort lifecycle emails into `razorpay-webhook/pure.ts` and `index.ts` (never fails webhook 200 ack if Resend throws or is unset).
+* Added Supabase Auth 6-digit OTP template at `claimproof/supabase/templates/magic-link-otp.html` using `{{ .Token }}`.
+* Covered by `supabase/functions/_shared/emailTemplates.test.ts` (20 tests) and extended `razorpay-webhook/pure.test.ts`.
+
+### 25.5 AI SEO & Machine-Readable Discovery (`site/` & `claimproof/public/`)
+* Added `site/public/llms.txt` (llmstxt.org index), `site/public/llms-full.txt` (full extractable seller Q&A, architecture, tier matrix, and marketplace claim windows), `site/public/pricing.md` (machine-readable INR pricing), and `claimproof/public/llms.txt` (canonical pointer to `https://saboot.in/llms.txt`).
+* Updated `site/public/robots.txt` and `claimproof/public/robots.txt` preserving `User-agent: *` / `Allow: /` and `Sitemap:`, while explicitly allowing AI search-discovery & retrieval bots (`OAI-SearchBot`, `ChatGPT-User`, `PerplexityBot`, `Perplexity-User`, `Claude-SearchBot`, `Claude-User`, `Applebot`, `Bingbot`, `Googlebot`).
+* Added UTF-8 `Content-Type` and `Cache-Control: public, max-age=3600` headers in `site/public/_headers` for `/llms.txt`, `/llms-full.txt`, and `/pricing.md`.
+* Enriched `site/src/components/SeoHead.astro` with individual per-plan `Offer` JSON-LD entries, `url`, `description`, `featureList`, and `<link rel="alternate">` tags for `/llms.txt` and `/pricing.md`; added `Article` `image` and `BreadcrumbList` JSON-LD on `site/src/pages/guides/[...slug].astro`.
+* Extended `site/tests/marketingSite.test.ts` (41/41 passing).
+
 

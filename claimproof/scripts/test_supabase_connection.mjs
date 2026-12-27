@@ -1,8 +1,15 @@
 import { createClient } from '@supabase/supabase-js';
 
-const SUPABASE_URL = process.env.SUPABASE_URL || 'https://xwkfexydiolblhuiiuqh.supabase.co';
-const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh3a2ZleHlkaW9sYmxodWlpdXFoIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc5MzUxNjczNSwiZXhwIjoyMTA5MDkyNzM1fQ.x2onwWkX_1pZ42p0K6-d3yVbTLIV0YOhtAtVz9lRbi4';
-const ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh3a2ZleHlkaW9sYmxodWlpdXFoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM1MTY3MzUsImV4cCI6MjEwOTA5MjczNX0.Bz6Kb_axr3usEpHQwKhrWhMd5ziuK6taG3s2w04wSW4';
+const SUPABASE_URL = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
+const SERVICE_ROLE_KEY = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+const ANON_KEY = (process.env.VITE_SUPABASE_ANON_KEY || '').trim();
+
+if (!SUPABASE_URL || !SERVICE_ROLE_KEY || !ANON_KEY) {
+  console.error(
+    'Missing required environment variables. Set SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, and VITE_SUPABASE_ANON_KEY before running this script.'
+  );
+  process.exit(1);
+}
 
 console.log('Testing connection to Supabase instance:', SUPABASE_URL);
 

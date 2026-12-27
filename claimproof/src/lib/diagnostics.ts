@@ -171,3 +171,92 @@ export async function getFormattedDiagnosticString(): Promise<string> {
   const info = await getDiagnosticInfo();
   return JSON.stringify(info, null, 2);
 }
+
+const LAST_ERROR_KEY = 'saboot_last_error_scrubbed';
+
+/**
+ * Strictly scrubs file paths, emails, phone numbers, JWTs, AWBs, order IDs, and SKUs
+ * so zero seller or customer PII can ever leave the device in a problem report (Rule 4).
+ */
+export function scrubSensitiveText(raw: string): string {
+  if (!raw) return 'None';
+  let out = String(raw);
+  // Strip JWT / bearer tokens and common API key prefixes
+  out = out.replace(/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, '[TOKEN_REDACTED]');
+  out = out.replace(/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, 'Bearer [TOKEN_REDACTED]');
+  out = out.replace(/\b(?:sb_publishable_|sb_secret_|rzp_live_|rzp_test_|re_|sk_)[A-Za-z0-9_-]{8,}/g, '[KEY_REDACTED]');
+  // Strip Windows paths (C:\Users\...)
+  out = out.replace(/[A-Za-z]:\\[^\s"'`,;)]+/g, '[PATH_REDACTED]');
+  // Strip POSIX home/user paths (/Users/..., /home/..., /mnt/..., etc.)
+  out = out.replace(
+    /\/(?:Users|home|mnt|tmp|var|opt|root|data|media|Volumes)\/[^\s"'`,;)]+/g,
+    '[PATH_REDACTED]'
+  );
+  // Strip email addresses
+  out = out.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[EMAIL_REDACTED]');
+  // Strip dashed Order IDs (e.g. 404-1234567-8901234, OD-12345678)
+  out = out.replace(/\b\d{3,}-\d{4,}-\d{4,}\b/g, '[ORDER_REDACTED]');
+  out = out.replace(/\b(?:ORD|OD|SKU|AWB)[-_]?[A-Za-z0-9-]{3,}\b/gi, '[ID_REDACTED]');
+  // Strip phone numbers (plain 10-13 digits or spaced/dashed Indian mobile numbers)
+  out = out.replace(/(?:\+91[\s-]?)?\b\d{5}[\s-]\d{5}\b/g, '[NUMBER_REDACTED]');
+  out = out.replace(/(?:\+91[\s-]?)?\b\d{10,13}\b/g, '[NUMBER_REDACTED]');
+  // Strip long mixed alphanumeric tokens (>= 9 chars containing digits, typical AWBs)
+  out = out.replace(/\b(?=[A-Za-z0-9_-]*\d)[A-Za-z0-9_-]{9,}\b/g, '[ID_REDACTED]');
+  return out.replace(/\s+/g, ' ').trim().slice(0, 300) || 'None';
+}
+
+export function recordLastError(message: string): void {
+  if (typeof window === 'undefined' || !window.sessionStorage) return;
+  try {
+    sessionStorage.setItem(LAST_ERROR_KEY, scrubSensitiveText(message));
+  } catch {
+    /* ignore restricted storage */
+  }
+}
+
+export function getLastScrubbedError(): string {
+  if (typeof window === 'undefined' || !window.sessionStorage) return 'None';
+  try {
+    const val = sessionStorage.getItem(LAST_ERROR_KEY);
+    return val ? scrubSensitiveText(val) : 'None';
+  } catch {
+    return 'None';
+  }
+}
+
+export interface ProblemReportOptions {
+  cameraMode?: string;
+  lastError?: string;
+}
+
+/**
+ * Builds a minimal, privacy-safe plain-text problem report containing ONLY:
+ * app version, browser/OS string, vault status, camera mode, and scrubbed last error.
+ */
+export async function buildProblemReportText(opts?: ProblemReportOptions): Promise<string> {
+  let vaultStatus: 'connected' | 'downloads' | 'unset' | 'permission' = 'unset';
+  try {
+    vaultStatus = await getVaultStatus();
+  } catch {
+    vaultStatus = 'unset';
+  }
+
+  const ua =
+    typeof navigator !== 'undefined' && navigator.userAgent
+      ? scrubSensitiveText(navigator.userAgent)
+      : 'Unknown';
+  const cameraMode = opts?.cameraMode?.trim() ? scrubSensitiveText(opts.cameraMode.trim()) : 'unknown';
+  const lastError = scrubSensitiveText(opts?.lastError ?? getLastScrubbedError());
+
+  return [
+    `${BRAND.name} Problem Report`,
+    `App Version: 1.0.0`,
+    `Timestamp: ${formatIST(Date.now())}`,
+    `Browser / OS: ${ua}`,
+    `Vault Status: ${vaultStatus}`,
+    `Camera Mode: ${cameraMode}`,
+    `Last Error: ${lastError}`,
+    '',
+    'Privacy: No AWBs, order IDs, SKUs, customer names, file paths, or videos are included.'
+  ].join('\n');
+}

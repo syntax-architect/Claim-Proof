@@ -15,7 +15,7 @@ import {
   type DisputeTemplateLanguage
 } from '../config/disputeTemplates';
 
-const TEN_DAYS_MS = 10 * 24 * 3_600_000;
+export const NINETY_DAYS_MS = 90 * 24 * 3_600_000;
 
 export function useClaims(): ClaimItem[] {
   return useLiveQuery(() => db.claims.orderBy('deadlineAt').toArray(), [], []) ?? [];
@@ -25,7 +25,7 @@ async function findEvidence(
   claim: ClaimItem,
   type: RecordingMeta['type']
 ): Promise<RecordingMeta | undefined> {
-  const windowStart = claim.returnScanAt - TEN_DAYS_MS;
+  const windowStart = claim.returnScanAt - NINETY_DAYS_MS;
   const windowEnd = type === 'dispatch' ? claim.returnScanAt : Date.now();
 
   const byAwb = (await db.recordings.where('awb').equals(claim.awb).toArray()).filter(
@@ -45,7 +45,7 @@ async function findEvidence(
   return undefined;
 }
 
-/** The dispatch packing clip for this AWB, recorded up to 10 days before the return. */
+/** The dispatch packing clip for this AWB, recorded up to 90 days before the return. */
 export function findDispatchEvidence(claim: ClaimItem): Promise<RecordingMeta | undefined> {
   return findEvidence(claim, 'dispatch');
 }
@@ -79,7 +79,14 @@ export async function recalculateClaimsForMarketplace(
   const activeClaims = await db.claims
     .where('marketplace')
     .equals(marketplace)
-    .filter((c) => c.status === 'pending' || c.status === 'prepared' || c.status === 'submitted')
+    .filter(
+      (c) =>
+        c.status === 'not_filed' ||
+        c.status === 'filed' ||
+        c.status === 'pending' ||
+        c.status === 'prepared' ||
+        c.status === 'submitted'
+    )
     .toArray();
 
   const nowMs = Date.now();

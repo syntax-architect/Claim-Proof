@@ -10,6 +10,7 @@
  *   node scripts/issue_license.mjs --cid cust_12345 --plan claimradar [--days 365] [--name "Store Name"]
  */
 
+import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -151,7 +152,7 @@ Options:
     seats,
     iat: nowSec,
     exp: expSec,
-    jti: `cp_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+    jti: `cp_${Date.now()}_${randomBytes(6).toString('hex')}`
   };
 
   if (args.name) payload.name = String(args.name);

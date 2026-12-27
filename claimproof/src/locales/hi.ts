@@ -283,16 +283,16 @@ export const hi: Record<I18nKey, string> = {
   'pricing.planFreeTitle': 'निःशुल्क टियर',
   'pricing.planFreePrice': '₹0 / माह',
   'pricing.planFreeDesc':
-    'बुनियादी लेबल क्रॉपिंग (15/दिन) और प्रतिदिन 5 वीडियो रिकॉर्डिंग। नए विक्रेताओं के लिए आदर्श।',
+    'असीमित बुनियादी लेबल क्रॉपिंग और प्रतिदिन 5 वीडियो रिकॉर्डिंग। नए विक्रेताओं के लिए आदर्श।',
   'pricing.planStarterTitle': 'स्टार्टर',
   'pricing.planStarterPrice': '₹349 / माह',
   'pricing.planStarterDesc': 'असीमित पैकिंग वीडियो, 4x6 थर्मल बैच निर्यातक और स्थानीय वॉल्ट संगठन।',
   'pricing.planProTitle': 'क्लेम रडार प्रो',
-  'pricing.planProPrice': '₹799 / माह',
+  'pricing.planProPrice': '₹599 / माह',
   'pricing.planProDesc':
     'पूर्ण स्वचालित विवाद किट जनरेटर, 25MB से कम वीडियो संपीड़न और रिटर्न चेकलिस्ट वॉटरमार्किंग।',
   'pricing.planWarehouseTitle': 'वेयरहाउस टीम',
-  'pricing.planWarehousePrice': '₹1,499 / माह',
+  'pricing.planWarehousePrice': '₹1,199 / माह',
   'pricing.planWarehouseDesc':
     'मल्टी-वर्कस्टेशन बारकोड गन सहायता, ऑडिट लॉग और प्राथमिकता विक्रेता विवाद टेम्पलेट।',
   'pricing.currentPlanBadge': 'आपकी वर्तमान योजना',
@@ -676,6 +676,8 @@ export const hi: Record<I18nKey, string> = {
   'recorder.pip.selectLabel': 'दूसरा कैमरा चुनें (PiP)',
   'recorder.pip.offOption': 'कैमरा 2: बंद',
   'recorder.pip.connected': 'ड्यूल-कैमरा PiP सक्रिय',
+  'recorder.pip.refreshLabel': 'कैमरा सूची रीफ़्रेश करें (फ़ोन वेबकैम खोजें)',
+  'recorder.pip.refreshed': '{count} कैमरा मिले',
   'recorder.pip.failed':
     'दूसरा कैमरा नहीं खुल सका। जाँचें कि कोई अन्य ऐप इसका उपयोग तो नहीं कर रहा।',
 
@@ -1029,7 +1031,20 @@ export const hi: Record<I18nKey, string> = {
   'settings.data.wipeHint':
     'साफ़ करने से लेबल मेमोरी और क्लेम सूची हट जाएगी — पहले बैकअप डाउनलोड करें।',
   'settings.data.backupExported': 'बैकअप डाउनलोड हुआ',
-  'settings.data.backupExportedBody': 'सभी मेटाडेटा (बिना मीडिया) JSON के रूप में।',
+  'settings.data.backupExportedBody': 'सभी 13 स्थानीय डेटाबेस तालिकाएँ (बिना वीडियो फ़ाइलें) JSON के रूप में सहेजी गईं।',
+  'settings.data.restoreJson': 'बैकअप रीस्टोर करें',
+  'settings.data.noVideoNote':
+    'यह बैकअप केवल आपके ऑर्डर इंडेक्स, क्लेम और लेज़र रिकॉर्ड सहेजता है — वीडियो फ़ाइलें नहीं। अपने स्थानीय वॉल्ट फ़ोल्डर की हमेशा अलग कॉपी रखें।',
+  'settings.data.restorePreviewTitle': 'बैकअप पूर्वावलोकन ({total} रिकॉर्ड)',
+  'settings.data.restoreConfirm': 'मर्ज रीस्टोर की पुष्टि करें',
+  'settings.data.restoreCancel': 'रद्द करें',
+  'settings.data.restoreSuccess': 'बैकअप सुरक्षित रूप से रीस्टोर हुआ',
+  'settings.data.restoreSuccessBody':
+    '{inserted} जोड़े गए, {updated} अपडेट हुए, {skipped} नए स्थानीय रिकॉर्ड सुरक्षित रखे गए।',
+  'settings.data.restoreFailed': 'बैकअप रीस्टोर विफल रहा',
+  'recorder.lowDisk.title': 'स्टोरेज लगभग भर गया है',
+  'recorder.lowDisk.body':
+    'स्टोरेज लगभग भर गया है — लंबी क्लिप रिकॉर्ड करने से पहले डिस्क स्पेस खाली करें या सेटिंग्स में बाहरी ड्राइव कनेक्ट करें।',
   'settings.tour.title': 'वॉकथ्रू और सेटअप गाइड',
   'settings.tour.sub':
     '1-मिनट का गाइडेड टूर दोबारा देखें या मार्केटप्लेस, वॉल्ट और स्कैनर सेट करें',
@@ -1083,6 +1098,13 @@ export const hi: Record<I18nKey, string> = {
     'वैकल्पिक फ़ोन पेयरिंग बिल्ड फ़्लैग: VITE_SUPABASE_URL और VITE_SUPABASE_ANON_KEY (Supabase Realtime broadcast)। स्थिति: {status}।',
   'settings.about.techPairingConfigured': 'कॉन्फ़िगर है',
   'settings.about.techPairingUnset': 'सेट नहीं है',
+  'settings.report.button': 'समस्या रिपोर्ट भेजें',
+  'settings.report.modalTitle': 'गोपनीयता-सुरक्षित समस्या रिपोर्ट',
+  'settings.report.modalSub':
+    'भेजने से पहले नीचे पूरी रिपोर्ट देख लें। इसमें कोई AWB, ऑर्डर ID, SKU, ग्राहक नाम, फ़ाइल पथ या वीडियो शामिल नहीं है।',
+  'settings.report.openWhatsApp': 'WhatsApp में खोलें',
+  'settings.report.openEmail': 'ईमेल में खोलें',
+  'settings.report.close': 'बंद करें',
   'license.revokedNotice':
     'आपका पेड लाइसेंस रिफंड या रद्द कर दिया गया है, इसलिए यह कंप्यूटर फ्री प्लान पर आ गया है। यदि यह गलती है तो सहायता से संपर्क करें।',
   'workspace.dailyMode': 'दैनिक मोड',
@@ -1107,5 +1129,129 @@ export const hi: Record<I18nKey, string> = {
   'dbRecovery.corruptStep2':
     'यदि समस्या फिर आए तो साइट डेटा साफ़ करने से पहले बैकअप लें और सहायता से संपर्क करें।',
   'dbRecovery.vaultSafeNote': 'SABOOT आपके लोकल वॉल्ट फ़ोल्डर से वीडियो फ़ाइलें कभी नहीं हटाता।',
-  'dbRecovery.reloadButton': 'ऐप रीलोड करें'
+  'dbRecovery.reloadButton': 'ऐप रीलोड करें',
+
+  // ==========================================
+  // Optional Paid Account Login & Seat Management
+  // ==========================================
+  'account.sectionTitle': 'अकाउंट और जुड़े हुए PC',
+  'account.sectionSub': 'पेड लाइसेंस ऑटो-एक्टिवेट करने और PC सीट मैनेज करने के लिए वैकल्पिक लॉगिन। फ्री टूल्स बिना लॉगिन चलते हैं।',
+  'account.privacyNote': 'केवल आपका ईमेल, लाइसेंस स्थिति और हैश किए गए PC सीट ID सिंक होते हैं। वीडियो, लेबल, AWB, ऑर्डर और खरीदार डेटा कभी इस PC से बाहर नहीं जाते।',
+  'account.signInHeading': 'अपना लाइसेंस जोड़ने के लिए साइन इन करें (Email OTP / Google)',
+  'account.signInSub': 'साइन इन करने से आपकी Razorpay खरीद अपने-आप आपके अकाउंट से जुड़ जाती है।',
+  'account.emailPlaceholder': 'you@yourstore.in',
+  'account.sendCode': '6-अंक का कोड भेजें',
+  'account.codePlaceholder': '6-अंक का कोड दर्ज करें',
+  'account.verifyCode': 'सत्यापित करें व साइन इन करें',
+  'account.changeEmail': 'ईमेल बदलें',
+  'account.continueGoogle': 'Google से जारी रखें',
+  'account.codeSent': 'आपके ईमेल पर 6-अंक का साइन-इन कोड भेज दिया गया है।',
+  'account.signedInAs': '{email} के रूप में साइन इन',
+  'account.syncNow': 'लाइसेंस अभी सिंक करें',
+  'account.ivePaidActivate': 'मैंने भुगतान कर दिया — ऑटोमैटिक एक्टिवेट करें',
+  'account.noPaidLicense': 'इस ईमेल के लिए अभी कोई सक्रिय पेड लाइसेंस नहीं मिला।',
+  'account.activatedAuto': 'इस PC पर लाइसेंस अपने-आप एक्टिवेट हो गया!',
+  'account.seatsUsed': '{used} / {total} PC',
+  'account.removePc': 'PC हटाएँ',
+  'account.pcRemoved': 'PC लाइसेंस से हटा दिया गया। यह सीट अब खाली है।',
+  'account.signOut': 'साइन आउट',
+  'account.signOutNote': 'साइन आउट करने से लोकल वॉल्ट वीडियो या रिकॉर्ड कभी नहीं हटते।',
+  'account.noDevices': 'अभी कोई PC जुड़ा नहीं है।',
+  'account.pasteKeyAlt': 'पहले से ऑफ़लाइन लाइसेंस की है? नीचे पेस्ट करें।',
+  'account.expiresLabel': 'समाप्ति',
+  'account.continueWithoutSignIn': 'बिना साइन इन किए Razorpay पर जाएँ',
+  'account.err.sendOtp': 'OTP नहीं भेजा जा सका। अपना ईमेल जांचें और फिर प्रयास करें।',
+  'account.err.invalidCode': 'गलत या समय-समाप्त कोड। अपने ईमेल का नवीनतम 6-अंक का कोड दर्ज करें।',
+  'account.err.googleFailed': 'Google साइन-इन विफल रहा। कृपया फिर प्रयास करें या ईमेल OTP चुनें।',
+  'account.err.seatLimit': 'सभी PC सीटें उपयोग में हैं। नीचे कोई पुराना PC हटाएँ और फिर प्रयास करें।',
+  'account.err.activationFailed': 'एक्टिवेशन विफल रहा। फिर प्रयास करें या ऑफ़लाइन लाइसेंस की पेस्ट करें।',
+  'account.err.removePcFailed': 'PC नहीं हटाया जा सका। इंटरनेट कनेक्शन जांचें और फिर प्रयास करें।',
+
+  // ==========================================
+  // Tier Locking, Upgrade & Double-Payment Guard
+  // ==========================================
+  'tier.currentActive': 'वर्तमान प्लान सक्रिय है',
+  'tier.alreadyIncluded': 'आपके प्लान में पहले से शामिल',
+  'tier.alreadyPurchasedBadge': 'शामिल',
+  'tier.currentBadge': 'सक्रिय',
+  'tier.upgradeTo': '{plan} में अपग्रेड करें',
+  'tier.buyPlan': '{plan} खरीदें',
+  'tier.buyViaRazorpay': 'Razorpay से {plan} खरीदें',
+  'tier.upgradeViaRazorpay': 'Razorpay से {plan} में अपग्रेड करें',
+  'tier.highestPlanTitle': 'आप हमारे सबसे ऊँचे प्लान पर हैं — {plan}',
+  'tier.highestPlanDesc':
+    'SmartLabel, Packing Recorder, ClaimRadar Pro और Warehouse 3-Table के सभी फ़ीचर इस PC पर पहले से अनलॉक हैं। दोबारा भुगतान करने की ज़रूरत नहीं है।',
+  'tier.noDoublePayNotice':
+    'आपका वर्तमान प्लान ({current}) पहले से सक्रिय है। दोहरे भुगतान से बचने के लिए वर्तमान और निचले प्लान लॉक रखे गए हैं।',
+  'tier.lockedBadge': 'लॉक · {plan}',
+  'tier.lockedFeatureReason': '{feature} सुविधा {plan} और उससे ऊँचे प्लान में शामिल है।',
+  'tier.upgradeButton': '{plan} में अपग्रेड करें',
+
+  // ==========================================
+  // Payment & Activation Status Modals
+  // ==========================================
+  'payment.activatedTitle': '{plan} एक्टिवेट हो गया!',
+  'payment.activatedSubtitle': 'आपका ऑफ़लाइन लाइसेंस सत्यापित हो चुका है और इस PC पर तैयार है।',
+  'payment.movedTitle': 'लाइसेंस इस PC पर स्थानांतरित हो गया',
+  'payment.movedSubtitle': 'आपका सक्रिय प्लान सफलतापूर्वक इस PC पर ले आया गया है।',
+  'payment.upgradedTitle': '{plan} में अपग्रेड पूरा!',
+  'payment.upgradedSubtitle': 'आपके नए ऊँचे प्लान के फ़ीचर तुरंत अनलॉक हो गए हैं।',
+  'payment.detailPlan': 'सक्रिय प्लान',
+  'payment.detailSeats': 'PC सीटें',
+  'payment.detailValidUntil': 'वैधता समाप्त',
+  'payment.detailPaymentId': 'भुगतान संदर्भ',
+  'payment.detailOfflineNote':
+    'ES256 क्रिप्टोग्राफ़िक हस्ताक्षर से स्थानीय रूप से सत्यापित। काम करने के लिए इंटरनेट ज़रूरी नहीं।',
+  'payment.startWorking': 'फ़ीचर उपयोग शुरू करें',
+  'payment.checkoutOpenedTitle': 'चेकआउट नए टैब में खुला',
+  'payment.checkoutOpenedSubtitle':
+    'नए टैब में सुरक्षित भुगतान पूरा करें। दोहरे शुल्क से बचने के लिए Buy दोबारा न दबाएँ।',
+  'payment.checkoutOpenedBody':
+    '{plan} ({amount}) का भुगतान पूरा होने के बाद इस विंडो पर लौटें। ऑटो-एक्टिवेशन के लिए साइन इन करें या ईमेल में आई लाइसेंस की पेस्ट करें।',
+  'payment.ivePaidButton': 'लाइसेंस की पेस्ट करें',
+  'payment.doneClose': 'बंद करें',
+  'payment.pendingTitle': 'भुगतान की पुष्टि लंबित है',
+  'payment.pendingSubtitle':
+    'Razorpay से अभी अंतिम पुष्टि नहीं मिली है। कृपया दोबारा भुगतान न करें।',
+  'payment.pendingBody':
+    'UPI या बैंक भुगतान को पुष्टि होने में कुछ मिनट लग सकते हैं। पुष्टि होते ही आपकी ऑफ़लाइन लाइसेंस की ईमेल पर भेजी जाएगी। यदि पैसा कट गया है तो support@saboot.in पर लिखें।',
+  'payment.failedTitle': 'भुगतान पूरा नहीं हो सका',
+  'payment.failedSubtitle': 'इस PC के प्लान में कोई बदलाव नहीं किया गया।',
+  'payment.failedBody':
+    'भुगतान रुक गया या पूरा नहीं हो सका। अपना UPI ऐप, कार्ड लिमिट या इंटरनेट जांचकर फिर प्रयास करें। राशि कटने पर आम तौर पर 5–7 कार्य दिवस में वापस आ जाती है।',
+  'payment.cancelledTitle': 'चेकआउट रद्द किया गया',
+  'payment.cancelledSubtitle': 'इस पेज से कोई शुल्क शुरू नहीं हुआ है।',
+  'payment.cancelledBody':
+    'आप बिना इंटरनेट के Free Forever टूल उपयोग करना जारी रख सकते हैं, या तैयार होने पर अपग्रेड करें।',
+  'payment.returnSuccessTitle': 'भुगतान प्राप्त — अपना लाइसेंस एक्टिवेट करें',
+  'payment.returnSuccessSubtitle': 'SABOOT चुनने के लिए धन्यवाद। नीचे इस PC पर एक्टिवेशन पूरा करें।',
+  'payment.returnSuccessBody':
+    'आपका भुगतान सफल लगता है। ईमेल में मिली साइन की गई ऑफ़लाइन लाइसेंस की पेस्ट करें या अकाउंट साइन-इन से तुरंत एक्टिवेट करें।',
+  'payment.retryButton': 'पुनः प्रयास करें',
+  'payment.contactSupport': 'support@saboot.in पर ईमेल करें',
+  'payment.viewPlans': 'प्लान देखें',
+
+  // ==========================================
+  // Offline Mode Action Modal
+  // ==========================================
+  'offline.modalTitle': 'इंटरनेट कनेक्शन आवश्यक है',
+  'offline.modalSubtitle': 'आप अभी ऑफ़लाइन हैं। इस कार्य के लिए सक्रिय इंटरनेट चाहिए।',
+  'offline.actionSummary': 'ऑफ़लाइन रहते हुए "{action}" नहीं चलाया जा सकता।',
+  'offline.nextStep':
+    'Wi-Fi या मोबाइल डेटा से दोबारा जुड़ें, फिर "कनेक्शन जांचें व पुनः प्रयास करें" दबाएँ। आपका कोई भी स्थानीय डेटा या वीडियो प्रभावित नहीं है।',
+  'offline.stillWorksTitle': 'जो अभी भी बिना इंटरनेट काम करता है',
+  'offline.stillWorksLabels': 'SmartLabel क्रॉपिंग, सॉर्टिंग और थर्मल PDF एक्सपोर्ट',
+  'offline.stillWorksRecorder': 'AWB पैकिंग और रिटर्न अनबॉक्सिंग वीडियो रिकॉर्डिंग',
+  'offline.stillWorksVault': 'Evidence Vault प्लेबैक, Claim Kit और लोकल सर्च',
+  'offline.stillWorksLicense': 'मौजूदा ES256 ऑफ़लाइन लाइसेंस की पेस्ट करना',
+  'offline.retryOnline': 'कनेक्शन जांचें व पुनः प्रयास करें',
+  'offline.stillOfflineToast': 'अभी भी ऑफ़लाइन हैं। कृपया Wi-Fi या मोबाइल डेटा जांचें और फिर प्रयास करें।',
+  'offline.backOnlineToast': 'इंटरनेट वापस आ गया! आपका कार्य आगे बढ़ाया जा रहा है।',
+  'offline.useKeyOffline': 'ऑफ़लाइन लाइसेंस की दर्ज करें',
+  'offline.copyInstead': 'टेक्स्ट ऑफ़लाइन कॉपी करें',
+  'offline.badgeHint': 'ऑफ़लाइन मोड — क्या ऑफ़लाइन चलता है देखने के लिए क्लिक करें',
+  'offline.accountBanner':
+    'आप ऑफ़लाइन हैं। साइन-इन, लाइसेंस सिंक और PC सीट हटाने के लिए इंटरनेट चाहिए। आपका मौजूदा लाइसेंस और लोकल वॉल्ट वीडियो सामान्य रूप से चलते रहेंगे।',
+  'offline.phoneBanner':
+    'आप ऑफ़लाइन हैं। लाइव Wi-Fi पेयरिंग के लिए इंटरनेट चाहिए, पर आप इसी फ़ोन पर वीडियो रिकॉर्ड कर के लोकल डाउनलोड कर सकते हैं।'
 };

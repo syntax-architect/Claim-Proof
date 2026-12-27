@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import {
   INVALID_TEST_LICENSE,
   mintTestLicense,
+  setupEphemeralLicenseKey,
   simulateBarcodeScan,
   skipOnboardingIfOpen
 } from './test-helpers';
@@ -62,7 +63,7 @@ test.describe('SABOOT Suite E2E Flows', () => {
     await expect(page.getByRole('button', { name: /Open the AWB Recorder/i })).toBeVisible();
   });
 
-  test('Flow 2: hit the 40-label free limit and see the paywall', async ({ page }) => {
+  test('Flow 2: standard label cropping is unlimited free even past 40 labels', async ({ page }) => {
     await page.goto('/#labels');
     await skipOnboardingIfOpen(page);
 
@@ -73,7 +74,7 @@ test.describe('SABOOT Suite E2E Flows', () => {
     await expect(page.getByText('Labels found')).toBeVisible({ timeout: 15000 });
     await expect(page.getByText('MSH-KRT-BLU-XL')).toBeVisible();
 
-    // Seed the today's quota counter to 40 labels (the daily free limit)
+    // Seed today's usage counter to 40 labels — standard presets must remain Unlimited Free
     await page.evaluate(async () => {
       return new Promise<void>((resolve, reject) => {
         const req = indexedDB.open('saboot');
@@ -92,11 +93,14 @@ test.describe('SABOOT Suite E2E Flows', () => {
       });
     });
 
-    // Attempting to crop when at quota limit triggers the Paywall modal
+    const downloadPromise = page.waitForEvent('download');
     await page.getByRole('button', { name: /Crop & export 3 labels/i }).click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toContain('.pdf');
 
-    await expect(page.getByText('Unlock SABOOT Suite')).toBeVisible({ timeout: 8000 });
-    await expect(page.getByText(/Free plan allows 40 cropped labels per day/i)).toBeVisible();
+    await expect(page.getByText(/3 Labels Cropped & Loaded into Memory!/i)).toBeVisible({
+      timeout: 10000
+    });
   });
 
   test('Flow 3: scan a barcode (inject via keyboard HID simulation), record, save, and see it in Vault', async ({
@@ -106,7 +110,9 @@ test.describe('SABOOT Suite E2E Flows', () => {
     await skipOnboardingIfOpen(page);
 
     await expect(page.getByText('SABOOT AWB Recorder')).toBeVisible();
-    await expect(page.getByText('WAITING FOR SCAN')).toBeVisible({ timeout: 10000 });
+    await expect(
+      page.getByText(/RETURN UNBOXING · SCANNING|RETURN UNBOXING SCAN|WAITING FOR SCAN/i).first()
+    ).toBeVisible({ timeout: 10000 });
     await expect(page.getByPlaceholder(/Scan \/ type AWB then Enter/i)).toBeVisible({
       timeout: 10000
     });
@@ -144,6 +150,7 @@ test.describe('SABOOT Suite E2E Flows', () => {
 
   test('Flow 4: flag a return and see it in ClaimRadar', async ({ page }) => {
     // 1. Activate ClaimRadar license to unlock Return Unboxing Mode
+    await setupEphemeralLicenseKey(page);
     const token = await mintTestLicense('claimradar');
     await page.goto('/#pricing');
     await skipOnboardingIfOpen(page);
@@ -159,7 +166,9 @@ test.describe('SABOOT Suite E2E Flows', () => {
     const returnSwitch = page.getByRole('switch', { name: /Return Unboxing Mode/i });
     await returnSwitch.click();
     await expect(returnSwitch).toHaveAttribute('aria-checked', 'true');
-    await expect(page.getByText('WAITING FOR SCAN')).toBeVisible({ timeout: 10000 });
+    await expect(
+      page.getByText(/RETURN UNBOXING · SCANNING|RETURN UNBOXING SCAN|WAITING FOR SCAN/i).first()
+    ).toBeVisible({ timeout: 10000 });
     await page.waitForTimeout(500);
 
     // 3. Scan a return barcode via HID simulation
@@ -168,17 +177,12 @@ test.describe('SABOOT Suite E2E Flows', () => {
     await expect(page.getByText(/REC 00:/i)).toBeVisible({ timeout: 10000 });
     await expect(page.getByText('RET8877665544').first()).toBeVisible();
 
-    // 4. Flag the bad return
+    // 4. Flag the bad return and select mandatory Damaged condition tag before saving
     await page.getByRole('button', { name: /Flag Bad Return/i }).click();
+    await page.getByRole('button', { name: /Damaged Product/i }).click();
 
     // 5. Stop and Save
     await page.getByRole('button', { name: /Stop & Save/i }).click();
-
-    // Reason picker modal appears
-    await expect(page.getByText('What was wrong with this return?')).toBeVisible({
-      timeout: 8000
-    });
-    await page.getByRole('button', { name: 'Damaged' }).click();
 
     await expect(page.getByText(/Saved via Downloads|SAVED to vault/i)).toBeVisible({
       timeout: 10000
@@ -192,6 +196,7 @@ test.describe('SABOOT Suite E2E Flows', () => {
   });
 
   test('Flow 5: enter a valid and an invalid license key', async ({ page }) => {
+    await setupEphemeralLicenseKey(page);
     await page.goto('/#pricing');
     await skipOnboardingIfOpen(page);
 

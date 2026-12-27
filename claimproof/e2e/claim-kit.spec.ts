@@ -1,11 +1,12 @@
 import { test, expect } from '@playwright/test';
-import { skipOnboardingIfOpen, mintTestLicense } from './test-helpers';
+import { skipOnboardingIfOpen, mintTestLicense, setupEphemeralLicenseKey } from './test-helpers';
 
 test.describe('1-Click Claim Kit Generator E2E', () => {
   test('generates complete dispute kit from synthetic recording and updates claim status', async ({
     page
   }) => {
-    // 1. Navigate to ClaimRadar
+    // 1. Navigate to ClaimRadar with ephemeral E2E key
+    await setupEphemeralLicenseKey(page);
     await page.goto('/#claims');
     await skipOnboardingIfOpen(page);
 

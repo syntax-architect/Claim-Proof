@@ -1,11 +1,12 @@
 import { test, expect } from '@playwright/test';
-import { skipOnboardingIfOpen, mintTestLicense } from './test-helpers';
+import { skipOnboardingIfOpen, mintTestLicense, setupEphemeralLicenseKey } from './test-helpers';
 
 test.describe('Return Unboxing Guided Workflow & Checklist E2E', () => {
   test('records continuous unboxing, requires condition tag, and saves checklist results to IndexedDB', async ({
     page
   }) => {
-    // Navigate to recorder station
+    // Navigate to recorder station with ephemeral E2E key
+    await setupEphemeralLicenseKey(page);
     await page.goto('/#recorder');
     await skipOnboardingIfOpen(page);
 
@@ -23,7 +24,9 @@ test.describe('Return Unboxing Guided Workflow & Checklist E2E', () => {
     await returnToggle.click();
 
     // Verify indicator badge
-    await expect(page.getByText('RETURN UNBOXING MODE —', { exact: false })).toBeVisible();
+    await expect(
+      page.getByText(/RETURN UNBOXING · SCANNING|RETURN UNBOXING MODE —/i).first()
+    ).toBeVisible({ timeout: 7000 });
 
     // 2. Scan / Enter AWB
     const testAwb = `RET_${Date.now()}`;
@@ -71,7 +74,9 @@ test.describe('Return Unboxing Guided Workflow & Checklist E2E', () => {
 
     // Wait for save completion (returns to scan sink idle state)
     await expect(page.getByText('Saving Evidence…')).toBeVisible({ timeout: 5000 });
-    await expect(page.getByText('RETURN UNBOXING SCAN', { exact: false })).toBeVisible({
+    await expect(
+      page.getByText(/RETURN UNBOXING · SCANNING|RETURN UNBOXING SCAN/i).first()
+    ).toBeVisible({
       timeout: 15000
     });
 

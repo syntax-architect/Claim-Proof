@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   FileJson,
+  Lock,
   ShieldCheck,
   ShieldX,
   Upload,
@@ -11,6 +12,9 @@ import {
 import { useI18n } from '../lib/i18n';
 import { formatBytes, cn } from '../lib/utils';
 import { isFeatureEnabled } from '../config/featureFlags';
+import { FEATURE_LABELS, PLAN_DISPLAY_NAMES } from '../config/plans';
+import { usePaywall } from '../providers/PaywallProvider';
+import { planHasFeature, useLicense } from '../services/licenseService';
 import {
   isValidSha256Hex,
   parseVerificationCertificate,
@@ -23,7 +27,10 @@ import { Badge, Button, Card, PageHeader, useToast } from '../components/ui';
 export default function VerifyProofPage() {
   const { t } = useI18n();
   const toast = useToast();
+  const license = useLicense();
+  const { openPaywall } = usePaywall();
   const enabled = isFeatureEnabled('sha256HashChain');
+  const canGenerateHashChain = planHasFeature(license.plan, 'sha256HashChain');
 
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [cert, setCert] = useState<SabootVerificationCertificate | null>(null);
@@ -125,6 +132,41 @@ export default function VerifyProofPage() {
         subtitle={t('verify.subtitle')}
         kicker="SHA-256"
       />
+
+      {!canGenerateHashChain && (
+        <div
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-proof-500/30 bg-proof-500/8 px-4 py-3 text-xs text-slate-200"
+          data-testid="verify-pro-banner"
+        >
+          <div className="flex items-center gap-2.5">
+            <Lock className="h-4 w-4 shrink-0 text-proof-400" aria-hidden="true" />
+            <span>
+              {t('tier.lockedFeatureReason', {
+                feature: FEATURE_LABELS.sha256HashChain,
+                plan: PLAN_DISPLAY_NAMES.claimradar
+              })}{' '}
+              Existing certificates can always be verified free offline below.
+            </span>
+          </div>
+          <Button
+            variant="secondary"
+            size="xs"
+            icon={Lock}
+            onClick={() =>
+              openPaywall({
+                plan: 'claimradar',
+                reason: t('tier.lockedFeatureReason', {
+                  feature: FEATURE_LABELS.sha256HashChain,
+                  plan: PLAN_DISPLAY_NAMES.claimradar
+                }),
+                scope: 'claimRadar'
+              })
+            }
+          >
+            {t('tier.upgradeButton', { plan: PLAN_DISPLAY_NAMES.claimradar })}
+          </Button>
+        </div>
+      )}
 
       <Card className="p-5 sm:p-6">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">

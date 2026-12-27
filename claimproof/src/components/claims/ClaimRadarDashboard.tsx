@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AlarmClock,
   Bell,
@@ -52,11 +52,13 @@ import {
 import {
   FREE_ACTIVE_CLAIMS_LIMIT,
   FREE_CLAIM_KIT_TRIAL_LIMIT,
-  consumeClaimKitTrial,
   getClaimKitTrialUsed
 } from '../../lib/quota';
 import { formatPaise } from '../../lib/money';
+import { getPlan } from '../../config/plans';
+import { formatRupees } from '../../lib/utils';
 import { navigateTo } from '../../lib/router';
+import { useOfflineAction } from '../../providers/OfflineActionProvider';
 import { planHasFeature, useLicense } from '../../services/licenseService';
 import { usePaywall } from '../../providers/PaywallProvider';
 import {
@@ -263,9 +265,16 @@ function NotificationExplainerModal({ open, onClose }: { open: boolean; onClose:
 
 function EditClaimWindowsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const toast = useToast();
+  const { guardOnlineAction } = useOfflineAction();
   const [customWindows, setCustomWindows] = useState<Partial<Record<Marketplace, number>>>(() =>
     getCustomClaimWindows()
   );
+
+  useEffect(() => {
+    if (open) {
+      setCustomWindows(getCustomClaimWindows());
+    }
+  }, [open]);
 
   if (!open) return null;
 
@@ -346,6 +355,23 @@ function EditClaimWindowsModal({ open, onClose }: { open: boolean; onClose: () =
                         href={config.sourceUrl}
                         target="_blank"
                         rel="noopener noreferrer"
+                        onClick={(e) => {
+                          const url = config.sourceUrl;
+                          if (!url?.startsWith('https://')) return;
+                          let reopened = false;
+                          const allowed = guardOnlineAction(
+                            { actionLabel: `${config.displayName} policy documentation` },
+                            () => {
+                              if (reopened) {
+                                window.open(url, '_blank', 'noopener,noreferrer');
+                              }
+                            }
+                          );
+                          reopened = true;
+                          if (!allowed) {
+                            e.preventDefault();
+                          }
+                        }}
                         className="inline-flex items-center gap-1 text-proof-300 underline hover:text-proof-200"
                       >
                         Official policy <ExternalLink className="h-3 w-3" />
@@ -587,13 +613,20 @@ export function ClaimRadarDashboard({ className }: { className?: string }) {
   const [showNotificationsModal, setShowNotificationsModal] = useState(false);
   const [sampleClaim, setSampleClaim] = useState<ClaimItem | null>(null);
   const [kitTrialUsed, setKitTrialUsed] = useState(0);
+  const kitOpeningRef = useRef(false);
 
   const hasPaidClaimRadar = planHasFeature(license.plan, 'claimRadar');
   const freePreviewEnabled = isFeatureEnabled('claimRadarFreePreview');
 
   useEffect(() => {
     if (!hasPaidClaimRadar && freePreviewEnabled) {
-      void getClaimKitTrialUsed().then(setKitTrialUsed);
+      let cancelled = false;
+      void getClaimKitTrialUsed().then((used) => {
+        if (!cancelled) setKitTrialUsed(used);
+      });
+      return () => {
+        cancelled = true;
+      };
     }
   }, [hasPaidClaimRadar, freePreviewEnabled]);
 
@@ -637,20 +670,26 @@ export function ClaimRadarDashboard({ className }: { className?: string }) {
     pending[0] ?? (sampleClaim && isFreePreview ? sampleClaim : undefined);
 
   const handleOpenClaimKit = async (claim: ClaimItem) => {
+    if (kitOpeningRef.current) return;
     if (isFreePreview && claim.awb !== 'SAMPLE-MEESHO-0001') {
-      const check = await consumeClaimKitTrial();
-      setKitTrialUsed(Math.min(FREE_CLAIM_KIT_TRIAL_LIMIT, check.used + (check.allowed ? 1 : 0)));
-      if (!check.allowed) {
-        toast.warn(
-          'Free 1-Click Claim Kit trial used',
-          'Upgrade to ClaimRadar Pro for unlimited Claim Kit exports and automation.'
-        );
-        openPaywall({
-          scope: 'claimRadar',
-          plan: 'claimradar',
-          reason: 'Free 1-Click Claim Kit trial (1/1) used. Upgrade for unlimited Claim Kits.'
-        });
-        return;
+      kitOpeningRef.current = true;
+      try {
+        const used = await getClaimKitTrialUsed();
+        setKitTrialUsed(Math.min(FREE_CLAIM_KIT_TRIAL_LIMIT, used));
+        if (used >= FREE_CLAIM_KIT_TRIAL_LIMIT) {
+          toast.warn(
+            'Free 1-Click Claim Kit trial used',
+            'Upgrade to ClaimRadar Pro for unlimited Claim Kit exports and automation.'
+          );
+          openPaywall({
+            scope: 'claimRadar',
+            plan: 'claimradar',
+            reason: 'Free 1-Click Claim Kit trial (1/1) used. Upgrade for unlimited Claim Kits.'
+          });
+          return;
+        }
+      } finally {
+        kitOpeningRef.current = false;
       }
     }
     setKitClaim(claim);
@@ -681,8 +720,8 @@ export function ClaimRadarDashboard({ className }: { className?: string }) {
             </div>
             <ul className="mt-6 space-y-2 text-left text-sm text-slate-300">
               {[
-                '72-hour Meesho SAFE / AJIO / Snapdeal countdown radar',
-                '14-day Flipkart SPF & 30-day Amazon SAFE-T windows',
+                'Configurable countdown radar for Meesho, Flipkart, Amazon, Myntra & AJIO',
+                'Amazon SAFE-T 15-day window verified; confirm other rules in your seller panel',
                 'Dispatch-vs-return side-by-side video matcher',
                 '1-click claim evidence packager with ready dispute text'
               ].map((f) => (
@@ -699,10 +738,15 @@ export function ClaimRadarDashboard({ className }: { className?: string }) {
               className="mt-8 h-auto min-h-14 w-full flex-wrap py-3 text-center leading-snug sm:w-auto sm:flex-nowrap sm:py-0"
               onClick={() => openPaywall({ scope: 'claimRadar', plan: 'claimradar' })}
             >
-              <span>Unlock ClaimRadar Pro — ₹4,499/yr</span>
-              <span className="font-mono text-sm font-bold text-on-accent line-through">
-                ₹7,188
+              <span>
+                Unlock ClaimRadar Pro — {formatRupees(getPlan('claimradar')?.annualPrice ?? 4499)}/yr
               </span>
+              {(getPlan('claimradar')?.annualStrike ?? 7188) >
+                (getPlan('claimradar')?.annualPrice ?? 4499) && (
+                <span className="font-mono text-sm font-bold text-on-accent line-through">
+                  {formatRupees(getPlan('claimradar')?.annualStrike ?? 7188)}
+                </span>
+              )}
             </Button>
           </div>
         </Card>
@@ -858,34 +902,45 @@ export function ClaimRadarDashboard({ className }: { className?: string }) {
                   }
                 : {
                     label: 'Open AWB Recorder',
-                    onClick: () => {
-                      window.location.hash = '#recorder';
-                    },
+                    onClick: () => navigateTo('recorder'),
                     icon: Video
                   }
             }
           >
             <div className="mt-4 rounded-xl border border-line bg-ink-900/60 p-4 text-left text-xs text-slate-300">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-semibold text-white">
                   Marketplace dispute deadlines tracked:
                 </span>
                 <span className="font-mono text-[10px] text-warn-300">
-                  Default windows UNVERIFIED — edit in Settings
+                  {UNVERIFIED_LABEL}
                 </span>
               </div>
               <ul className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 text-slate-400">
                 <li className="flex items-start gap-2">
-                  <span className="font-bold text-warn-400">72 hours:</span>
-                  <span>Meesho SAFE &amp; AJIO / Snapdeal claim window</span>
+                  <span className="font-bold text-warn-400">
+                    {Math.round(MARKETPLACE_CLAIM_WINDOWS.Meesho.hours / 24)} days (unverified):
+                  </span>
+                  <span>
+                    {MARKETPLACE_CLAIM_WINDOWS.Meesho.displayName} ·{' '}
+                    {MARKETPLACE_CLAIM_WINDOWS.AJIO.hours}h {MARKETPLACE_CLAIM_WINDOWS.AJIO.displayName}
+                  </span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <span className="font-bold text-info-400">14 days:</span>
-                  <span>Flipkart Seller Protection Fund (SPF) window</span>
+                  <span className="font-bold text-info-400">
+                    {Math.round(MARKETPLACE_CLAIM_WINDOWS.Flipkart.hours / 24)} days (unverified):
+                  </span>
+                  <span>{MARKETPLACE_CLAIM_WINDOWS.Flipkart.displayName} window</span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <span className="font-bold text-success-400">30 days:</span>
-                  <span>Amazon SAFE-T claim reimbursement window</span>
+                  <span className="font-bold text-success-400">
+                    {Math.round(MARKETPLACE_CLAIM_WINDOWS.Amazon.hours / 24)} days
+                    {MARKETPLACE_CLAIM_WINDOWS.Amazon.verified
+                      ? ` (verified ${MARKETPLACE_CLAIM_WINDOWS.Amazon.lastVerified})`
+                      : ' (unverified)'}
+                    :
+                  </span>
+                  <span>{MARKETPLACE_CLAIM_WINDOWS.Amazon.displayName} window</span>
                 </li>
                 <li className="flex items-start gap-2">
                   <span className="font-bold text-proof-400">Ready dossier:</span>
@@ -963,7 +1018,18 @@ export function ClaimRadarDashboard({ className }: { className?: string }) {
       )}
 
       <ClaimEvidenceModal claim={selected} onClose={() => setSelected(null)} />
-      <ClaimKitModal claim={kitClaim} open={kitClaim !== null} onClose={() => setKitClaim(null)} />
+      <ClaimKitModal
+        claim={kitClaim}
+        open={kitClaim !== null}
+        onClose={() => setKitClaim(null)}
+        onSuccess={() => {
+          if (!hasPaidClaimRadar && freePreviewEnabled) {
+            void getClaimKitTrialUsed().then((used) =>
+              setKitTrialUsed(Math.min(FREE_CLAIM_KIT_TRIAL_LIMIT, used))
+            );
+          }
+        }}
+      />
       <EditDeliveryDateModal claim={editingDateClaim} onClose={() => setEditingDateClaim(null)} />
       <NotificationExplainerModal
         open={showNotificationsModal}

@@ -8,18 +8,16 @@ readTime: "6 min read"
 tags: ["Flipkart", "SPF", "Return Dispute", "Forensic Proof"]
 ---
 
-[TODO real copy]
-
 ## Flipkart Seller Protection Fund (SPF) Guidelines
 
 The Flipkart Seller Protection Fund (SPF) exists to compensate sellers for losses incurred due to damaged, defective, or customer-swapped returns, courier transit damage, or fraudulent customer returns.
 
-> **Important Notice:** Flipkart SPF rules, filing eligibility conditions, and dispute time limits cited below require verification [needs verification].
+> **Important Notice:** Flipkart SPF rules, filing eligibility conditions, and dispute time limits can vary by category. Please confirm the active deadline in your Flipkart Seller Hub.
 
 ## Essential Filing Rules
 
-### 1. Dispute Filing Deadline [needs verification]
-Flipkart SPF guidelines typically require sellers to file dispute tickets within **14 days (336 hours)** of return delivery. It is strongly advised to inspect every return on the day of courier handover.
+### 1. Dispute Filing Deadline
+Public seller guides report **14 days (336 hours)** from return delivery for damaged, wrong, or missing returns (confirm category exceptions in your Seller Hub). It is strongly advised to inspect every return on the day of courier handover.
 
 ### 2. Evidence Standards Demanded by SPF Auditors
 When reviewing claims, Flipkart compliance teams inspect:
@@ -33,4 +31,4 @@ When reviewing claims, Flipkart compliance teams inspect:
 3. **Compile the Dossier:** SABOOT auto-generates side-by-side comparison images between outbound dispatch stills and inward return unboxing stills.
 4. **Submit via Seller Hub:** Paste the structured dispute description and attach the high-resolution evidence collage.
 
-[TODO real copy - append exact SPF category codes and dispute resolution appeals process]
+*Marketplace decisions are at the sole discretion of Flipkart; always check your Seller Hub for the latest category-specific SPF rules.*

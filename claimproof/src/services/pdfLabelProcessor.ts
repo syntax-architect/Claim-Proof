@@ -6,7 +6,7 @@
 import { BRAND } from '../config/brand';
 import { assertPlanFeature } from './licenseService';
 import type { CropPreset, CourierPartner, ExtractedLabel, InvoiceMode, Marketplace } from '../types';
-import { ddMmm, formatIST, istDateKey } from '../lib/dateUtils';
+import { ddMmm, formatIST, formatISTForInput, istDateKey } from '../lib/dateUtils';
 
 type PdfLib = typeof import('pdf-lib');
 type OutDoc = Awaited<ReturnType<PdfLib['PDFDocument']['create']>>;
@@ -96,7 +96,10 @@ async function getPdfjs(): Promise<typeof import('pdfjs-dist')> {
         pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
       }
       return pdfjs;
-    })();
+    })().catch((err) => {
+      pdfjsPromise = null;
+      throw err;
+    });
   }
   return pdfjsPromise;
 }
@@ -164,6 +167,25 @@ function collectChunks(
     });
   }
   return chunks;
+}
+
+/**
+ * Sanitizes text for pdf-lib StandardFonts (WinAnsi encoding: 0x20–0x7E, 0xA0–0xFF).
+ * Maps common Indian/typography symbols and strips unsupported characters (Devanagari,
+ * emojis, etc.) so Helvetica/HelveticaBold never throw "WinAnsi cannot encode".
+ */
+export function toWinAnsiSafe(text: string): string {
+  if (!text) return '';
+  return text
+    .replace(/₹/g, 'Rs.')
+    .replace(/[—–]/g, '-')
+    .replace(/×/g, 'x')
+    .replace(/·/g, '|')
+    .replace(/[‘’]/g, "'")
+    .replace(/[“”]/g, '"')
+    .replace(/[^\x20-\x7E\xA0-\xFF]/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
 }
 
 export function cleanText(input: string): string {
@@ -556,9 +578,10 @@ async function parseFiles(
       files.length,
       `Parsing labels (${fileIndex + 1}/${files.length}) — ${file.name}`
     );
+    let loadingTask: ReturnType<typeof pdfjs.getDocument> | null = null;
     try {
       const data = new Uint8Array(await file.arrayBuffer());
-      const loadingTask = pdfjs.getDocument({ data });
+      loadingTask = pdfjs.getDocument({ data });
       const doc = await loadingTask.promise;
       for (let pageIndex = 0; pageIndex < doc.numPages; pageIndex++) {
         const page = await doc.getPage(pageIndex + 1);
@@ -577,9 +600,12 @@ async function parseFiles(
         });
         page.cleanup();
       }
-      void loadingTask.destroy();
     } catch (e) {
       console.warn(`[pdfLabelProcessor] skipping unreadable PDF "${file.name}":`, e);
+    } finally {
+      if (loadingTask) {
+        void Promise.resolve(loadingTask.destroy()).catch(() => undefined);
+      }
     }
   }
 
@@ -657,9 +683,13 @@ const PRESET_SIZE: Record<'4x6' | '4x4', [number, number]> = {
 
 function resolvePresetSize(opts: CropOptions): [number, number] {
   if (opts.preset === 'custom' && opts.customSizeMm) {
-    const w = clamp(Math.round(opts.customSizeMm.widthMm * MM_TO_PT), 144, 842);
-    const h = clamp(Math.round(opts.customSizeMm.heightMm * MM_TO_PT), 144, 1190);
-    return [w, h];
+    const rawW = Number(opts.customSizeMm.widthMm);
+    const rawH = Number(opts.customSizeMm.heightMm);
+    if (Number.isFinite(rawW) && rawW > 0 && Number.isFinite(rawH) && rawH > 0) {
+      const w = clamp(Math.round(rawW * MM_TO_PT), 144, 842);
+      const h = clamp(Math.round(rawH * MM_TO_PT), 144, 1190);
+      return [w, h];
+    }
   }
   if (opts.preset === '4x4') return PRESET_SIZE['4x4'];
   return PRESET_SIZE['4x6'];
@@ -703,8 +733,29 @@ async function buildOutput(
     embedded: Awaited<ReturnType<OutDoc['embedPage']>>;
     pageW: number;
     pageH: number;
+    normRot: number;
     awb: string;
   }> = [];
+
+  const drawPageUpright = (
+    targetPage: import('pdf-lib').PDFPage,
+    embedded: Awaited<ReturnType<OutDoc['embedPage']>>,
+    visW: number,
+    visH: number,
+    normRot: number,
+    cx: number,
+    cy: number
+  ) => {
+    if (normRot === 90) {
+      targetPage.drawPage(embedded, { x: -cx, y: visH - cy, rotate: degrees(-90) });
+    } else if (normRot === 180) {
+      targetPage.drawPage(embedded, { x: visW - cx, y: visH - cy, rotate: degrees(-180) });
+    } else if (normRot === 270) {
+      targetPage.drawPage(embedded, { x: visW - cx, y: -cy, rotate: degrees(-270) });
+    } else {
+      targetPage.drawPage(embedded, { x: -cx, y: -cy });
+    }
+  };
 
   for (let i = 0; i < parsed.length; i++) {
     const p = parsed[i];
@@ -716,8 +767,12 @@ async function buildOutput(
     const srcDoc = sourceDocs.get(p.fileIndex);
     if (!srcDoc) continue;
     const srcPage = srcDoc.getPage(p.pageIndex);
-    const rotation = srcPage.getRotation().angle;
-    if (rotation !== 0) {
+    const rawRotation = srcPage.getRotation().angle;
+    const normRot = ((rawRotation % 360) + 360) % 360;
+    const rawSize = srcPage.getSize();
+    const visW = normRot === 90 || normRot === 270 ? rawSize.height : rawSize.width;
+    const visH = normRot === 90 || normRot === 270 ? rawSize.width : rawSize.height;
+    if (normRot !== 0) {
       srcPage.setRotation(degrees(0));
     }
     const embedded = await outDoc.embedPage(srcPage);
@@ -731,27 +786,29 @@ async function buildOutput(
       const q = p.quadrant ?? 0;
       const col = q % 2;
       const row = Math.floor(q / 2);
-      outW = p.pageW / 2;
-      outH = p.pageH / 2;
+      outW = visW / 2;
+      outH = visH / 2;
       cropX = col * outW;
-      cropY = row === 0 ? p.pageH / 2 : 0;
+      cropY = row === 0 ? visH / 2 : 0;
     } else {
       const [W, H] = resolvePresetSize(opts);
       const cb = p.label.contentBox;
-      const paddedW = Math.min(p.pageW, cb.w + 30);
-      const paddedH = Math.min(p.pageH, cb.h + 40);
+      const paddedW = Math.min(visW, cb.w + 30);
+      const paddedH = Math.min(visH, cb.h + 40);
       outW = opts.preset === 'custom' ? W : Math.max(W, paddedW);
       outH = opts.preset === 'custom' ? H : Math.max(H, paddedH);
-      cropX = clamp(cb.x + cb.w / 2 - outW / 2, 0, Math.max(0, p.pageW - outW));
-      cropY = clamp(cb.y + cb.h / 2 - outH / 2, 0, Math.max(0, p.pageH - outH));
+      cropX = clamp(cb.x + cb.w / 2 - outW / 2, 0, Math.max(0, visW - outW));
+      cropY = clamp(cb.y + cb.h / 2 - outH / 2, 0, Math.max(0, visH - outH));
     }
 
     const page = outDoc.addPage([outW, outH]);
-    page.drawPage(embedded, { x: -cropX, y: -cropY });
+    drawPageUpright(page, embedded, visW, visH, normRot, cropX, cropY);
 
     /* SKU & spec injector — bold strip at the bottom margin. */
     if (opts.stampSku) {
-      const stripText = `${p.label.sku || p.label.orderId} | Size: ${p.label.size || '—'} | Qty: ${p.label.qty} | ${ddMmm(now)}`;
+      const stripText = toWinAnsiSafe(
+        `${p.label.sku || p.label.orderId} | Size: ${p.label.size || '-'} | Qty: ${p.label.qty} | ${ddMmm(now)}`
+      );
       let fontSize = 11;
       while (helvBold.widthOfTextAtSize(stripText, fontSize) > outW - 20 && fontSize > 7.5) {
         fontSize -= 0.5;
@@ -763,13 +820,15 @@ async function buildOutput(
         height: 19,
         color: rgb(1, 1, 1)
       });
-      page.drawText(stripText, {
-        x: 10,
-        y: 11,
-        size: fontSize,
-        font: helvBold,
-        color: ink
-      });
+      if (stripText) {
+        page.drawText(stripText, {
+          x: 10,
+          y: 11,
+          size: fontSize,
+          font: helvBold,
+          color: ink
+        });
+      }
     }
 
     /* Multi-quantity guard — thick border + high-visibility badge. */
@@ -782,7 +841,7 @@ async function buildOutput(
         borderColor: guardRed,
         borderWidth: 4
       });
-      const badgeText = `MULTI-QTY: ${p.label.qty} UNITS`;
+      const badgeText = toWinAnsiSafe(`MULTI-QTY: ${p.label.qty} UNITS`);
       const badgeWidth = helvBold.widthOfTextAtSize(badgeText, 9) + 10;
       page.drawRectangle({
         x: outW - badgeWidth - 4,
@@ -802,17 +861,17 @@ async function buildOutput(
 
     /* Optional invoice retention: append full original page (contains GST tax invoice). */
     if (invoiceMode === 'keep_after') {
-      const invPage = outDoc.addPage([p.pageW, p.pageH]);
-      invPage.drawPage(embedded, { x: 0, y: 0 });
+      const invPage = outDoc.addPage([visW, visH]);
+      drawPageUpright(invPage, embedded, visW, visH, normRot, 0, 0);
     } else if (invoiceMode === 'group_end') {
-      deferredInvoices.push({ embedded, pageW: p.pageW, pageH: p.pageH, awb: p.label.awb });
+      deferredInvoices.push({ embedded, pageW: visW, pageH: visH, normRot, awb: p.label.awb });
     }
   }
 
   if (invoiceMode === 'group_end' && deferredInvoices.length > 0) {
     for (const inv of deferredInvoices) {
       const invPage = outDoc.addPage([inv.pageW, inv.pageH]);
-      invPage.drawPage(inv.embedded, { x: 0, y: 0 });
+      drawPageUpright(invPage, inv.embedded, inv.pageW, inv.pageH, inv.normRot, 0, 0);
     }
   }
 
@@ -895,14 +954,14 @@ function drawManifest(
     height: 96,
     color: rgb(0.97, 0.98, 0.985)
   });
-  page.drawText('WAREHOUSE PICKLIST & COURIER HANDOVER SUMMARY', {
+  page.drawText(toWinAnsiSafe('WAREHOUSE PICKLIST & COURIER HANDOVER SUMMARY'), {
     x: margin,
     y: pageH - 52,
     size: 16,
     font: helvBold,
     color: accent
   });
-  page.drawText(`Generated ${formatIST(now)}  ·  ${BRAND.domain} — SmartLabel SKU+`, {
+  page.drawText(toWinAnsiSafe(`Generated ${formatIST(now)}  ·  ${BRAND.domain} — SmartLabel SKU+`), {
     x: margin,
     y: pageH - 72,
     size: 9,
@@ -911,13 +970,16 @@ function drawManifest(
   });
   const grandParcels = parsed.length;
   const grandUnits = parsed.reduce((s, p) => s + p.label.qty, 0);
-  page.drawText(`${rows.length} SKU groups  ·  ${grandParcels} parcels  ·  ${grandUnits} units`, {
-    x: margin,
-    y: pageH - 86,
-    size: 9,
-    font: helvBold,
-    color: ink
-  });
+  page.drawText(
+    toWinAnsiSafe(`${rows.length} SKU groups  ·  ${grandParcels} parcels  ·  ${grandUnits} units`),
+    {
+      x: margin,
+      y: pageH - 86,
+      size: 9,
+      font: helvBold,
+      color: ink
+    }
+  );
   y = pageH - 116;
 
   /* Table header. */
@@ -938,17 +1000,22 @@ function drawManifest(
   };
   drawTableHeader();
 
+  const courierTotals = new Map<string, { parcels: number; units: number }>();
+  for (const r of rows) {
+    const prev = courierTotals.get(r.courier) ?? { parcels: 0, units: 0 };
+    prev.parcels += r.parcels;
+    prev.units += r.units;
+    courierTotals.set(r.courier, prev);
+  }
+
   let currentCourier = '';
   for (const row of rows) {
     if (row.courier !== currentCourier) {
       currentCourier = row.courier;
       ensure(46);
-      const courierParcels = rows
-        .filter((r) => r.courier === currentCourier)
-        .reduce((s, r) => s + r.parcels, 0);
-      const courierUnits = rows
-        .filter((r) => r.courier === currentCourier)
-        .reduce((s, r) => s + r.units, 0);
+      const totals = courierTotals.get(currentCourier) ?? { parcels: 0, units: 0 };
+      const courierParcels = totals.parcels;
+      const courierUnits = totals.units;
       page.drawRectangle({
         x: margin - 4,
         y: y - 4,
@@ -956,14 +1023,14 @@ function drawManifest(
         height: 20,
         color: zebra
       });
-      page.drawText(`${currentCourier.toUpperCase()}`, {
+      page.drawText(toWinAnsiSafe(`${currentCourier.toUpperCase()}`), {
         x: colX[0],
         y,
         size: 10,
         font: helvBold,
         color: accent
       });
-      page.drawText(`${courierParcels} parcels · ${courierUnits} units`, {
+      page.drawText(toWinAnsiSafe(`${courierParcels} parcels · ${courierUnits} units`), {
         x: colX[1],
         y,
         size: 10,
@@ -973,10 +1040,10 @@ function drawManifest(
       y -= 22;
     }
     ensure(18);
-    page.drawText(row.sku, { x: colX[1], y, size: 9, font: helv, color: ink });
-    page.drawText(row.size, { x: colX[2], y, size: 9, font: helv, color: ink });
-    page.drawText(String(row.units), { x: colX[3], y, size: 9, font: helvBold, color: ink });
-    page.drawText(String(row.parcels), { x: colX[4], y, size: 9, font: helv, color: ink });
+    page.drawText(toWinAnsiSafe(row.sku) || '(SKU)', { x: colX[1], y, size: 9, font: helv, color: ink });
+    page.drawText(toWinAnsiSafe(row.size) || '-', { x: colX[2], y, size: 9, font: helv, color: ink });
+    page.drawText(toWinAnsiSafe(String(row.units)), { x: colX[3], y, size: 9, font: helvBold, color: ink });
+    page.drawText(toWinAnsiSafe(String(row.parcels)), { x: colX[4], y, size: 9, font: helv, color: ink });
     y -= 16;
   }
 
@@ -988,7 +1055,7 @@ function drawManifest(
     color: line
   });
   y -= 18;
-  page.drawText(`GRAND TOTAL: ${grandParcels} parcels · ${grandUnits} units`, {
+  page.drawText(toWinAnsiSafe(`GRAND TOTAL: ${grandParcels} parcels · ${grandUnits} units`), {
     x: colX[0],
     y,
     size: 10,
@@ -997,7 +1064,7 @@ function drawManifest(
   });
   y -= 18;
   page.drawText(
-    `Scan every AWB in ${BRAND.name} before sealing — claim windows start at return scan.`,
+    toWinAnsiSafe(`Scan every AWB in ${BRAND.name} before sealing — claim windows start at return scan.`),
     {
       x: colX[0],
       y,
@@ -1018,15 +1085,20 @@ function drawManifest(
       borderColor: accent,
       borderWidth: 1
     });
-    page.drawText(`VERIFIED DISPATCH · PACKED WITH ${BRAND.domain.toUpperCase()} PROOF STUDIO`, {
-      x: margin + 12,
-      y: y - 16,
-      size: 9,
-      font: helvBold,
-      color: accent
-    });
     page.drawText(
-      'Uncut HD packing videos & burnt-in live IST timestamp recorded for every AWB in this manifest.',
+      toWinAnsiSafe(`VERIFIED DISPATCH · PACKED WITH ${BRAND.domain.toUpperCase()} PROOF STUDIO`),
+      {
+        x: margin + 12,
+        y: y - 16,
+        size: 9,
+        font: helvBold,
+        color: accent
+      }
+    );
+    page.drawText(
+      toWinAnsiSafe(
+        'Uncut HD packing videos & burnt-in live IST timestamp recorded for every AWB in this manifest.'
+      ),
       {
         x: margin + 12,
         y: y - 28,
@@ -1038,7 +1110,7 @@ function drawManifest(
     y -= 44;
   }
 
-  // Draw viral footer on all manifest pages for Free tier users
+  // Draw subtle viral footer on all manifest pages for Free tier users
   if (isFree) {
     for (const p of manifestPages) {
       p.drawRectangle({
@@ -1050,14 +1122,14 @@ function drawManifest(
         borderColor: rgb(0.04, 0.47, 0.36),
         borderWidth: 0.8
       });
-      p.drawText(`Packed with ${BRAND.domain} — Barcode Verified Proof Studio`, {
+      p.drawText(toWinAnsiSafe(`Cropped free on ${BRAND.domain} — Barcode Verified Proof Studio`), {
         x: margin + 10,
         y: 21,
         size: 8.5,
         font: helvBold,
         color: accent
       });
-      const tagText = `Free 4×6 Label Cropper & Return Dispute Proof · ${BRAND.domain}`;
+      const tagText = toWinAnsiSafe(`Unlimited Free 4x6 Label Cropper | ${BRAND.domain}`);
       const tagW = helv.widthOfTextAtSize(tagText, 7.5);
       p.drawText(tagText, {
         x: pageW - margin - tagW - 10,
@@ -1070,7 +1142,9 @@ function drawManifest(
   } else {
     // For paid users, a clean white-label confidentiality notice at the bottom
     for (const p of manifestPages) {
-      const cleanText = 'CONFIDENTIAL WAREHOUSE DISPATCH MANIFEST · AUTHORIZED COURIER HANDOVER';
+      const cleanText = toWinAnsiSafe(
+        'CONFIDENTIAL WAREHOUSE DISPATCH MANIFEST · AUTHORIZED COURIER HANDOVER'
+      );
       p.drawText(cleanText, {
         x: margin,
         y: 18,
@@ -1092,7 +1166,7 @@ export async function processLabelFiles(
   if (files.length === 0) {
     throw new Error('No PDF files were provided.');
   }
-  if ((opts.invoiceMode && opts.invoiceMode !== 'remove') || opts.customSizeMm) {
+  if (opts.preset === 'custom' || (opts.invoiceMode && opts.invoiceMode !== 'remove')) {
     await assertPlanFeature('smartLabelProPack');
   }
 
@@ -1107,7 +1181,7 @@ export async function processLabelFiles(
   const sorted = sortParsed(parsed, opts.valmoPlusAsValmo);
   const pdfBytes = await buildOutput(files, sorted, opts, onProgress);
 
-  const hhmm = new Date().toTimeString().slice(0, 5).replace(':', '');
+  const hhmm = formatISTForInput(Date.now()).slice(11, 16).replace(':', '');
   return {
     pdfBytes,
     fileName: `${BRAND.name}_Labels_${istDateKey()}_${hhmm}.pdf`,

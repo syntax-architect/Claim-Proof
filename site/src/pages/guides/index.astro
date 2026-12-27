@@ -29,6 +29,7 @@ allGuides.sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
             <span>·</span>
             <time datetime={guide.data.pubDate.toISOString()}>
               {guide.data.pubDate.toLocaleDateString('en-IN', {
+                timeZone: 'Asia/Kolkata',
                 year: 'numeric',
                 month: 'short',
                 day: 'numeric'
@@ -50,7 +51,7 @@ allGuides.sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
     <!-- Practical Advisory Notice -->
     <div style="margin-top: 4rem; padding: 1.5rem; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 10px; font-size: 0.85rem; color: var(--color-text-muted);">
       <p>
-        <strong>Compliance Notice:</strong> Marketplace return policies, claim deadlines, and dispute terms change periodically. Sellers should always verify their specific supplier tier and contractual SLA directly with marketplace seller support [needs verification].
+        <strong>Compliance Notice:</strong> Marketplace return policies, claim deadlines, and dispute terms change periodically. Always confirm the active deadline for your category inside your respective marketplace seller panel.
       </p>
     </div>
   </div>

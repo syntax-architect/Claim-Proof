@@ -10,7 +10,7 @@ test.describe('ClaimRadar Free Preview', () => {
     await expect(page.getByTestId('load-sample-dispute-btn')).toBeVisible();
 
     await page.getByTestId('load-sample-dispute-btn').click();
-    await expect(page.getByText('SAMPLE-MEESHO-0001')).toBeVisible();
+    await expect(page.getByText('SAMPLE-MEESHO-0001').first()).toBeVisible();
     await expect(page.getByText(/left to file/i).first()).toBeVisible();
 
     await page.getByRole('button', { name: /Prepare Claim/i }).click();

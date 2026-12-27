@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Camera, FileDown, Grid3x3, Upload } from 'lucide-react';
+import { Camera, FileDown, Grid3x3, Lock, Upload } from 'lucide-react';
+import { FEATURE_LABELS, PLAN_DISPLAY_NAMES } from '../../config/plans';
 import { useI18n } from '../../lib/i18n';
 import { downloadBlob } from '../../lib/utils';
+import { usePaywall } from '../../providers/PaywallProvider';
+import { FeatureLockedError, planHasFeature, useLicense } from '../../services/licenseService';
 import {
   SIX_ANGLE_SLOTS,
   stitchSixAngleSheet,
@@ -20,6 +23,9 @@ export function SixAngleCaptureModal({
 }) {
   const { t } = useI18n();
   const toast = useToast();
+  const license = useLicense();
+  const { openPaywall } = usePaywall();
+  const canUse = planHasFeature(license.plan, 'sixAngleCapture');
   const [awb, setAwb] = useState(defaultAwb);
   const [photos, setPhotos] = useState<Partial<Record<AngleSlotId, Blob>>>({});
   const [previews, setPreviews] = useState<Partial<Record<AngleSlotId, string>>>({});
@@ -57,7 +63,24 @@ export function SixAngleCaptureModal({
     });
   };
 
+  const openLockedPaywall = (reason?: string) => {
+    openPaywall({
+      plan: 'claimradar',
+      reason:
+        reason ??
+        t('tier.lockedFeatureReason', {
+          feature: FEATURE_LABELS.sixAngleCapture,
+          plan: PLAN_DISPLAY_NAMES.claimradar
+        }),
+      scope: 'claimRadar'
+    });
+  };
+
   const handleExport = async () => {
+    if (!canUse) {
+      openLockedPaywall();
+      return;
+    }
     if (count === 0) {
       toast.warn(t('sixAngle.empty'));
       return;
@@ -72,6 +95,12 @@ export function SixAngleCaptureModal({
       const name = `6Angle_Proof_${(awb.trim() || 'PARCEL').toUpperCase()}.png`;
       downloadBlob(sheet, name);
       toast.success(t('sixAngle.exported'), name);
+    } catch (err) {
+      if (err instanceof FeatureLockedError) {
+        openPaywall({ plan: err.requiredPlan, reason: err.message, scope: 'claimRadar' });
+        return;
+      }
+      toast.error(t('sixAngle.failed'), err instanceof Error ? err.message : String(err));
     } finally {
       setBusy(false);
     }
@@ -95,18 +124,36 @@ export function SixAngleCaptureModal({
             <Button
               variant="primary"
               size="sm"
-              icon={FileDown}
-              disabled={busy || count === 0}
+              icon={canUse ? FileDown : Lock}
+              disabled={canUse && (busy || count === 0)}
               onClick={() => void handleExport()}
               data-testid="six-angle-export-btn"
             >
-              {t('sixAngle.exportButton')}
+              {canUse
+                ? t('sixAngle.exportButton')
+                : t('tier.upgradeButton', { plan: PLAN_DISPLAY_NAMES.claimradar })}
             </Button>
           </div>
         </div>
       }
     >
       <div className="space-y-4">
+        {!canUse && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-proof-500/40 bg-proof-500/10 p-3 text-xs text-slate-200">
+            <div className="flex items-center gap-2">
+              <Lock className="h-4 w-4 shrink-0 text-proof-400" aria-hidden="true" />
+              <span>
+                {t('tier.lockedFeatureReason', {
+                  feature: FEATURE_LABELS.sixAngleCapture,
+                  plan: PLAN_DISPLAY_NAMES.claimradar
+                })}
+              </span>
+            </div>
+            <Button variant="primary" size="xs" icon={Lock} onClick={() => openLockedPaywall()}>
+              {t('tier.upgradeButton', { plan: PLAN_DISPLAY_NAMES.claimradar })}
+            </Button>
+          </div>
+        )}
         <input
           type="text"
           value={awb}

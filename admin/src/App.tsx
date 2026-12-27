@@ -15,11 +15,11 @@ import {
   adminApi,
   buildSimulatedIssuedLicense,
   EMPTY_SYSTEM_STATE,
+  getPlanMonthlyMrrPaise,
   INITIAL_PREVIEW_ACCOUNTS,
   INITIAL_PREVIEW_AUDIT,
   INITIAL_PREVIEW_SYSTEM,
-  INITIAL_PREVIEW_WEBHOOKS,
-  TIER_MONTHLY_PAISE
+  INITIAL_PREVIEW_WEBHOOKS
 } from './lib/adminApi';
 import { formatIST } from './lib/format';
 import { getSupabaseClient } from './lib/supabase';
@@ -87,6 +87,7 @@ export default function App() {
     setCommandOpen(false);
     setApiError(null);
     setApiLatencyMs(null);
+    setIdleRemainingMs(IDLE_TIMEOUT_MS);
     // Clear all in-memory admin data immediately on lock / sign-out
     setAccounts(import.meta.env.DEV ? INITIAL_PREVIEW_ACCOUNTS : []);
     setWebhooks(import.meta.env.DEV ? INITIAL_PREVIEW_WEBHOOKS : []);
@@ -147,6 +148,28 @@ export default function App() {
       // Keep existing audit log view if background refresh fails
     }
   }, [session]);
+
+  // Keep live Supabase access token synced after silent refresh (avoid stale 1h JWTs)
+  const isLiveSession = Boolean(session && !session.previewMode);
+  useEffect(() => {
+    if (!isLiveSession) return;
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+    const { data: subscription } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (event === 'SIGNED_OUT') {
+        void signOut('Your session ended. Please sign in again.');
+        return;
+      }
+      if (event === 'TOKEN_REFRESHED' && nextSession?.access_token) {
+        setSession((prev) =>
+          prev && !prev.previewMode ? { ...prev, accessToken: nextSession.access_token } : prev
+        );
+      }
+    });
+    return () => {
+      subscription.subscription.unsubscribe();
+    };
+  }, [isLiveSession, signOut]);
 
   // Load live data from admin-api whenever authenticated in live mode
   useEffect(() => {
@@ -235,6 +258,7 @@ export default function App() {
         reason={lockReason}
         onAuthenticated={(next) => {
           setLockReason(undefined);
+          setIdleRemainingMs(IDLE_TIMEOUT_MS);
           setSession(next);
         }}
       />
@@ -480,7 +504,7 @@ export default function App() {
                           plan: req.plan,
                           status: 'active',
                           seatsTotal: req.seats,
-                          mrrPaise: TIER_MONTHLY_PAISE[req.plan],
+                          mrrPaise: getPlanMonthlyMrrPaise(req.plan, req.billingCycle),
                           activeJti: res.jti,
                           expiresAt: res.expiresAt,
                           licenseHistory: [
@@ -539,7 +563,12 @@ export default function App() {
                       ? {
                           ...a,
                           plan,
-                          mrrPaise: TIER_MONTHLY_PAISE[plan],
+                          mrrPaise:
+                            a.status === 'active'
+                              ? a.plan === plan
+                                ? a.mrrPaise
+                                : getPlanMonthlyMrrPaise(plan, 'annual')
+                              : 0,
                           expiresAt: Math.max(a.expiresAt, Date.now()) + addDays * 86_400_000
                         }
                       : a
@@ -633,7 +662,7 @@ export default function App() {
                       ? {
                           ...a,
                           status: 'active',
-                          mrrPaise: TIER_MONTHLY_PAISE[a.plan],
+                          mrrPaise: a.mrrPaise > 0 ? a.mrrPaise : getPlanMonthlyMrrPaise(a.plan, 'annual'),
                           licenseHistory: a.licenseHistory.map((l) =>
                             l.jti === a.activeJti
                               ? { ...l, status: 'active', revokedReason: undefined }

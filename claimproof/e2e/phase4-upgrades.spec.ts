@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { activateTestLicense } from './test-helpers';
 
 test.describe('Phase 4 Unreachable Lead Sprint', () => {
   test('Recorder opens Cancel Watchlist and 6-Angle Proof modals and toggles voice callouts', async ({
@@ -20,6 +21,7 @@ test.describe('Phase 4 Unreachable Lead Sprint', () => {
   });
 
   test('Money page displays SKU COGS P&L and Volumetric Overcharge Guard', async ({ page }) => {
+    await activateTestLicense(page, 'claimradar');
     await page.goto('/#/money');
     await expect(page.getByTestId('sku-pnl-panel')).toBeVisible();
     await expect(page.getByTestId('volumetric-panel')).toBeVisible();

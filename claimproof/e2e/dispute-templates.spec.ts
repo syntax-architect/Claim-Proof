@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { mintTestLicense, skipOnboardingIfOpen } from './test-helpers';
+import { mintTestLicense, setupEphemeralLicenseKey, skipOnboardingIfOpen } from './test-helpers';
 
 test.describe('Claim Dispute Message Studio E2E', () => {
   test.beforeEach(async ({ page }) => {
@@ -12,6 +12,7 @@ test.describe('Claim Dispute Message Studio E2E', () => {
     // 1. Activate ClaimRadar license
     const token = await mintTestLicense('claimradar');
 
+    await setupEphemeralLicenseKey(page);
     await page.goto('/#pricing');
     await skipOnboardingIfOpen(page);
 
@@ -21,32 +22,23 @@ test.describe('Claim Dispute Message Studio E2E', () => {
     await page.getByRole('button', { name: /Activate License/i }).click();
     await expect(page.getByText(/License activated/i)).toBeVisible({ timeout: 10000 });
 
-    // 2. Insert test claim via raw IndexedDB API
+    // 2. Insert test claim via Dexie helper so schema/indexes match ClaimRadar
     await page.evaluate(async () => {
-      await new Promise<void>((resolve, reject) => {
-        const req = indexedDB.open('saboot');
-        req.onsuccess = () => {
-          const db = req.result;
-          const tx = db.transaction('claims', 'readwrite');
-          const store = tx.objectStore('claims');
-          store.add({
-            awb: 'DISPUTE-TEST-AWB-99',
-            orderId: 'ORD-TEST-99',
-            marketplace: 'Meesho',
-            courier: 'Delhivery',
-            sku: 'SAREE-BANARASI-RED',
-            qty: 1,
-            flagReason: 'Wrong/Swapped item',
-            notes: 'Customer returned old bedsheet instead of silk saree',
-            returnScanAt: Date.now(),
-            deadlineAt: Date.now() + 72 * 3600 * 1000,
-            status: 'pending',
-            disputeText: ''
-          });
-          tx.oncomplete = () => resolve();
-          tx.onerror = () => reject(tx.error);
-        };
-        req.onerror = () => reject(req.error);
+      // @ts-expect-error dynamic import
+      const { db } = await import('/src/db/schema.ts');
+      await db.claims.add({
+        awb: 'DISPUTE-TEST-AWB-99',
+        orderId: 'ORD-TEST-99',
+        marketplace: 'Meesho',
+        courier: 'Delhivery',
+        sku: 'SAREE-BANARASI-RED',
+        qty: 1,
+        flagReason: 'Wrong item',
+        notes: 'Customer returned old bedsheet instead of silk saree',
+        returnScanAt: Date.now(),
+        deadlineAt: Date.now() + 72 * 3600 * 1000,
+        status: 'pending',
+        disputeText: ''
       });
     });
 
@@ -55,10 +47,9 @@ test.describe('Claim Dispute Message Studio E2E', () => {
     await expect(page.getByText('ClaimRadar Pro')).toBeVisible();
 
     // 4. Open Evidence Modal for the test claim
+    await expect(page.getByText('DISPUTE-TEST-AWB-99').first()).toBeVisible({ timeout: 10000 });
     const claimCard = page.locator('div', { hasText: 'DISPUTE-TEST-AWB-99' }).first();
-    await expect(claimCard).toBeVisible({ timeout: 10000 });
-
-    const prepareBtn = claimCard.getByRole('button', { name: /Prepare Claim Pack/i });
+    const prepareBtn = claimCard.getByRole('button', { name: /Prepare Claim/i }).first();
     await prepareBtn.click();
 
     // Modal opens
@@ -77,12 +68,12 @@ test.describe('Claim Dispute Message Studio E2E', () => {
     await expect(missingBadge).toBeVisible();
 
     // 7. Test Language Toggle: Switch to Hindi
-    const hindiBtn = page.getByRole('button', { name: /हिंदी/i });
+    const hindiBtn = page.getByRole('button', { name: 'हिंदी (Hindi)' });
     await hindiBtn.click();
     await expect(page.getByTestId('dispute-preview')).toContainText('प्रिय सेलर सपोर्ट टीम');
 
     // Switch back to English
-    const englishBtn = page.getByRole('button', { name: /english/i });
+    const englishBtn = page.getByRole('button', { name: 'English', exact: true });
     await englishBtn.click();
     await expect(page.getByTestId('dispute-preview')).toContainText('Dear Seller Support Team');
 

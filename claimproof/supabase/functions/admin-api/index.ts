@@ -37,28 +37,40 @@ const adminFallbackLimiter = new BoundedSlidingWindowRateLimiter(60, 60_000);
 const adminAuthFailFallbackLimiter = new BoundedSlidingWindowRateLimiter(5, 15 * 60_000);
 
 function decodeSigningKeyJwk(): JsonWebKey | null {
-  const b64 = Deno.env.get('LICENSE_SIGNING_KEY_JWK_B64') ?? '';
+  const b64 = (Deno.env.get('LICENSE_SIGNING_KEY_JWK_B64') ?? '').trim();
   if (!b64) return null;
   try {
     return JSON.parse(atob(b64)) as JsonWebKey;
   } catch {
+    console.error('[admin-api] LICENSE_SIGNING_KEY_JWK_B64 failed to decode as valid JWK JSON');
     return null;
   }
 }
 
 Deno.serve(async (req: Request): Promise<Response> => {
-  const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
-  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+  const supabaseUrl = (Deno.env.get('SUPABASE_URL') ?? '').trim();
+  const serviceRoleKey = (Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '').trim();
+  if (!supabaseUrl || !serviceRoleKey) {
+    console.error(
+      '[admin-api] Missing required Supabase env vars: SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY'
+    );
+    return new Response(JSON.stringify({ ok: false, error: 'Server misconfigured' }), {
+      status: 500,
+      headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
+    });
+  }
   const allowedOrigin = Deno.env.get('ADMIN_ORIGIN') ?? '';
   const allowedEmails = (Deno.env.get('ADMIN_ALLOWED_EMAILS') ?? '')
     .split(',')
     .map((e) => e.trim())
     .filter(Boolean);
   const kid =
-    Deno.env.get('LICENSE_JWT_KID') ?? Deno.env.get('LICENSE_SIGNING_KEY_KID') ?? 'cp-dev-1';
+    (Deno.env.get('LICENSE_JWT_KID') ?? Deno.env.get('LICENSE_SIGNING_KEY_KID') ?? '').trim() ||
+    'cp-dev-1';
   const requireCfAccess =
     (Deno.env.get('REQUIRE_CF_ACCESS') ?? '').trim().toLowerCase() === 'true';
   const cfAccessAud = (Deno.env.get('CF_ACCESS_AUD') ?? '').trim();
+  const cfAccessTeamDomain = (Deno.env.get('CF_ACCESS_TEAM_DOMAIN') ?? '').trim();
 
   const supabase = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false }
@@ -106,6 +118,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
       const licenseList = (licenses ?? []) as LicenseRow[];
       const jtis = licenseList.map((l) => l.jti).filter(Boolean);
       const licIds = licenseList.map((l) => l.id).filter(Boolean);
+      const paymentIds = licenseList
+        .map((l) => l.razorpay_payment_id)
+        .filter((id): id is string => Boolean(id));
 
       const [devicesRes, paymentsRes, webhooksRes] = await Promise.all([
         jtis.length > 0
@@ -118,11 +133,14 @@ Deno.serve(async (req: Request): Promise<Response> => {
               .in('license_id', licIds)
               .order('created_at', { ascending: false })
           : Promise.resolve({ data: [], error: null }),
-        supabase
-          .from('cp_webhook_events')
-          .select('*')
-          .order('processed_at', { ascending: false })
-          .limit(20)
+        paymentIds.length > 0
+          ? supabase
+              .from('cp_webhook_events')
+              .select('*')
+              .in('payload->payload->payment->entity->>id', paymentIds)
+              .order('processed_at', { ascending: false })
+              .limit(20)
+          : Promise.resolve({ data: [], error: null })
       ]);
 
       if (devicesRes.error) throw devicesRes.error;
@@ -298,6 +316,18 @@ Deno.serve(async (req: Request): Promise<Response> => {
       return (data ?? []) as PaymentRow[];
     },
 
+    async listDevices({ jtis, limit = 5000 } = {}) {
+      let query = supabase
+        .from('cp_devices')
+        .select('*')
+        .order('last_seen_at', { ascending: false })
+        .limit(limit);
+      if (jtis && jtis.length > 0) query = query.in('license_jti', jtis);
+      const { data, error } = await query;
+      if (error) throw error;
+      return (data ?? []) as DeviceRow[];
+    },
+
     async listSystemFlags() {
       const { data, error } = await supabase
         .from('cp_system_flags')
@@ -335,6 +365,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     kid,
     requireCfAccess,
     cfAccessAud,
+    cfAccessTeamDomain,
     rateLimiter,
     checkRateLimit: async (adminUserId: string, nowMs: number) => {
       const hashedKey = await hashRateLimitKey('admin_uid', adminUserId);

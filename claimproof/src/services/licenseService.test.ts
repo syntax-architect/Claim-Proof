@@ -1,7 +1,6 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../db/schema';
+import * as licenseKeys from '../lib/licenseKeys';
 import {
   deactivateLicense,
   getDeviceFingerprint,
@@ -11,18 +10,10 @@ import {
 } from './licenseService';
 import { PLANS } from '../config/plans';
 
-interface DevKeysFile {
-  pub: JsonWebKey;
-  priv: JsonWebKey;
-}
-
-const cwdKeysPath = resolve(process.cwd(), 'scripts/.license-dev-keys.json');
-const devKeysPath = existsSync(cwdKeysPath)
-  ? cwdKeysPath
-  : resolve(__dirname, '../../scripts/.license-dev-keys.json');
-const devKeys: DevKeysFile | null = existsSync(devKeysPath)
-  ? (JSON.parse(readFileSync(devKeysPath, 'utf8')) as DevKeysFile)
-  : null;
+const TEST_KID = 'ephemeral-test-1';
+let ephemeralPrivateKey: CryptoKey;
+let ephemeralPublicJwk: JsonWebKey;
+let keySpy: ReturnType<typeof vi.spyOn>;
 
 function b64url(input: string | Uint8Array): string {
   let bin = '';
@@ -41,7 +32,7 @@ async function mintToken(
   const header = {
     alg: 'ES256',
     typ: 'JWT',
-    kid: 'cp-dev-1',
+    kid: TEST_KID,
     ...headerOverrides
   };
   const now = Math.floor(Date.now() / 1000);
@@ -61,22 +52,9 @@ async function mintToken(
   const pB64 = b64url(JSON.stringify(payload));
   const signingInput = `${hB64}.${pB64}`;
 
-  if (!devKeys) {
-    throw new Error(
-      'Missing scripts/.license-dev-keys.json. Run "node scripts/gen_license_keys.mjs" inside the app directory to generate local dev keys.'
-    );
-  }
-  const privateKey = await crypto.subtle.importKey(
-    'jwk',
-    devKeys.priv,
-    { name: 'ECDSA', namedCurve: 'P-256' },
-    false,
-    ['sign']
-  );
-
   const sig = await crypto.subtle.sign(
     { name: 'ECDSA', hash: 'SHA-256' },
-    privateKey,
+    ephemeralPrivateKey,
     new TextEncoder().encode(signingInput)
   );
 
@@ -84,6 +62,23 @@ async function mintToken(
 }
 
 describe('License Service — Offline ES256 Token Verification & Soft Device Binding', () => {
+  beforeAll(async () => {
+    const pair = await crypto.subtle.generateKey(
+      { name: 'ECDSA', namedCurve: 'P-256' },
+      true,
+      ['sign', 'verify']
+    );
+    ephemeralPrivateKey = pair.privateKey;
+    ephemeralPublicJwk = await crypto.subtle.exportKey('jwk', pair.publicKey);
+    keySpy = vi
+      .spyOn(licenseKeys, 'getLicensePublicKey')
+      .mockImplementation((kid: unknown) => (kid === TEST_KID ? ephemeralPublicJwk : null));
+  });
+
+  afterAll(() => {
+    keySpy?.mockRestore();
+  });
+
   beforeEach(async () => {
     await db.license_state.delete('active');
   });
@@ -109,7 +104,7 @@ describe('License Service — Offline ES256 Token Verification & Soft Device Bin
     });
   });
 
-  describe.skipIf(!devKeys)('Valid token verification', () => {
+  describe('Valid token verification', () => {
     it('verifies and activates a valid signed token completely offline', async () => {
       const token = await mintToken({ plan: 'claimradar', cid: 'cust_super_seller' });
       const res = await verifyAndActivateToken(token);
@@ -144,7 +139,7 @@ describe('License Service — Offline ES256 Token Verification & Soft Device Bin
     });
   });
 
-  describe.skipIf(!devKeys)('Expired token verification', () => {
+  describe('Expired token verification', () => {
     it('rejects an expired license token', async () => {
       const pastSec = Math.floor(Date.now() / 1000) - 3600; // 1 hour ago
       const token = await mintToken({ exp: pastSec });
@@ -159,7 +154,7 @@ describe('License Service — Offline ES256 Token Verification & Soft Device Bin
     });
   });
 
-  describe.skipIf(!devKeys)('Tampered token verification', () => {
+  describe('Tampered token verification', () => {
     it('rejects a token when the payload has been modified', async () => {
       const token = await mintToken({ plan: 'starter' });
       const [h, p, s] = token.split('.');
@@ -188,7 +183,7 @@ describe('License Service — Offline ES256 Token Verification & Soft Device Bin
     });
   });
 
-  describe.skipIf(!devKeys)('Wrong issuer verification', () => {
+  describe('Wrong issuer verification', () => {
     it('rejects a token signed with an invalid or untrusted issuer', async () => {
       const token = await mintToken({ iss: 'https://pirate-keys.org' });
       const res = await verifyAndActivateToken(token);
@@ -199,7 +194,7 @@ describe('License Service — Offline ES256 Token Verification & Soft Device Bin
     });
   });
 
-  describe.skipIf(!devKeys)('Wrong plan verification', () => {
+  describe('Wrong plan verification', () => {
     it('rejects a token containing an unrecognized plan', async () => {
       const token = await mintToken({ plan: 'enterprise_custom' });
       const res = await verifyAndActivateToken(token);
@@ -210,7 +205,7 @@ describe('License Service — Offline ES256 Token Verification & Soft Device Bin
     });
   });
 
-  describe.skipIf(!devKeys)('Missing customer id verification', () => {
+  describe('Missing customer id verification', () => {
     it('rejects a token missing both cid and sub', async () => {
       const token = await mintToken({ cid: '', sub: '' });
       const res = await verifyAndActivateToken(token);
@@ -221,7 +216,7 @@ describe('License Service — Offline ES256 Token Verification & Soft Device Bin
     });
   });
 
-  describe.skipIf(!devKeys)('Soft Device Binding', () => {
+  describe('Soft Device Binding', () => {
     it('soft-fails with canMove when token is bound to another workstation', async () => {
       const token = await mintToken({ fp: 'workstation_gpu_other_machine' });
       const res = await verifyAndActivateToken(token);
@@ -287,7 +282,7 @@ describe('License Service — Offline ES256 Token Verification & Soft Device Bin
   });
 
   describe('Subscription Lifecycle States (renews on, payment failed, expired features limited)', () => {
-    it.skipIf(!devKeys)('activates token with subscription renewsAt and active status', async () => {
+    it('activates token with subscription renewsAt and active status', async () => {
       const nowSec = Math.floor(Date.now() / 1000);
       const renewsAtSec = nowSec + 30 * 24 * 3600;
       const graceExpiresAtSec = renewsAtSec + 3 * 24 * 3600;
@@ -310,7 +305,7 @@ describe('License Service — Offline ES256 Token Verification & Soft Device Bin
       expect(planHasFeature(state.plan, 'claimRadar')).toBe(true);
     });
 
-    it.skipIf(!devKeys)('handles payment_failed / halted subscription state', async () => {
+    it('handles payment_failed / halted subscription state', async () => {
       const nowSec = Math.floor(Date.now() / 1000);
       const token = await mintToken({
         subscriptionId: 'sub_test_sub_failed',
@@ -367,7 +362,7 @@ describe('License Service — Offline ES256 Token Verification & Soft Device Bin
     });
   });
 
-  describe.skipIf(!devKeys)('Deactivation', () => {
+  describe('Deactivation', () => {
     it('clears active license and restores fallback state', async () => {
       const token = await mintToken();
       await verifyAndActivateToken(token);

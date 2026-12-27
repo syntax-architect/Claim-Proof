@@ -174,10 +174,15 @@ let fingerprintPromise: Promise<string> | null = null;
 
 export async function getDeviceFingerprint(): Promise<string> {
   if (fingerprintCache !== null) return fingerprintCache;
-  fingerprintPromise ??= computeDeviceFingerprint().then((fp) => {
-    fingerprintCache = fp;
-    return fp;
-  });
+  fingerprintPromise ??= computeDeviceFingerprint()
+    .then((fp) => {
+      fingerprintCache = fp;
+      return fp;
+    })
+    .catch((err) => {
+      fingerprintPromise = null;
+      throw err;
+    });
   return fingerprintPromise;
 }
 
@@ -454,6 +459,7 @@ export async function verifyAndActivateToken(
       subscriptionStatus,
       renewsAt,
       activatedAt: Date.now(),
+      lastSeenAt: Date.now(),
       expiresAt: payload.exp * 1000,
       token,
       jti: typeof payload.jti === 'string' ? payload.jti.trim() : undefined,
@@ -698,7 +704,7 @@ export function resolveLicenseSyncEndpoint(
     return explicit;
   }
   const supaUrl = env.VITE_SUPABASE_URL?.trim().replace(/\/$/, '');
-  if (supaUrl && supaUrl.startsWith('https://')) {
+  if (supaUrl && supaUrl.startsWith('https://') && !supaUrl.includes('your-project-id')) {
     return `${supaUrl}/functions/v1/license-sync`;
   }
   return null;
@@ -773,14 +779,14 @@ export async function syncLicenseIfDue(options?: {
     ? rawFp.toLowerCase()
     : await sha256Hex(rawFp);
 
-  const attemptState: LicenseState = { ...state, jti, lastSyncAttemptAt: now };
-  await db.license_state.put({ key: 'active', value: attemptState });
-  remember(attemptState);
-
   const fetchFn = options?.fetchImpl ?? globalThis.fetch;
   if (typeof fetchFn !== 'function') {
     return { checked: false, status: 'offline_grace' };
   }
+
+  const attemptState: LicenseState = { ...state, jti, lastSyncAttemptAt: now };
+  await db.license_state.put({ key: 'active', value: attemptState });
+  remember(attemptState);
 
   try {
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : undefined;

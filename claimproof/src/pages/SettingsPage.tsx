@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Activity,
   Cable,
@@ -20,6 +20,7 @@ import {
   Smartphone,
   Sparkles,
   Trash2,
+  Upload,
   Usb,
   Video,
   Volume2
@@ -28,6 +29,16 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { BRAND } from '../config/brand';
 import { db, getSetting, setSetting } from '../db/schema';
 import { connectVault, getVaultStatus } from '../services/vaultWriter';
+import { getSupportWhatsAppNumber } from '../config/support';
+import { buildProblemReportText } from '../lib/diagnostics';
+import {
+  BACKUP_TABLE_NAMES,
+  buildFullBackupPayload,
+  parseAndValidateBackup,
+  restoreBackupMerge,
+  type BackupTableName,
+  type SabootBackupPayload
+} from '../services/backupService';
 import { isPhonePairingConfigured, pairingQrPayload } from '../services/phonePairing';
 import { formatISTShort } from '../lib/dateUtils';
 import { cn, downloadBlob } from '../lib/utils';
@@ -36,8 +47,11 @@ import { isBeepsMuted, setBeepsMuted } from '../lib/audioBeeps';
 import { isTelemetryEnabled, setTelemetryEnabled } from '../services/telemetry';
 import { useI18n } from '../lib/i18n';
 import { useWorkspaceMode } from '../lib/workspaceMode';
+import { useOfflineAction } from '../providers/OfflineActionProvider';
 import { recalculateClaimsForMarketplace } from '../services/claimEngine';
 import { StorageProtectionCard } from '../components/settings/StorageProtectionCard';
+import { AccountPanel } from '../components/account/AccountPanel';
+import { isAccountAuthConfigured } from '../services/accountAuthService';
 import { navigateTo } from '../lib/router';
 import { RECORDER_CONFIG } from '../config/recorderConfig';
 import {
@@ -98,6 +112,7 @@ function Section({
 export default function SettingsPage() {
   const toast = useToast();
   const { lang, setLang, t, pseudoMode, setPseudoMode } = useI18n();
+  const { guardOnlineAction } = useOfflineAction();
   const [workspaceMode, setWorkspaceMode] = useWorkspaceMode();
   const [connecting, setConnecting] = useState(false);
   const [sampleQr, setSampleQr] = useState<string | null>(null);
@@ -127,12 +142,16 @@ export default function SettingsPage() {
   }, []);
 
   useEffect(() => {
-    void getSetting('target_video_size_mb', RECORDER_CONFIG.defaultTargetSizeMB).then(
-      setTargetSizeMB
-    );
-    void getSetting('max_recording_duration_sec', RECORDER_CONFIG.defaultMaxDurationSec).then(
-      setMaxDurationSec
-    );
+    let cancelled = false;
+    void getSetting('target_video_size_mb', RECORDER_CONFIG.defaultTargetSizeMB).then((v) => {
+      if (!cancelled) setTargetSizeMB(v);
+    });
+    void getSetting('max_recording_duration_sec', RECORDER_CONFIG.defaultMaxDurationSec).then((v) => {
+      if (!cancelled) setMaxDurationSec(v);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const handleClaimWindowChange = (m: Marketplace, valStr: string) => {
@@ -196,26 +215,137 @@ export default function SettingsPage() {
     }
   }
 
+  const restoreInputRef = useRef<HTMLInputElement | null>(null);
+  const [restorePreview, setRestorePreview] = useState<{
+    data: SabootBackupPayload;
+    counts: Record<BackupTableName, number>;
+    totalRecords: number;
+  } | null>(null);
+  const [restoring, setRestoring] = useState(false);
+
   async function exportData() {
-    const payload = {
-      exportedAt: new Date().toISOString(),
-      orders: await db.orders.toArray(),
-      batches: await db.batches.toArray(),
-      recordings: await db.recordings.toArray(),
-      claims: await db.claims.toArray(),
-      usage: await db.usage_counters.toArray()
+    try {
+      const payload = await buildFullBackupPayload();
+      downloadBlob(
+        new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }),
+        `${BRAND.shortName.toLowerCase()}_backup_${Date.now()}.json`
+      );
+      toast.success(t('settings.data.backupExported'), t('settings.data.backupExportedBody'));
+    } catch (err) {
+      toast.error(
+        t('settings.data.restoreFailed'),
+        err instanceof Error
+          ? `${err.message}. Please retry exporting your backup.`
+          : 'Could not export backup. Please retry.'
+      );
+    }
+  }
+
+  async function handleRestoreFileSelected(file: File | null) {
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const validated = parseAndValidateBackup(text);
+      if (!validated.ok) {
+        setRestorePreview(null);
+        toast.error(t('settings.data.restoreFailed'), validated.error);
+        return;
+      }
+      setRestorePreview({
+        data: validated.data,
+        counts: validated.counts,
+        totalRecords: validated.totalRecords
+      });
+    } catch {
+      setRestorePreview(null);
+      toast.error(
+        t('settings.data.restoreFailed'),
+        'Could not read the selected file. Please choose a readable .json backup.'
+      );
+    } finally {
+      if (restoreInputRef.current) restoreInputRef.current.value = '';
+    }
+  }
+
+  async function confirmRestoreMerge() {
+    if (!restorePreview || restoring) return;
+    setRestoring(true);
+    try {
+      const result = await restoreBackupMerge(restorePreview.data);
+      setRestorePreview(null);
+      toast.success(
+        t('settings.data.restoreSuccess'),
+        t('settings.data.restoreSuccessBody', {
+          inserted: String(result.inserted),
+          updated: String(result.updated),
+          skipped: String(result.skippedNewer)
+        })
+      );
+    } catch (err) {
+      toast.error(
+        t('settings.data.restoreFailed'),
+        err instanceof Error ? err.message : 'Unable to merge backup into local database.'
+      );
+    } finally {
+      setRestoring(false);
+    }
+  }
+
+  const [problemReportText, setProblemReportText] = useState<string | null>(null);
+  const [loadingReport, setLoadingReport] = useState(false);
+  const reportCloseRef = useRef<HTMLDivElement | null>(null);
+  const reportTriggerRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (problemReportText === null) {
+      if (reportTriggerRef.current) {
+        reportTriggerRef.current.focus();
+        reportTriggerRef.current = null;
+      }
+      return;
+    }
+    reportCloseRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setProblemReportText(null);
+      }
     };
-    downloadBlob(
-      new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }),
-      `${BRAND.shortName.toLowerCase()}_backup_${Date.now()}.json`
-    );
-    toast.success(t('settings.data.backupExported'), t('settings.data.backupExportedBody'));
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [problemReportText]);
+
+  async function openProblemReport() {
+    reportTriggerRef.current = document.activeElement as HTMLElement | null;
+    setLoadingReport(true);
+    try {
+      const text = await buildProblemReportText({
+        cameraMode: typeof localStorage !== 'undefined'
+          ? localStorage.getItem('saboot_last_camera_mode') || 'unknown'
+          : 'unknown'
+      });
+      setProblemReportText(text);
+    } catch {
+      toast.error(
+        t('settings.report.modalTitle'),
+        'Could not build the problem report right now. Please try again.'
+      );
+    } finally {
+      setLoadingReport(false);
+    }
   }
 
   async function previewPairingQr() {
-    const { renderUpiQr } = await import('../lib/upi');
-    const qr = await renderUpiQr(pairingQrPayload('482913'), 160);
-    setSampleQr(qr);
+    try {
+      const { renderUpiQr } = await import('../lib/upi');
+      const qr = await renderUpiQr(pairingQrPayload('482913'), 160);
+      setSampleQr(qr);
+    } catch {
+      toast.error(
+        t('settings.phone.title'),
+        'Could not generate sample pairing QR code. Please try again.'
+      );
+    }
   }
 
   return (
@@ -228,6 +358,16 @@ export default function SettingsPage() {
       />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {isAccountAuthConfigured() && (
+          <Section
+            icon={ShieldCheck}
+            title={t('account.sectionTitle')}
+            sub={t('account.sectionSub')}
+          >
+            <AccountPanel variant="settings" />
+          </Section>
+        )}
+
         <Section
           icon={Sparkles}
           title="Workspace View"
@@ -704,6 +844,23 @@ export default function SettingsPage() {
                             href={config.sourceUrl}
                             target="_blank"
                             rel="noopener noreferrer"
+                            onClick={(e) => {
+                              const url = config.sourceUrl;
+                              if (!url?.startsWith('https://')) return;
+                              let reopened = false;
+                              const allowed = guardOnlineAction(
+                                { actionLabel: `${config.displayName} policy documentation` },
+                                () => {
+                                  if (reopened) {
+                                    window.open(url, '_blank', 'noopener,noreferrer');
+                                  }
+                                }
+                              );
+                              reopened = true;
+                              if (!allowed) {
+                                e.preventDefault();
+                              }
+                            }}
                             className="inline-flex items-center gap-1 text-proof-300 hover:text-proof-200 hover:underline"
                           >
                             {t('settings.claimWindows.officialHelp')}{' '}
@@ -773,9 +930,30 @@ export default function SettingsPage() {
           title={t('settings.data.title')}
           sub={t('settings.data.sub')}
         >
+          <div className="mb-3 rounded-lg border border-warn-500/30 bg-warn-500/10 px-3 py-2 text-[11px] leading-relaxed text-warn-200">
+            {t('settings.data.noVideoNote')}
+          </div>
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" size="sm" icon={Download} onClick={() => void exportData()}>
               {t('settings.data.exportJson')}
+            </Button>
+            <input
+              ref={restoreInputRef}
+              type="file"
+              accept=".json,application/json"
+              aria-label={t('settings.data.restoreJson')}
+              className="hidden"
+              data-testid="restore-backup-input"
+              onChange={(e) => void handleRestoreFileSelected(e.target.files?.[0] ?? null)}
+            />
+            <Button
+              variant="outline"
+              size="sm"
+              icon={Upload}
+              onClick={() => restoreInputRef.current?.click()}
+              data-testid="restore-backup-btn"
+            >
+              {t('settings.data.restoreJson')}
             </Button>
             <Button
               variant="danger"
@@ -790,6 +968,50 @@ export default function SettingsPage() {
               {t('settings.data.wipeDb')}
             </Button>
           </div>
+          {restorePreview && (
+            <div
+              className="mt-3 rounded-xl border border-proof-500/30 bg-ink-950/80 p-3.5"
+              data-testid="restore-backup-preview"
+            >
+              <div className="text-xs font-semibold text-white">
+                {t('settings.data.restorePreviewTitle', {
+                  total: String(restorePreview.totalRecords)
+                })}
+              </div>
+              <div className="mt-2 grid grid-cols-2 gap-1.5 font-mono text-[11px] text-slate-300 sm:grid-cols-3">
+                {BACKUP_TABLE_NAMES.map((table) => (
+                  <div
+                    key={table}
+                    className="flex items-center justify-between rounded bg-ink-900/80 px-2 py-1"
+                  >
+                    <span className="truncate text-slate-400">{table}</span>
+                    <span className="ml-2 font-semibold text-proof-300">
+                      {restorePreview.counts[table]}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button
+                  variant="primary"
+                  size="sm"
+                  disabled={restoring}
+                  onClick={() => void confirmRestoreMerge()}
+                  data-testid="restore-backup-confirm"
+                >
+                  {t('settings.data.restoreConfirm')}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={restoring}
+                  onClick={() => setRestorePreview(null)}
+                >
+                  {t('settings.data.restoreCancel')}
+                </Button>
+              </div>
+            </div>
+          )}
           <div className="mt-3 text-[11px] text-slate-500">{t('settings.data.wipeHint')}</div>
         </Section>
 
@@ -952,6 +1174,19 @@ export default function SettingsPage() {
             </div>
             <Badge tone="proof">{t('settings.about.zeroServer')}</Badge>
 
+            <div className="pt-2">
+              <Button
+                variant="outline"
+                size="sm"
+                icon={LifeBuoy}
+                onClick={() => void openProblemReport()}
+                disabled={loadingReport}
+                data-testid="send-problem-report-btn"
+              >
+                {t('settings.report.button')}
+              </Button>
+            </div>
+
             <details
               data-testid="settings-technical-diagnostics"
               className="mt-3 rounded-lg border border-line bg-ink-950/70 p-3 text-[11px] text-slate-400"
@@ -973,6 +1208,102 @@ export default function SettingsPage() {
           </div>
         </Section>
       </div>
+
+      {problemReportText !== null && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="problem-report-title"
+          data-testid="problem-report-modal"
+        >
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label={t('settings.report.close')}
+            onClick={() => setProblemReportText(null)}
+            className="absolute inset-0 bg-black/70 backdrop-blur-sm"
+          />
+          <div
+            ref={reportCloseRef}
+            tabIndex={-1}
+            className="relative z-10 w-full max-w-lg rounded-2xl border border-proof-500/30 bg-ink-950 p-5 shadow-2xl focus:outline-none"
+          >
+            <h2 id="problem-report-title" className="font-display text-base font-bold text-white">
+              {t('settings.report.modalTitle')}
+            </h2>
+            <p className="mt-1 text-xs text-slate-400">{t('settings.report.modalSub')}</p>
+            <pre className="mt-3 max-h-60 overflow-auto whitespace-pre-wrap rounded-xl border border-line bg-ink-900 p-3 font-mono text-[11px] leading-relaxed text-slate-200">
+              {problemReportText}
+            </pre>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {getSupportWhatsAppNumber() && (
+                <a
+                  href={`https://wa.me/${getSupportWhatsAppNumber()!.replace(/[^\d]/g, '')}?text=${encodeURIComponent(problemReportText)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="problem-report-whatsapp"
+                  onClick={(e) => {
+                    const url = `https://wa.me/${getSupportWhatsAppNumber()!.replace(/[^\d]/g, '')}?text=${encodeURIComponent(problemReportText)}`;
+                    let reopened = false;
+                    const allowed = guardOnlineAction(
+                      {
+                        actionLabel: 'WhatsApp Problem Report',
+                        fallbackAction: {
+                          label: t('offline.copyInstead'),
+                          onClick: () => {
+                            if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                              void navigator.clipboard.writeText(problemReportText).then(
+                                () =>
+                                  toast.success(
+                                    t('offline.copyInstead'),
+                                    'Diagnostic report copied to clipboard.'
+                                  ),
+                                () =>
+                                  toast.warn(
+                                    'Unable to auto-copy',
+                                    'Please select and copy the diagnostic report shown on screen.'
+                                  )
+                              );
+                            } else {
+                              toast.warn(
+                                'Unable to auto-copy',
+                                'Please select and copy the diagnostic report shown on screen.'
+                              );
+                            }
+                          }
+                        }
+                      },
+                      () => {
+                        if (reopened) {
+                          window.open(url, '_blank', 'noopener,noreferrer');
+                        }
+                      }
+                    );
+                    reopened = true;
+                    if (!allowed) {
+                      e.preventDefault();
+                    }
+                  }}
+                  className="inline-flex h-8 items-center justify-center rounded-lg bg-proof-500 px-3 text-xs font-semibold text-on-accent shadow-sm transition-colors hover:bg-proof-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-proof-400"
+                >
+                  {t('settings.report.openWhatsApp')}
+                </a>
+              )}
+              <a
+                href={`mailto:${BRAND.supportEmail}?subject=${encodeURIComponent(`${BRAND.name} Problem Report`)}&body=${encodeURIComponent(problemReportText)}`}
+                data-testid="problem-report-email"
+                className="inline-flex h-8 items-center justify-center rounded-lg border border-line-bright bg-ink-800 px-3 text-xs font-semibold text-slate-200 transition-colors hover:bg-ink-750 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-proof-400"
+              >
+                {t('settings.report.openEmail')}
+              </a>
+              <Button variant="ghost" size="sm" onClick={() => setProblemReportText(null)}>
+                {t('settings.report.close')}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

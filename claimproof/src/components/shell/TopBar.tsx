@@ -27,6 +27,7 @@ import { getVaultStatus } from '../../services/vaultWriter';
 import { useLicense } from '../../services/licenseService';
 import { currentTheme, toggleTheme, type Theme } from '../../lib/theme';
 import { useOnlineStatus } from '../../lib/useOnlineStatus';
+import { useOfflineAction } from '../../providers/OfflineActionProvider';
 import {
   openOnboardingModal,
   openShortcutsModal,
@@ -77,6 +78,7 @@ export default function TopBar({ route }: { route: Route }) {
   const license = useLicense();
   const usage = useLiveQuery(() => getTodayUsage(), []);
   const online = useOnlineStatus();
+  const { openOfflineModal } = useOfflineAction();
   const [theme, setTheme] = useState<Theme>(() => currentTheme());
   const [helpOpen, setHelpOpen] = useState(false);
   const helpRef = useRef<HTMLDivElement>(null);
@@ -255,16 +257,22 @@ export default function TopBar({ route }: { route: Route }) {
             </span>
           </div>
 
-          {/* Quiet Offline Badge — shown only when disconnected */}
+          {/* Interactive Offline Badge — click to see what still works offline */}
           {!online && (
-            <div
-              role="status"
+            <button
+              type="button"
+              onClick={() =>
+                openOfflineModal({
+                  actionLabel: t('topbar.offline')
+                })
+              }
+              title={t('offline.badgeHint')}
               data-testid="topbar-offline-badge"
-              className="flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-warn-500/40 bg-warn-500/12 px-2.5 text-[11px] font-semibold text-warn-300"
+              className="flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-warn-500/40 bg-warn-500/12 px-2.5 text-[11px] font-semibold text-warn-300 transition-colors hover:bg-warn-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warn-400"
             >
-              <WifiOff className="h-3.5 w-3.5" />
+              <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
               <span className="hidden sm:inline">{t('topbar.offline')}</span>
-            </div>
+            </button>
           )}
 
           {/* Help & Walkthrough Menu — anytime access to tour, setup & shortcuts */}

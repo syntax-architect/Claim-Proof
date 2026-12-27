@@ -2,19 +2,25 @@
 import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { csvCell, formatIST, formatPaiseINR } from './lib/format';
+import { csvCell, formatIST, formatPaiseINR, formatRelativeDays } from './lib/format';
 import { canUsePreviewMode, IDLE_TIMEOUT_MS, IDLE_WARNING_MS } from './config/env';
 import {
   adminApi,
   AdminApiError,
+  adminFetch,
   EMPTY_SYSTEM_STATE,
+  getPlanMonthlyMrrPaise,
   INITIAL_PREVIEW_ACCOUNTS,
   INITIAL_PREVIEW_WEBHOOKS
 } from './lib/adminApi';
 import { MaskedValue } from './components/AdminUi';
 import { CommandBar } from './components/CommandBar';
 import { AccountsView } from './views/AccountsView';
+import { AuditLogView } from './views/AuditLogView';
 import { OverviewView } from './views/OverviewView';
+import { PaymentsView } from './views/PaymentsView';
+import { LoginMfaGate } from './components/LoginMfaGate';
+import * as supabaseMod from './lib/supabase';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -279,6 +285,7 @@ describe('SABOOT Admin Control Plane helpers & security config', () => {
     expect(headers).toContain('X-Robots-Tag: noindex, nofollow');
     expect(headers).toContain('X-Frame-Options: DENY');
     expect(headers).toContain('Referrer-Policy: no-referrer');
+    expect(headers).toContain('Strict-Transport-Security: max-age=31536000; includeSubDomains; preload');
     expect(headers).toContain('Cache-Control: no-store');
 
     const vercel = JSON.parse(readFileSync(resolve(process.cwd(), 'vercel.json'), 'utf8')) as {
@@ -287,6 +294,7 @@ describe('SABOOT Admin Control Plane helpers & security config', () => {
     const keys = vercel.headers[0].headers.map((h) => h.key);
     expect(keys).toContain('X-Robots-Tag');
     expect(keys).toContain('X-Frame-Options');
+    expect(keys).toContain('Strict-Transport-Security');
     expect(keys).toContain('Content-Security-Policy');
     expect(keys).toContain('Referrer-Policy');
     expect(keys).toContain('Cache-Control');
@@ -332,5 +340,418 @@ describe('SABOOT Admin Control Plane helpers & security config', () => {
         fetchImpl: failFetch as unknown as typeof fetch
       })
     ).rejects.toThrow(/403/);
+  });
+
+  it('maps raw snake_case admin-api payloads cleanly and renders Accounts, Payments, and AuditLog views', async () => {
+    const rawCustomersPayload = {
+      ok: true,
+      total: 1,
+      customers: [
+        {
+          id: 'cust_live_01',
+          email: 'owner@meeshoseller.in',
+          phone: '+91 98111 22334',
+          business_name: 'Raja Textiles',
+          status: 'active',
+          created_at: '2026-12-01T06:00:00.000Z',
+          licenses: [
+            {
+              id: 'lic_live_01',
+              customer_id: 'cust_live_01',
+              jti: 'sab_live_jti_1',
+              plan: 'claimradar',
+              billing_cycle: 'annual',
+              status: 'active',
+              seats: 1,
+              max_seats: 2,
+              payment_ref: 'UTR5544332211',
+              issued_at: '2026-12-10T06:00:00.000Z',
+              expires_at: '2027-12-10T06:00:00.000Z',
+              signed_token_hash: 'abcdef1234567890abcdef1234567890',
+              token: 'eyJhbGciOiJFUzI1NiJ9.payload.sig',
+              abuse_flagged: false
+            }
+          ],
+          devices: [
+            {
+              id: 'dev_live_01',
+              license_jti: 'sab_live_jti_1',
+              fingerprint_hash: 'fp_9988776655',
+              label: 'Packing Desk A',
+              platform: { browser: 'Chrome', os: 'Win11' },
+              first_seen_at: '2026-12-10T06:05:00.000Z',
+              last_seen_at: '2026-12-26T04:00:00.000Z'
+            }
+          ]
+        }
+      ]
+    };
+
+    const rawWebhooksPayload = {
+      ok: true,
+      total: 1,
+      webhooks: [
+        {
+          event_id: 'evt_live_900',
+          event_type: 'payment.captured',
+          processed_at: '2026-12-26T05:30:00.000Z',
+          payload: {
+            hmac_verified: true,
+            payload: {
+              payment: {
+                entity: {
+                  id: 'pay_live_900',
+                  amount: 449_900,
+                  currency: 'INR',
+                  email: 'owner@meeshoseller.in',
+                  notes: { plan: 'claimradar' }
+                }
+              }
+            }
+          }
+        }
+      ]
+    };
+
+    const rawAuditPayload = {
+      ok: true,
+      total: 1,
+      logs: [
+        {
+          id: 'aud_live_01',
+          admin_user_id: 'adm_1',
+          admin_email: 'founder@saboot.in',
+          action: 'license.issue',
+          target_type: 'license',
+          target_id: 'sab_live_jti_1',
+          before_state: null,
+          after_state: { plan: 'claimradar', status: 'active', reason: 'Manual UPI verified' },
+          ip_hash: 'hash123',
+          created_at: '2026-12-10T06:00:00.000Z'
+        }
+      ]
+    };
+
+    const fetchMock = vi.fn().mockImplementation(async (url: string) => {
+      if (url.includes('/customers')) {
+        return { ok: true, json: async () => rawCustomersPayload };
+      }
+      if (url.includes('/webhooks')) {
+        return { ok: true, json: async () => rawWebhooksPayload };
+      }
+      if (url.includes('/audit-logs')) {
+        return { ok: true, json: async () => rawAuditPayload };
+      }
+      return { ok: false, status: 404 };
+    });
+
+    const opts = {
+      accessToken: 'jwt-aal2',
+      baseUrl: 'https://admin-api.example',
+      fetchImpl: fetchMock as unknown as typeof fetch
+    };
+
+    const [{ customers }, { events }, { logs }] = await Promise.all([
+      adminApi.listCustomers(opts),
+      adminApi.listWebhooks(opts),
+      adminApi.listAuditLogs(opts)
+    ]);
+
+    expect(customers).toHaveLength(1);
+    expect(events).toHaveLength(1);
+    expect(logs).toHaveLength(1);
+
+    // Assert zero undefined fields across mapped shapes
+    for (const obj of [customers[0], customers[0].devices[0], customers[0].licenseHistory[0], events[0], logs[0]]) {
+      for (const value of Object.values(obj)) {
+        expect(value).not.toBeUndefined();
+      }
+    }
+
+    render(
+      createElement(AccountsView, {
+        accounts: customers,
+        selectedAccount: customers[0],
+        onSelectAccount: vi.fn(),
+        onUnbindDevice: vi.fn(),
+        onIssueLicense: vi.fn(),
+        onUpdatePlanOrExtend: vi.fn(),
+        onRevokeLicense: vi.fn()
+      })
+    );
+    expect(screen.getAllByText('Raja Textiles').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('Packing Desk A')).toBeTruthy();
+    cleanup();
+
+    render(createElement(PaymentsView, { webhooks: events, onReconcile: vi.fn() }));
+    expect(screen.getByText('pay_live_900')).toBeTruthy();
+    expect(screen.getByText('₹4,499')).toBeTruthy();
+    expect(screen.getByText('ClaimRadar Pro')).toBeTruthy();
+    cleanup();
+
+    render(createElement(AuditLogView, { entries: logs }));
+    expect(screen.getByText('license: sab_live_jti_1')).toBeTruthy();
+    expect(screen.getAllByText(/Manual UPI verified/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('10-Dec-2026 11:30:00 IST')).toBeTruthy();
+  });
+
+  it('denies non-super_admin users and walks first-time super_admin through enroll_mfa QR setup', async () => {
+    const signOut = vi.fn().mockResolvedValue({ error: null });
+    const enroll = vi.fn().mockResolvedValue({
+      data: {
+        id: 'factor_totp_new',
+        totp: {
+          qr_code: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"></svg>',
+          secret: 'JBSWY3DPEHPK3PXP'
+        }
+      },
+      error: null
+    });
+    const challenge = vi.fn().mockResolvedValue({
+      data: { id: 'chal_01' },
+      error: null
+    });
+    const verify = vi.fn().mockResolvedValue({ data: {}, error: null });
+    const getAuthenticatorAssuranceLevel = vi.fn().mockResolvedValue({
+      data: { currentLevel: 'aal2', nextLevel: 'aal2' },
+      error: null
+    });
+    const getSession = vi.fn().mockResolvedValue({
+      data: { session: { access_token: 'tok-aal2' } },
+      error: null
+    });
+    const signInWithPassword = vi
+      .fn()
+      // 1st attempt: non-admin role
+      .mockResolvedValueOnce({
+        data: {
+          user: { id: 'u1', email: 'viewer@saboot.in', app_metadata: { role: 'user' } },
+          session: { access_token: 'tok-user' }
+        },
+        error: null
+      })
+      // 2nd attempt: first-time super_admin with no verified TOTP factor
+      .mockResolvedValueOnce({
+        data: {
+          user: { id: 'a1', email: 'founder@saboot.in', app_metadata: { role: 'super_admin' } },
+          session: { access_token: 'tok-aal1' }
+        },
+        error: null
+      });
+    const listFactors = vi.fn().mockResolvedValue({
+      data: { totp: [], phone: [], all: [] },
+      error: null
+    });
+
+    const spy = vi.spyOn(supabaseMod, 'getSupabaseClient').mockReturnValue({
+      auth: {
+        signInWithPassword,
+        signOut,
+        getSession,
+        mfa: {
+          listFactors,
+          enroll,
+          challenge,
+          verify,
+          getAuthenticatorAssuranceLevel
+        }
+      }
+    } as unknown as ReturnType<typeof supabaseMod.getSupabaseClient>);
+
+    const onAuthenticated = vi.fn();
+    try {
+      render(createElement(LoginMfaGate, { onAuthenticated }));
+
+      // 1. Non-super_admin rejected immediately
+      fireEvent.change(screen.getByLabelText(/Admin Email/i), {
+        target: { value: 'viewer@saboot.in' }
+      });
+      fireEvent.change(screen.getByLabelText(/Password/i), {
+        target: { value: 'secret-pass' }
+      });
+      fireEvent.click(screen.getByRole('button', { name: /Continue to TOTP MFA/i }));
+      await waitFor(() => {
+        expect(screen.getByRole('alert').textContent).toContain(
+          'Access denied: administrator role required'
+        );
+      });
+      expect(signOut).toHaveBeenCalledTimes(1);
+      expect(enroll).not.toHaveBeenCalled();
+
+      // 2. First-time super_admin enters enroll_mfa QR setup
+      fireEvent.change(screen.getByLabelText(/Admin Email/i), {
+        target: { value: 'founder@saboot.in' }
+      });
+      fireEvent.click(screen.getByRole('button', { name: /Continue to TOTP MFA/i }));
+      await waitFor(() => {
+        expect(screen.getByText(/Set Up Authenticator App/i)).toBeTruthy();
+      });
+      expect(enroll).toHaveBeenCalledWith({
+        factorType: 'totp',
+        friendlyName: 'SABOOT Admin Authenticator'
+      });
+      expect(screen.getByTestId('mfa-enroll-secret').textContent).toBe('JBSWY3DPEHPK3PXP');
+      const qrImg = screen.getByAltText(/TOTP Authenticator QR code/i) as HTMLImageElement;
+      expect(qrImg.src).toContain('data:image/svg+xml');
+
+      // 3. Submit 6-digit code -> challenge -> verify -> aal2 -> unlock
+      fireEvent.change(screen.getByLabelText(/6-Digit Authenticator Code/i), {
+        target: { value: '123456' }
+      });
+      fireEvent.click(screen.getByRole('button', { name: /Enable MFA & Unlock/i }));
+      await waitFor(() => {
+        expect(onAuthenticated).toHaveBeenCalledWith({
+          email: 'founder@saboot.in',
+          aal: 'aal2',
+          accessToken: 'tok-aal2',
+          previewMode: false
+        });
+      });
+      expect(challenge).toHaveBeenCalledWith({ factorId: 'factor_totp_new' });
+      expect(verify).toHaveBeenCalledWith({
+        factorId: 'factor_totp_new',
+        challengeId: 'chal_01',
+        code: '123456'
+      });
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('returns — for missing expiry dates and computes exact MRR paise by billing cycle', () => {
+    expect(formatRelativeDays(0)).toBe('—');
+    expect(getPlanMonthlyMrrPaise('starter', 'monthly')).toBe(34_900);
+    expect(getPlanMonthlyMrrPaise('claimradar', 'monthly')).toBe(59_900);
+    expect(getPlanMonthlyMrrPaise('warehouse', 'monthly')).toBe(119_900);
+    expect(getPlanMonthlyMrrPaise('starter', 'annual')).toBe(Math.round(249_900 / 12));
+    expect(getPlanMonthlyMrrPaise('claimradar', 'annual')).toBe(Math.round(449_900 / 12));
+    expect(getPlanMonthlyMrrPaise('warehouse', 'annual')).toBe(Math.round(899_900 / 12));
+  });
+
+  it('aborts hung adminFetch requests cleanly with HTTP 408 TIMEOUT', async () => {
+    const hangingFetch = vi.fn(
+      (_url: string, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(new DOMException('The operation was aborted.', 'AbortError'));
+          });
+        })
+    );
+    await expect(
+      adminFetch('/overview', {
+        baseUrl: 'https://admin-api.example',
+        fetchImpl: hangingFetch as unknown as typeof fetch,
+        timeoutMs: 25
+      })
+    ).rejects.toMatchObject({ status: 408, code: 'TIMEOUT' });
+  });
+
+  it('requests limit=100 on listCustomers/listWebhooks/listAuditLogs and omits Content-Type on GET', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ ok: true, customers: [], webhooks: [], logs: [], total: 0 })
+    });
+    const opts = {
+      accessToken: 'tok',
+      baseUrl: 'https://admin-api.example',
+      fetchImpl: fetchMock as unknown as typeof fetch
+    };
+    await Promise.all([
+      adminApi.listCustomers(opts),
+      adminApi.listWebhooks(opts),
+      adminApi.listAuditLogs(opts)
+    ]);
+    const urls = fetchMock.mock.calls.map((c) => String(c[0]));
+    expect(urls).toContain('https://admin-api.example/customers?limit=100');
+    expect(urls).toContain('https://admin-api.example/webhooks?limit=100');
+    expect(urls).toContain('https://admin-api.example/audit-logs?limit=100');
+    const firstHeaders = fetchMock.mock.calls[0][1].headers as Headers;
+    expect(firstHeaders.has('Content-Type')).toBe(false);
+  });
+
+  it('unenrolls stale unverified TOTP factors before re-enrolling and fails closed if listFactors fails', async () => {
+    const signOut = vi.fn().mockResolvedValue({ error: null });
+    const unenroll = vi.fn().mockResolvedValue({ data: {}, error: null });
+    const enroll = vi.fn().mockResolvedValue({
+      data: {
+        id: 'factor_fresh',
+        totp: { qr_code: '<svg xmlns="http://www.w3.org/2000/svg"></svg>', secret: 'SECRET123' }
+      },
+      error: null
+    });
+    const listFactors = vi
+      .fn()
+      .mockResolvedValueOnce({ data: null, error: { message: 'boom' } })
+      .mockResolvedValueOnce({
+        data: { totp: [{ id: 'factor_stale', status: 'unverified' }], phone: [], all: [] },
+        error: null
+      });
+    const signInWithPassword = vi.fn().mockResolvedValue({
+      data: {
+        user: { id: 'a1', email: 'founder@saboot.in', app_metadata: { role: 'super_admin' } },
+        session: { access_token: 'tok-aal1' }
+      },
+      error: null
+    });
+    const spy = vi.spyOn(supabaseMod, 'getSupabaseClient').mockReturnValue({
+      auth: {
+        signInWithPassword,
+        signOut,
+        mfa: { listFactors, unenroll, enroll }
+      }
+    } as unknown as ReturnType<typeof supabaseMod.getSupabaseClient>);
+
+    try {
+      render(createElement(LoginMfaGate, { onAuthenticated: vi.fn() }));
+      fireEvent.change(screen.getByLabelText(/Admin Email/i), {
+        target: { value: 'founder@saboot.in' }
+      });
+      fireEvent.change(screen.getByLabelText(/Password/i), {
+        target: { value: 'secret-pass' }
+      });
+
+      // 1. listFactors error -> fails closed via signOut
+      fireEvent.click(screen.getByRole('button', { name: /Continue to TOTP MFA/i }));
+      await waitFor(() => {
+        expect(screen.getByRole('alert').textContent).toContain('Unable to check MFA factors');
+      });
+      expect(signOut).toHaveBeenCalledTimes(1);
+
+      // 2. Retry with stale unverified factor -> unenrolls stale before calling enroll
+      fireEvent.click(screen.getByRole('button', { name: /Continue to TOTP MFA/i }));
+      await waitFor(() => {
+        expect(screen.getByText(/Set Up Authenticator App/i)).toBeTruthy();
+      });
+      expect(unenroll).toHaveBeenCalledWith({ factorId: 'factor_stale' });
+      expect(enroll).toHaveBeenCalledTimes(1);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('disables license action buttons when activeJti is empty and shows empty state when filtered list is empty', () => {
+    const noLicAcc = {
+      ...INITIAL_PREVIEW_ACCOUNTS[0],
+      activeJti: '',
+      abuseFlagged: true
+    };
+    render(
+      createElement(AccountsView, {
+        accounts: [noLicAcc],
+        selectedAccount: noLicAcc,
+        onSelectAccount: vi.fn(),
+        onUnbindDevice: vi.fn(),
+        onIssueLicense: vi.fn(),
+        onUpdatePlanOrExtend: vi.fn(),
+        onRevokeLicense: vi.fn(),
+        onClearAbuseFlag: vi.fn()
+      })
+    );
+    expect((screen.getByRole('button', { name: /Plan \/ Extend/i }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: /Revoke Key/i }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: /Clear Abuse Flag/i }) as HTMLButtonElement).disabled).toBe(true);
+
+    fireEvent.change(screen.getByLabelText('Search accounts'), { target: { value: 'zzzz-no-match' } });
+    expect(screen.getByText('No accounts match your filter.')).toBeTruthy();
   });
 });

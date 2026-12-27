@@ -243,6 +243,33 @@ describe('Global Evidence Search Engine', () => {
       expect(dossier.otherRecordings[0].durationSec).toBe(10);
     });
 
+    it('deduplicates recordings matched by multiple prefix indexes (AWB, Order ID, SKU)', async () => {
+      await db.recordings.add({
+        awb: 'DUPMATCH-1',
+        orderId: 'DUPMATCH-ORD',
+        sku: 'DUPMATCH-SKU',
+        size: 'M',
+        qty: 1,
+        courier: 'Delhivery',
+        marketplace: 'Meesho',
+        type: 'dispatch',
+        startedAt: 1730000000000,
+        endedAt: 1730000020000,
+        durationSec: 20,
+        videoMime: 'video/mp4',
+        videoBytes: 1000,
+        photoBytes: 0,
+        photoCollage: false,
+        vaultPath: '2026-10-27/Dispatch/DUPMATCH-1',
+        demo: false,
+        flagged: false
+      });
+
+      const res = await searchUnifiedEvidence('DUPMATCH');
+      expect(res.results).toHaveLength(1);
+      expect(res.results[0].otherRecordings).toHaveLength(0);
+    });
+
     it('detects missing files when vault is disconnected and file not in cache', async () => {
       const recId = (await db.recordings.add({
         awb: 'AWB-MISSING-FILE',

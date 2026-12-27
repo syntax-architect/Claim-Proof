@@ -60,7 +60,15 @@ const KeyboardShortcutsModal = lazy(() =>
   }))
 );
 import { PaywallModal } from './components/paywall/PaywallModal';
-import { PaywallProvider } from './providers/PaywallProvider';
+import {
+  clearPaymentReturnParams,
+  parsePaymentReturnParams,
+  PaymentStatusModal,
+  type PaymentStatusState
+} from './components/paywall/PaymentStatusModal';
+import { PaywallProvider, usePaywall } from './providers/PaywallProvider';
+import { OfflineActionProvider } from './providers/OfflineActionProvider';
+import { isFeatureEnabled } from './config/featureFlags';
 import { useHashRoute, type Route } from './lib/router';
 import { useRouteSeo } from './lib/seo';
 import { UpdatePrompt } from './components/pwa/UpdatePrompt';
@@ -173,6 +181,33 @@ function LicenseSyncListener() {
   return null;
 }
 
+function PaymentReturnListener({ navigate }: { navigate: (r: Route) => void }) {
+  const { openPaywall } = usePaywall();
+  const [returnState, setReturnState] = useState<PaymentStatusState | null>(null);
+
+  useEffect(() => {
+    if (!isFeatureEnabled('paymentStatusModals')) return;
+    const parsed = parsePaymentReturnParams();
+    if (!parsed) return;
+    clearPaymentReturnParams();
+    setReturnState({
+      kind: parsed.kind,
+      plan: parsed.plan,
+      paymentId: parsed.paymentId,
+      onPasteKey: () => openPaywall({ plan: parsed.plan ?? 'claimradar' }),
+      onViewPlans: () => navigate('pricing'),
+      onRetry: () => openPaywall({ plan: parsed.plan ?? 'claimradar' })
+    });
+  }, [navigate, openPaywall]);
+
+  return (
+    <PaymentStatusModal
+      state={returnState}
+      onClose={() => setReturnState(null)}
+    />
+  );
+}
+
 export default function App() {
   const [route, navigate] = useHashRoute();
   useRouteSeo(route);
@@ -200,10 +235,12 @@ export default function App() {
   // Listen for on-demand walkthrough, setup guide, and shortcuts events
   // (Never auto-pop a blocking modal on first load — Overview shows a calm optional banner instead.)
   useEffect(() => {
+    let mounted = true;
     const onOpenOnboarding = () => setOnboardingOpen(true);
     const onOpenShortcuts = () => setShortcutsOpen((o) => !o);
     const onStartTour = () => {
       void getOnboardingState().then((s) => {
+        if (!mounted) return;
         setTourStep(s.tourCompleted ? 0 : Math.max(0, s.tourStep ?? 0));
         setTourOpen(true);
       });
@@ -213,6 +250,7 @@ export default function App() {
     window.addEventListener('cp-open-shortcuts', onOpenShortcuts);
     window.addEventListener('cp-start-walkthrough', onStartTour);
     return () => {
+      mounted = false;
       window.removeEventListener('cp-open-onboarding', onOpenOnboarding);
       window.removeEventListener('cp-open-shortcuts', onOpenShortcuts);
       window.removeEventListener('cp-start-walkthrough', onStartTour);
@@ -260,7 +298,10 @@ export default function App() {
       const target = e.target as HTMLElement | null;
       const inEditable =
         !!target &&
-        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
 
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
@@ -338,9 +379,11 @@ export default function App() {
         <MotionConfig reducedMotion="user">
           <I18nProvider>
             <ToastProvider>
-              <Suspense fallback={null}>
-                <PhoneCompanionPage onBackToApp={() => navigate('overview')} />
-              </Suspense>
+              <ErrorBoundary level="page" resetKey={route}>
+                <Suspense fallback={null}>
+                  <PhoneCompanionPage onBackToApp={() => navigate('overview')} />
+                </Suspense>
+              </ErrorBoundary>
             </ToastProvider>
           </I18nProvider>
         </MotionConfig>
@@ -353,9 +396,11 @@ export default function App() {
       <MotionConfig reducedMotion="user">
       <I18nProvider>
         <ToastProvider>
-          <PaywallProvider>
-            <LicenseSyncListener />
-            <DbRecoveryDialog />
+          <OfflineActionProvider>
+            <PaywallProvider>
+              <LicenseSyncListener />
+              <PaymentReturnListener navigate={navigate} />
+              <DbRecoveryDialog />
             <SkipLink />
             <div className="flex h-full min-h-screen">
               <Sidebar route={route} navigate={navigate} />
@@ -434,6 +479,7 @@ export default function App() {
             )}
             <UpdatePrompt />
           </PaywallProvider>
+          </OfflineActionProvider>
         </ToastProvider>
       </I18nProvider>
     </MotionConfig>

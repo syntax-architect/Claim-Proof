@@ -19,17 +19,31 @@ import {
   activateDemoPlan,
   deactivateLicense,
   getDeviceFingerprint,
+  getLicenseState,
   useLicense,
   verifyAndActivateToken
 } from '../services/licenseService';
 import { BRAND } from '../config/brand';
-import { FREE_TIER_LIMITS, getPaymentUrl, PLANS } from '../config/plans';
+import { FREE_TIER_LIMITS, getPaymentUrl, PLAN_RANK, PLANS } from '../config/plans';
+import { isFeatureEnabled } from '../config/featureFlags';
+import { useOfflineAction } from '../providers/OfflineActionProvider';
+import { PaymentStatusModal, type PaymentStatusState } from '../components/paywall/PaymentStatusModal';
+import { MARKETPLACE_CLAIM_WINDOWS } from '../config/claimWindows';
+
+const AMAZON_WINDOW_DAYS = Math.round(MARKETPLACE_CLAIM_WINDOWS.Amazon.hours / 24);
+const CLAIM_RADAR_CELL = MARKETPLACE_CLAIM_WINDOWS.Amazon.verified
+  ? `✓ (Amazon ${AMAZON_WINDOW_DAYS}d verified; editable)`
+  : '✓ (editable per panel)';
 import { isSubscriptionsUnlocked } from '../config/subscriptionConfig';
 import { getWhatsAppBuyUrl } from '../config/support';
 import { trackEvent } from '../services/telemetry';
 import { formatISTShort } from '../lib/dateUtils';
 import { cn, formatRupees, truncate } from '../lib/utils';
 import { Badge, Button, Card, EmptyState, PageHeader, useToast } from '../components/ui';
+import { useI18n } from '../lib/i18n';
+import { AccountPanel } from '../components/account/AccountPanel';
+import { isAccountAuthConfigured } from '../services/accountAuthService';
+import type { Session } from '@supabase/supabase-js';
 import type { BillingInterval, PlanId } from '../types';
 
 const COMPARISON: {
@@ -41,7 +55,10 @@ const COMPARISON: {
 }[] = [
   {
     feature: 'Label cropping & sorting',
-    free: `${FREE_TIER_LIMITS.labelsPerDay} / day`,
+    free:
+      FREE_TIER_LIMITS.labelsPerDay === null
+        ? 'Unlimited (free footer)'
+        : `${FREE_TIER_LIMITS.labelsPerDay} / day`,
     starter: 'Unlimited',
     pro: 'Unlimited',
     warehouse: 'Unlimited'
@@ -78,8 +95,8 @@ const COMPARISON: {
     feature: 'Marketplace claim deadline radar',
     free: '—',
     starter: '—',
-    pro: '✓ (72h / 14d / 30d)',
-    warehouse: '✓ (72h / 14d / 30d)'
+    pro: CLAIM_RADAR_CELL,
+    warehouse: CLAIM_RADAR_CELL
   },
   {
     feature: 'Return matcher + dispute dossier generator',
@@ -113,12 +130,21 @@ const COMPARISON: {
 
 export default function PricingPage() {
   const license = useLicense();
+  const { guardOnlineAction } = useOfflineAction();
   const toast = useToast();
+  const { t } = useI18n();
   const [interval, setInterval] = useState<BillingInterval>('annual');
   const [token, setToken] = useState('');
   const [activating, setActivating] = useState(false);
   const [movePrompt, setMovePrompt] = useState<string | null>(null);
   const [fingerprint, setFingerprint] = useState<string | null>(null);
+  const [accountSession, setAccountSession] = useState<Session | null>(null);
+  const [promptSignInPlan, setPromptSignInPlan] = useState<PlanId | null>(null);
+  const [checkoutBusyPlan, setCheckoutBusyPlan] = useState<PlanId | null>(null);
+  const [paymentStatus, setPaymentStatus] = useState<PaymentStatusState | null>(null);
+  const authConfigured = isAccountAuthConfigured();
+  const tierGuardEnabled = isFeatureEnabled('tierUpgradeGuard');
+  const statusModalsEnabled = isFeatureEnabled('paymentStatusModals');
 
   useEffect(() => {
     void trackEvent('paywall_viewed', { plan: 'pricing_page', interval });
@@ -141,19 +167,46 @@ export default function PricingPage() {
     !isPaymentFailed &&
     (license.subscriptionStatus === 'active' || Boolean(license.renewsAt));
 
+  const isPaidActive = tierGuardEnabled && license.plan !== 'free' && !license.demo && !isExpired;
+  const activeRank = isPaidActive ? (PLAN_RANK[license.plan] ?? 0) : 0;
+
+  const focusLicenseInput = () => {
+    const el = document.querySelector<HTMLInputElement>('input[placeholder^="eyJ"]');
+    el?.focus();
+    el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+
   async function activate(opts?: { moveDevice?: boolean }) {
-    const t = token.trim();
-    if (!t) return;
+    if (activating) return;
+    const tKey = token.trim();
+    if (!tKey) return;
+    const previousRank = activeRank;
     setActivating(true);
     try {
-      const result = await verifyAndActivateToken(t, opts);
+      const result = await verifyAndActivateToken(tKey, opts);
       if (result.ok) {
+        const updated = await getLicenseState().catch(() => null);
+        const nextPlan = updated?.plan;
+        const nextRank = nextPlan ? (PLAN_RANK[nextPlan] ?? 0) : 0;
+        const kind = opts?.moveDevice
+          ? 'moved'
+          : previousRank > 0 && nextRank > previousRank
+            ? 'upgraded'
+            : 'activated';
         toast.success(
           opts?.moveDevice ? 'License moved' : 'License activated',
           'All plan features unlocked on this workstation.'
         );
         setToken('');
         setMovePrompt(null);
+        if (statusModalsEnabled) {
+          setPaymentStatus({
+            kind,
+            plan: nextPlan && nextPlan !== 'free' ? nextPlan : undefined,
+            seats: updated?.seats,
+            expiresAt: updated?.expiresAt ?? undefined
+          });
+        }
       } else {
         if (result.canMove) {
           setMovePrompt(result.error ?? 'Device mismatch');
@@ -168,17 +221,68 @@ export default function PricingPage() {
   }
 
   const handleBuy = (planId: PlanId) => {
-    void trackEvent('purchase_started', { planId, interval });
+    const planRank = PLAN_RANK[planId] ?? 0;
+    if (isPaidActive && planRank <= activeRank) return;
+    if (checkoutBusyPlan) return;
+    const plan = PLANS.find((p) => p.id === planId);
+    const planName = plan?.name ?? planId;
+    const amountInr = plan
+      ? interval === 'annual'
+        ? plan.annualPrice
+        : plan.monthlyPrice
+      : undefined;
     const url = getPaymentUrl(planId, interval);
     if (url) {
-      window.open(url, '_blank', 'noopener,noreferrer');
-      toast.info(
-        'Opening Razorpay checkout',
-        'Complete payment in the new tab. Your license key will be issued for offline activation.'
+      guardOnlineAction(
+        {
+          actionLabel: `${isPaidActive ? 'Upgrade' : 'Purchase'} ${planName} via Razorpay`,
+          customNote:
+            'Online payment requires an active internet connection. Already received a signed license key? Paste it below to activate completely offline.',
+          showOfflineKeyHint: true,
+          onOpenOfflineKey: focusLicenseInput
+        },
+        () => {
+          void trackEvent('purchase_started', { plan: planId, interval });
+          if (authConfigured && !accountSession && promptSignInPlan !== planId) {
+            setPromptSignInPlan(planId);
+            document.getElementById('account-checkout-card')?.scrollIntoView({ behavior: 'smooth' });
+            return;
+          }
+          setCheckoutBusyPlan(planId);
+          window.open(url, '_blank', 'noopener,noreferrer');
+          if (statusModalsEnabled) {
+            setPaymentStatus({
+              kind: 'checkout_opened',
+              plan: planId,
+              amountInr,
+              onPasteKey: focusLicenseInput
+            });
+          }
+          toast.info(
+            'Opening Razorpay checkout',
+            'Complete payment in the new tab. Return here to auto-activate or paste your offline license key.'
+          );
+          window.setTimeout(() => setCheckoutBusyPlan(null), 2500);
+        }
       );
     } else {
-      const plan = PLANS.find((p) => p.id === planId);
-      window.open(getWhatsAppBuyUrl(plan?.name, interval), '_blank', 'noopener,noreferrer');
+      const supportUrl = getWhatsAppBuyUrl(plan?.name, interval);
+      const openSupport = () => {
+        void trackEvent('purchase_started', { plan: planId, interval, channel: 'whatsapp' });
+        window.open(supportUrl, '_blank', 'noopener,noreferrer');
+      };
+      if (supportUrl.startsWith('https://')) {
+        guardOnlineAction(
+          {
+            actionLabel: `Open checkout support for ${planName}`,
+            showOfflineKeyHint: true,
+            onOpenOfflineKey: focusLicenseInput
+          },
+          openSupport
+        );
+      } else {
+        openSupport();
+      }
     }
   };
 
@@ -201,7 +305,7 @@ export default function PricingPage() {
           <EmptyState
             icon={ShieldCheck}
             title="No paid license active"
-            description={`You are currently running on the Free Tier (${FREE_TIER_LIMITS.labelsPerDay} labels & ${FREE_TIER_LIMITS.videosPerDay} watermarked proof videos per day, plus 1 sample ClaimRadar preview & 1 trial Claim Kit). Choose a plan below to unlock unlimited recordings, white-label picklists, and automated claim deadline radar — or enter a license key if you have already purchased one.`}
+            description={`You are currently running on the Free Tier (unlimited standard label cropping & ${FREE_TIER_LIMITS.videosPerDay} watermarked proof videos per day, plus 1 sample ClaimRadar preview & 1 trial Claim Kit). Choose a plan below to unlock unlimited recordings, Pro Pack cropping, white-label picklists, and automated claim deadline radar — or enter a license key if you have already purchased one.`}
             primaryAction={{
               label: 'Enter license key',
               onClick: () => {
@@ -267,9 +371,9 @@ export default function PricingPage() {
                   <AlertTriangle className="h-4 w-4 shrink-0 text-warn-400" />
                   <span>
                     <strong>expired, features limited:</strong> Your paid license and 3-day grace
-                    period have expired. Daily quotas have reverted to the Free tier (
-                    {FREE_TIER_LIMITS.labelsPerDay} labels &amp; {FREE_TIER_LIMITS.videosPerDay}{' '}
-                    videos/day). Pro tools remain locked until renewed.
+                    period have expired. Daily quotas have reverted to the Free tier (unlimited
+                    standard labels &amp; {FREE_TIER_LIMITS.videosPerDay} videos/day). Pro tools
+                    remain locked until renewed.
                   </span>
                 </div>
               )}
@@ -379,7 +483,7 @@ export default function PricingPage() {
             </span>
           ) : (
             <span>
-              {isSubscriptionsUnlocked(0)
+              {subscriptionsUnlocked
                 ? 'Recurring monthly payment via UPI Autopay · Cancel anytime with 1 click'
                 : '30-day pass · renew anytime'}
             </span>
@@ -387,10 +491,29 @@ export default function PricingPage() {
         </div>
       </div>
 
+      {isPaidActive && (
+        <div
+          className="flex items-start gap-2.5 rounded-xl border border-proof-500/35 bg-proof-500/10 px-4 py-3 text-xs text-proof-200"
+          data-testid="pricing-no-double-pay-notice"
+        >
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-proof-400" aria-hidden="true" />
+          <span>
+            {activeRank >= PLAN_RANK.warehouse
+              ? t('tier.highestPlanDesc')
+              : t('tier.noDoublePayNotice', {
+                  current: currentPlan?.name ?? license.plan
+                })}
+          </span>
+        </div>
+      )}
+
       {/* Plans Grid */}
       <div id="plans-grid" className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         {PLANS.map((plan) => {
-          const owned = license.plan === plan.id && !license.demo;
+          const planRank = PLAN_RANK[plan.id] ?? 0;
+          const owned = isPaidActive && license.plan === plan.id;
+          const alreadyIncluded = isPaidActive && activeRank > planRank;
+          const isLockedOut = owned || alreadyIncluded;
           const displayPrice = interval === 'annual' ? plan.annualPrice : plan.monthlyPrice;
           const monthlyEquiv =
             interval === 'annual' ? Math.round(plan.annualPrice / 12) : plan.monthlyPrice;
@@ -398,20 +521,32 @@ export default function PricingPage() {
           return (
             <Card
               key={plan.id}
-              hover
-              glow={plan.best}
+              hover={!isLockedOut}
+              glow={!isLockedOut && plan.best}
+              data-testid={`pricing-plan-card-${plan.id}`}
               className={cn(
-                'relative flex flex-col p-6',
-                plan.best ? 'border-proof-500/60 bg-ink-850/80' : 'border-line'
+                'relative flex flex-col p-6 transition-opacity',
+                isLockedOut
+                  ? 'opacity-65 saturate-50 border-line/60 bg-ink-900/50'
+                  : plan.best
+                    ? 'border-proof-500/60 bg-ink-850/80'
+                    : 'border-line'
               )}
             >
-              {plan.tag && (
+              {(owned || alreadyIncluded || plan.tag) && (
                 <div className="absolute -top-3 left-1/2 -translate-x-1/2">
                   <Badge
-                    tone="proof"
-                    className="border-proof-400/60 bg-proof-500/30 px-3 py-1 text-[11px] font-bold"
+                    tone={owned ? 'proof' : alreadyIncluded ? 'outline' : 'proof'}
+                    className={cn(
+                      'px-3 py-1 text-[11px] font-bold',
+                      !alreadyIncluded && 'border-proof-400/60 bg-proof-500/30'
+                    )}
                   >
-                    {plan.tag}
+                    {owned
+                      ? t('tier.currentBadge')
+                      : alreadyIncluded
+                        ? t('tier.alreadyPurchasedBadge')
+                        : plan.tag}
                   </Badge>
                 </div>
               )}
@@ -485,7 +620,17 @@ export default function PricingPage() {
                   disabled
                   icon={BadgeCheck}
                 >
-                  Current plan active
+                  {t('tier.currentActive')}
+                </Button>
+              ) : alreadyIncluded ? (
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  className="mt-6 w-full"
+                  disabled
+                  icon={Check}
+                >
+                  {t('tier.alreadyIncluded')}
                 </Button>
               ) : getPaymentUrl(plan.id, interval) ? (
                 <Button
@@ -493,19 +638,48 @@ export default function PricingPage() {
                   size="lg"
                   className="mt-6 w-full"
                   icon={ExternalLink}
+                  loading={checkoutBusyPlan === plan.id}
+                  disabled={Boolean(checkoutBusyPlan)}
                   onClick={() => handleBuy(plan.id)}
                 >
-                  Buy {plan.name}
+                  {isPaidActive
+                    ? t('tier.upgradeTo', { plan: plan.name })
+                    : t('tier.buyPlan', { plan: plan.name })}
                 </Button>
               ) : (
                 <a
                   href={getWhatsAppBuyUrl(plan.name, interval)}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={(e) => {
+                    const supportUrl = getWhatsAppBuyUrl(plan.name, interval);
+                    if (supportUrl.startsWith('https://')) {
+                      const allowed = guardOnlineAction(
+                        {
+                          actionLabel: `Open checkout support for ${plan.name}`,
+                          showOfflineKeyHint: true,
+                          onOpenOfflineKey: focusLicenseInput
+                        },
+                        () => {
+                          void trackEvent('purchase_started', {
+                            plan: plan.id,
+                            interval,
+                            channel: 'whatsapp'
+                          });
+                          window.open(supportUrl, '_blank', 'noopener,noreferrer');
+                        }
+                      );
+                      if (!allowed) {
+                        e.preventDefault();
+                        return;
+                      }
+                    }
+                    void trackEvent('purchase_started', { plan: plan.id, interval, channel: 'whatsapp' });
+                  }}
                   className={cn(
                     'mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-all',
                     plan.best
-                      ? 'bg-proof-600 text-white shadow-sm hover:bg-proof-500'
+                      ? 'bg-proof-500 text-on-accent shadow-sm hover:bg-proof-600'
                       : 'border border-line-bright bg-ink-800 text-slate-200 hover:bg-ink-750 hover:text-white'
                   )}
                 >
@@ -570,6 +744,53 @@ export default function PricingPage() {
           </table>
         </div>
       </Card>
+
+      {/* Optional Paid Account Sign-In & Auto-Activation (hidden when Supabase env unset) */}
+      {authConfigured && (
+        <div id="account-checkout-card">
+          <Card className="p-5">
+            <AccountPanel
+              variant="checkout"
+              onSessionChange={(s) => {
+                setAccountSession(s);
+                if (s) setPromptSignInPlan(null);
+              }}
+            />
+            {promptSignInPlan && !accountSession && (
+              <div className="mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-line pt-3">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={ExternalLink}
+                  onClick={() => {
+                    const url = getPaymentUrl(promptSignInPlan, interval);
+                    if (!url) return;
+                    guardOnlineAction(
+                      {
+                        actionLabel: 'Continue to Razorpay checkout',
+                        showOfflineKeyHint: true,
+                        onOpenOfflineKey: focusLicenseInput
+                      },
+                      () => {
+                        window.open(url, '_blank', 'noopener,noreferrer');
+                        if (statusModalsEnabled) {
+                          setPaymentStatus({
+                            kind: 'checkout_opened',
+                            plan: promptSignInPlan,
+                            onPasteKey: focusLicenseInput
+                          });
+                        }
+                      }
+                    );
+                  }}
+                >
+                  {t('account.continueWithoutSignIn')}
+                </Button>
+              </div>
+            )}
+          </Card>
+        </div>
+      )}
 
       {/* Token activation card */}
       <Card className="p-5">
@@ -638,6 +859,10 @@ export default function PricingPage() {
           </div>
         </div>
       </Card>
+      <PaymentStatusModal
+        state={paymentStatus}
+        onClose={() => setPaymentStatus(null)}
+      />
     </div>
   );
 }

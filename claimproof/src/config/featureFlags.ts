@@ -103,6 +103,14 @@ export interface FeatureFlags {
   claimRadarFreePreview: boolean;
   /** Silent 24h privacy-preserving license status sync ({ jti, deviceFingerprintHash, appVersion } only). */
   licenseSync: boolean;
+  /** Optional Paid Account Login (Supabase Email 6-digit OTP + Google OAuth) & self-serve seat management. */
+  paidAccountLogin: boolean;
+  /** Strict tier locking, lower-tier graying out, double-payment guard, and upgrade-only CTAs. */
+  tierUpgradeGuard: boolean;
+  /** Plain-language modal explaining online-only actions when disconnected while local tools stay usable. */
+  offlineActionModal: boolean;
+  /** Persistent modals for payment/checkout opened, activation success, failure, pending, and return URLs. */
+  paymentStatusModals: boolean;
 }
 
 export const DEFAULT_FEATURE_FLAGS: FeatureFlags = {
@@ -153,7 +161,11 @@ export const DEFAULT_FEATURE_FLAGS: FeatureFlags = {
   rtoPincodeWatchlist: true,
   returnRestockQueue: true,
   claimRadarFreePreview: true,
-  licenseSync: true
+  licenseSync: true,
+  paidAccountLogin: true,
+  tierUpgradeGuard: true,
+  offlineActionModal: true,
+  paymentStatusModals: true
 };
 
 const STORAGE_PREFIX = 'saboot_flag_';

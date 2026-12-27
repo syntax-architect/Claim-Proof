@@ -92,9 +92,13 @@ export function MaskedValue({
   };
 
   const handleCopy = async () => {
-    await navigator.clipboard?.writeText(value);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 2500);
+    try {
+      await navigator.clipboard?.writeText(value);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2500);
+    } catch {
+      // Clipboard write may be denied in restricted browser contexts
+    }
   };
 
   return (

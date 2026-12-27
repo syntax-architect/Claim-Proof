@@ -148,7 +148,8 @@ describe('PaywallModal Component', () => {
     });
 
     it('State B: when VITE_PAYMENT_LINK is NOT set, hides payment button and displays "Contact support to buy" with WhatsApp link', async () => {
-      // Simulate VITE_PAYMENT_LINK is unset
+      // Simulate VITE_PAYMENT_LINK is unset and a real support WhatsApp number is configured
+      vi.stubEnv('VITE_SUPPORT_WHATSAPP_NUMBER', '919900112233');
       vi.spyOn(plans, 'getPaymentUrl').mockReturnValue(null);
 
       const { container } = renderPaywall();
@@ -265,5 +266,61 @@ describe('PaywallModal Component', () => {
       rules: { region: { enabled: false } }
     });
     expect(results).toHaveNoViolations();
+  });
+
+  describe('Double-Payment Prevention & Payment Status Modals', () => {
+    it('disables current and lower tiers when user is on ClaimRadar Pro and only allows upgrading to Warehouse', () => {
+      vi.spyOn(licenseService, 'useLicense').mockReturnValue({
+        plan: 'claimradar',
+        seats: 1,
+        deviceFingerprint: 'test-fp',
+        boundDevices: ['test-fp'],
+        demo: false,
+        expiresAt: Date.now() + 86_400_000 * 30
+      } as ReturnType<typeof licenseService.useLicense>);
+      vi.spyOn(plans, 'getPaymentUrl').mockReturnValue('https://rzp.io/l/test_upgrade');
+
+      renderPaywall();
+
+      expect(screen.getByTestId('paywall-no-double-pay-notice')).toBeDefined();
+      const starterCard = screen.getByTestId('paywall-plan-card-starter') as HTMLButtonElement;
+      const claimradarCard = screen.getByTestId('paywall-plan-card-claimradar') as HTMLButtonElement;
+      const warehouseCard = screen.getByTestId('paywall-plan-card-warehouse') as HTMLButtonElement;
+
+      expect(starterCard.disabled).toBe(true);
+      expect(claimradarCard.disabled).toBe(true);
+      expect(warehouseCard.disabled).toBe(false);
+      expect(screen.getByText(/Already included in your plan/i)).toBeDefined();
+      expect(screen.getByText(/Current plan active/i)).toBeDefined();
+      expect(
+        screen.getByRole('button', { name: /Upgrade to Warehouse 3-Table Pack via Razorpay/i })
+      ).toBeDefined();
+    });
+
+    it('hides Buy button completely when user is on the highest Warehouse tier', () => {
+      vi.spyOn(licenseService, 'useLicense').mockReturnValue({
+        plan: 'warehouse',
+        seats: 3,
+        deviceFingerprint: 'test-fp',
+        boundDevices: ['test-fp'],
+        demo: false,
+        expiresAt: Date.now() + 86_400_000 * 30
+      } as ReturnType<typeof licenseService.useLicense>);
+      vi.spyOn(plans, 'getPaymentUrl').mockReturnValue('https://rzp.io/l/test_upgrade');
+
+      renderPaywall();
+
+      expect(screen.getByText(/You're on our highest plan/i)).toBeDefined();
+      expect(screen.queryByRole('button', { name: /via Razorpay/i })).toBeNull();
+      expect((screen.getByTestId('paywall-plan-card-starter') as HTMLButtonElement).disabled).toBe(
+        true
+      );
+      expect(
+        (screen.getByTestId('paywall-plan-card-claimradar') as HTMLButtonElement).disabled
+      ).toBe(true);
+      expect(
+        (screen.getByTestId('paywall-plan-card-warehouse') as HTMLButtonElement).disabled
+      ).toBe(true);
+    });
   });
 });

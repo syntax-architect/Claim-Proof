@@ -44,3 +44,7 @@ export function usePaywall(): PaywallContextValue {
   if (!ctx) throw new Error('usePaywall must be used within <PaywallProvider>');
   return ctx;
 }
+
+export function useOptionalPaywall(): PaywallContextValue | null {
+  return useContext(PaywallContext);
+}

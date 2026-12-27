@@ -93,7 +93,7 @@ describe('Static Landing Page & SEO Assets Verification', () => {
     it('renders the Free vs Paid comparison with exact values from src/config/plans.ts', () => {
       // Free plan
       expect(html).toContain('Free Forever');
-      expect(html).toContain('15 label crops');
+      expect(html).toContain('basic label cropping');
       expect(html).toContain('5 AWB videos');
 
       // Paid plans from PLANS config

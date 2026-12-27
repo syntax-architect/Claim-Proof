@@ -64,7 +64,12 @@ export function AuditLogView({ entries }: { entries: AuditLogEntry[] }) {
       </div>
 
       <div className="divide-y divide-[#E8E2D4]/10">
-        {filtered.map((entry) => (
+        {filtered.length === 0 ? (
+          <div className="px-5 py-8 text-center text-xs text-[#8F8B82]">
+            No audit log entries match your filter.
+          </div>
+        ) : (
+          filtered.map((entry) => (
           <div key={entry.id} className="space-y-2 p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
@@ -122,7 +127,8 @@ export function AuditLogView({ entries }: { entries: AuditLogEntry[] }) {
               </div>
             </div>
           </div>
-        ))}
+          ))
+        )}
       </div>
     </div>
   );

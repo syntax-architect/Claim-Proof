@@ -37,34 +37,23 @@ describe('quota engine', () => {
   });
 
   describe('Free tier daily limits', () => {
-    it('enforces free label cropping quota (15/day)', async () => {
-      // Initial state: 0 used
+    it('allows unlimited free standard label cropping (limit: null)', async () => {
+      // Initial state: 0 used, unlimited
+      expect(FREE_LABELS_PER_DAY).toBeNull();
       const initial = await checkLabelQuota(5);
       expect(initial.allowed).toBe(true);
       expect(initial.used).toBe(0);
-      expect(initial.limit).toBe(FREE_LABELS_PER_DAY);
-      expect(FREE_LABELS_PER_DAY).toBe(15);
+      expect(initial.limit).toBeNull();
 
-      // Crop 12 labels
-      await addLabelsCropped(12);
+      // Crop 120 labels — still allowed on Free
+      await addLabelsCropped(120);
       const usage1 = await getTodayUsage();
-      expect(usage1.labelsCropped).toBe(12);
+      expect(usage1.labelsCropped).toBe(120);
 
-      // 3 more allowed (12 + 3 = 15 <= 15)
-      const check1 = await checkLabelQuota(3);
+      const check1 = await checkLabelQuota(50);
       expect(check1.allowed).toBe(true);
-      expect(check1.used).toBe(12);
-
-      // 4 more denied (12 + 4 = 16 > 15)
-      const check2 = await checkLabelQuota(4);
-      expect(check2.allowed).toBe(false);
-      expect(check2.used).toBe(12);
-
-      // Add 3 to hit exactly 15
-      await addLabelsCropped(3);
-      const check3 = await checkLabelQuota(1);
-      expect(check3.allowed).toBe(false);
-      expect(check3.used).toBe(15);
+      expect(check1.used).toBe(120);
+      expect(check1.limit).toBeNull();
     });
 
     it('enforces free AWB video recording quota (5/day) and increments on consumption', async () => {
@@ -105,7 +94,7 @@ describe('quota engine', () => {
       expect(usageDay1.awbsRecorded).toBe(2);
 
       const checkDay1 = await checkLabelQuota(1);
-      expect(checkDay1.allowed).toBe(false);
+      expect(checkDay1.allowed).toBe(true);
 
       // Advance by 30 minutes to 2026-11-01 00:15:00 IST -> 18:45:00 UTC
       vi.setSystemTime(new Date('2026-10-31T18:45:00Z'));
@@ -116,7 +105,7 @@ describe('quota engine', () => {
       expect(usageDay2.awbsRecorded).toBe(0);
 
       // Quota is fresh on new IST day
-      const checkDay2 = await checkLabelQuota(FREE_LABELS_PER_DAY);
+      const checkDay2 = await checkLabelQuota(100);
       expect(checkDay2.allowed).toBe(true);
       expect(checkDay2.used).toBe(0);
 

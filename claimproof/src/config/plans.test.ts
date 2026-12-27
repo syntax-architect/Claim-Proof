@@ -151,6 +151,12 @@ describe('src/config/plans.ts — Single Price List & Configurable Pricing', () 
       expect(getPaymentUrl('starter', 'annual', env)).toBe('https://rzp.io/l/legacy_starter');
       expect(getPaymentUrl('claimradar', 'annual', env)).toBe('https://rzp.io/l/legacy_url');
     });
+
+    it('rejects non-HTTPS payment URLs such as javascript: or http:', () => {
+      expect(getPaymentUrl('starter', 'annual', { VITE_PAYMENT_LINK: 'javascript:alert(1)' })).toBeNull();
+      expect(getPaymentUrl('starter', 'annual', { VITE_PAYMENT_LINK: 'http://rzp.io/l/insecure' })).toBeNull();
+      expect(getPaymentUrl('starter', 'annual', { VITE_PAYMENT_LINK: 'not a url' })).toBeNull();
+    });
   });
 
   describe('Official Razorpay Documentation Citations', () => {

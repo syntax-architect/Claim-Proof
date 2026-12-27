@@ -47,11 +47,20 @@ export const RecordingTimerHud = memo(function RecordingTimerHud({
   const mm = String(Math.floor(elapsed / 60)).padStart(2, '0');
   const ss = String(elapsed % 60).padStart(2, '0');
   const estimatedBytes = elapsed * RECORDER_CONFIG.bytesPerSecond;
-  const estimatedMB = (estimatedBytes / (1024 * 1024)).toFixed(1);
-  const isOverTarget = Number(estimatedMB) > targetSizeMB;
+  const estimatedMBNum = estimatedBytes / (1024 * 1024);
+  const estimatedMB = estimatedMBNum.toFixed(1);
+  const isApproachingTarget = estimatedMBNum >= targetSizeMB * 0.85 && estimatedMBNum <= targetSizeMB;
+  const isOverTarget = estimatedMBNum > targetSizeMB;
 
   return (
-    <div className="flex h-11 min-w-0 flex-1 flex-wrap items-center gap-3 rounded-xl border border-danger-500/40 bg-danger-500/5 px-4">
+    <div
+      className={cn(
+        'flex min-h-11 min-w-0 flex-1 flex-wrap items-center gap-2 rounded-xl border px-3 py-1.5 sm:gap-3 sm:px-4',
+        isOverTarget || isApproachingTarget
+          ? 'border-warn-500/50 bg-warn-500/10'
+          : 'border-danger-500/40 bg-danger-500/5'
+      )}
+    >
       <span className="flex items-center gap-1.5 font-mono text-sm font-bold text-danger-400">
         <span className="h-2.5 w-2.5 animate-rec-pulse rounded-full bg-danger-500" />
         REC {mm}:{ss}
@@ -60,10 +69,11 @@ export const RecordingTimerHud = memo(function RecordingTimerHud({
       <span
         className={cn(
           'font-mono text-xs',
-          isOverTarget ? 'font-semibold text-warn-400' : 'text-slate-400'
+          isOverTarget || isApproachingTarget ? 'font-semibold text-warn-400' : 'text-slate-400'
         )}
       >
         ~{estimatedMB} MB / Target: &lt;{targetSizeMB} MB
+        {isOverTarget ? ' · Over limit (original kept safe)' : isApproachingTarget ? ' · Approaching limit' : ''}
       </span>
     </div>
   );

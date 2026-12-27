@@ -42,6 +42,8 @@ const KNOWN_SPA_ROUTES = new Set([
   'terms',
   'refund',
   'support',
+  'scanner-test',
+  'pair',
   'not-found',
   '404'
 ]);

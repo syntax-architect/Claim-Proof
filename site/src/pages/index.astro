@@ -2,6 +2,8 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { PLANS } from '@claimproof/config/plans';
 
+const formatInr = (amount: number) => new Intl.NumberFormat('en-IN').format(amount);
+
 const title = "SABOOT — Shipping Proof Studio for Indian Sellers";
 const description = "Local-first shipping proof studio and 4x6 label cropper for Meesho, Flipkart, and Amazon India sellers with uncut barcode video proof.";
 
@@ -18,8 +20,8 @@ const workflowSteps = [
   },
   {
     step: "03",
-    title: "Match Returns & Win Dispute Claims",
-    desc: "Track marketplace dispute deadlines (72h Meesho [needs verification], 14d Flipkart [needs verification]). Match outbound parcel against return unboxing in 1 click."
+    title: "Match Returns & Prepare Dispute Dossiers",
+    desc: "Track configurable marketplace dispute deadlines (Amazon SAFE-T 15 days verified; confirm other deadlines in your seller panel). Match outbound parcel against return unboxing in 1 click."
   }
 ];
 ---
@@ -196,7 +198,7 @@ const workflowSteps = [
           <ul class="feature-list">
             <li>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
-              <span>Live deadline countdowns (72h Meesho [needs verification], 14d Flipkart [needs verification])</span>
+              <span>Configurable deadline countdowns (Amazon SAFE-T 15d verified; confirm others in your seller panel)</span>
             </li>
             <li>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
@@ -245,12 +247,12 @@ const workflowSteps = [
             </p>
 
             <div class="plan-price">
-              ₹{plan.annualPrice}
+              ₹{formatInr(plan.annualPrice)}
               <span style="font-size: 0.9rem; font-weight: 500; color: var(--color-text-muted);">/ year</span>
-              <span class="plan-strike">₹{plan.annualStrike}</span>
+              <span class="plan-strike">₹{formatInr(plan.annualStrike)}</span>
             </div>
             <div class="plan-daily">
-              Just ₹{plan.dailyAnnualCost}/day ({plan.annualSavingsPercent}% annual savings)
+              Just ₹{formatInr(plan.dailyAnnualCost)}/day ({plan.annualSavingsPercent}% annual savings)
             </div>
 
             <ul class="plan-features">
@@ -282,7 +284,7 @@ const workflowSteps = [
         Ready to Protect Your Dispatch Pipeline?
       </h2>
       <p style="color: var(--color-text-muted); max-width: 600px; margin: 0 auto 2rem;">
-        No credit card required. Free tier includes up to 15 cropped labels and 5 video proofs daily.
+        No credit card required. Free tier includes unlimited standard label cropping and 5 watermarked video proofs daily.
       </p>
       <a href="https://app.saboot.in" class="btn btn-primary" target="_blank" rel="noopener noreferrer">
         Launch SABOOT Station Free

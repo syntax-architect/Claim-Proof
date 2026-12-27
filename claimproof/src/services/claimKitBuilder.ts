@@ -15,7 +15,14 @@
 
 import { db } from '../db/schema';
 import { t } from '../lib/i18n';
-import { vaultSubPath, videoFileName } from '../lib/vaultPaths';
+import {
+  resolveRecordingVideoFileName,
+  sanitizeAwb,
+  vaultSubPath,
+  videoExtForMime,
+  videoFileName
+} from '../lib/vaultPaths';
+import { claimDeadlineFor } from '../lib/claimRules';
 import { ZipBuilder } from '../lib/zipBuilder';
 import { generateClaimSummaryPdf } from './claimSummaryPdf';
 import { findDispatchEvidence, findReturnEvidence, generateDisputeText } from './claimEngine';
@@ -24,7 +31,11 @@ import { generateSideBySideComparisonPng } from './sideBySideExporter';
 import { generateBsaSection63DraftPdf } from './bsaSection63Pdf';
 import { generateOrderPackedCardPng } from './orderPackedCard';
 import { isFeatureEnabled } from '../config/featureFlags';
-import { FREE_CLAIM_KIT_TRIAL_LIMIT, getClaimKitTrialUsed } from '../lib/quota';
+import {
+  consumeClaimKitTrial,
+  FREE_CLAIM_KIT_TRIAL_LIMIT,
+  getClaimKitTrialUsed
+} from '../lib/quota';
 import { assertPlanFeature, getLicenseState } from './licenseService';
 import {
   extractKeyFrames,
@@ -93,10 +104,18 @@ export async function getRecordingVideoBlob(rec: RecordingMeta): Promise<Blob | 
       for (const segment of vaultSubPath(rec.type, rec.startedAt, rec.awb).split('/')) {
         dir = await dir.getDirectoryHandle(segment, { create: false });
       }
-      const fHandle = await dir.getFileHandle(videoFileName(rec.awb, rec.videoMime), {
-        create: false
-      });
-      return await fHandle.getFile();
+      const primaryName = resolveRecordingVideoFileName(rec);
+      const legacyName = videoFileName(rec.awb, rec.videoMime);
+      try {
+        const fHandle = await dir.getFileHandle(primaryName, { create: false });
+        return await fHandle.getFile();
+      } catch {
+        if (legacyName !== primaryName) {
+          const legacyHandle = await dir.getFileHandle(legacyName, { create: false });
+          return await legacyHandle.getFile();
+        }
+        throw new Error('video not found');
+      }
     }
   } catch {
     /* disk vault read unavailable */
@@ -158,12 +177,14 @@ async function writeKitToFolder(
     }
   }
 
+  const safeAwb = sanitizeAwb(awb);
   const { dirHandle: kitDir, folderName } = await getUniqueKitDirectoryHandle(
     parent,
-    `ClaimKit_${awb}`
+    `ClaimKit_${safeAwb}`
   );
   const filesWritten: string[] = [];
   let totalBytes = 0;
+  let activeWritable: FileSystemWritableFileStream | null = null;
 
   try {
     for (let i = 0; i < files.length; i++) {
@@ -182,6 +203,7 @@ async function writeKitToFolder(
       const fileName = segments[segments.length - 1];
       const fileHandle = await currentDir.getFileHandle(fileName, { create: true });
       const writable = await fileHandle.createWritable();
+      activeWritable = writable;
 
       let byteCount = 0;
       if (typeof file.data === 'string') {
@@ -196,6 +218,7 @@ async function writeKitToFolder(
         byteCount = file.data.size;
       }
       await writable.close();
+      activeWritable = null;
 
       filesWritten.push(file.path);
       totalBytes += byteCount;
@@ -206,6 +229,10 @@ async function writeKitToFolder(
 
     return { folderName, filesWritten, totalBytes };
   } catch (err) {
+    if (activeWritable) {
+      await activeWritable.abort?.().catch(() => undefined);
+      activeWritable = null;
+    }
     // Atomic rollback: remove the incomplete directory to prevent partial files
     try {
       if (parent.removeEntry) {
@@ -274,6 +301,7 @@ export async function createClaimKit(options: ClaimKitOptions): Promise<ClaimKit
     signal
   } = options;
 
+  const safeAwb = sanitizeAwb(awb);
   const warnings: string[] = [];
   const formatInfo = getPreferredVideoFormat();
 
@@ -281,12 +309,16 @@ export async function createClaimKit(options: ClaimKitOptions): Promise<ClaimKit
     throw new Error(t('claimKit.error.cancelled'));
   }
 
-  // Dual-layer license gate: Free tier gets 1 trial Claim Kit; unlimited kits require ClaimRadar Pro+.
+  // Dual-layer license gate: Free tier gets 1 trial Claim Kit (sample AWB excluded);
+  // unlimited kits require ClaimRadar Pro+. Trial slot is consumed only AFTER success.
   const license = await getLicenseState();
+  const isSampleAwb = awb === 'SAMPLE-MEESHO-0001';
   if (license.plan === 'free') {
-    const trialUsed = await getClaimKitTrialUsed();
-    if (trialUsed >= FREE_CLAIM_KIT_TRIAL_LIMIT) {
-      await assertPlanFeature('claimKitUnlimited');
+    if (!isSampleAwb) {
+      const trialUsed = await getClaimKitTrialUsed();
+      if (trialUsed >= FREE_CLAIM_KIT_TRIAL_LIMIT) {
+        await assertPlanFeature('claimKitUnlimited');
+      }
     }
   } else {
     await assertPlanFeature('claimKitUnlimited');
@@ -322,17 +354,19 @@ export async function createClaimKit(options: ClaimKitOptions): Promise<ClaimKit
   }
 
   // Fallback synthetic claim if none exists in queue
+  const fallbackMarketplace = dispatchRec?.marketplace ?? 'Unknown';
+  const fallbackReturnScanAt = returnRec?.startedAt ?? Date.now();
   const effectiveClaim: ClaimItem = claim ?? {
     awb,
     orderId: dispatchRec?.orderId ?? 'UNKNOWN',
-    marketplace: dispatchRec?.marketplace ?? 'Unknown',
+    marketplace: fallbackMarketplace,
     courier: (dispatchRec?.courier ?? 'Other') as CourierPartner,
     sku: dispatchRec?.sku ?? 'Item',
     qty: dispatchRec?.qty ?? 1,
     flagReason: 'Wrong/Swapped item',
     notes: 'Claim kit generated from evidence records',
-    returnScanAt: returnRec?.startedAt ?? Date.now(),
-    deadlineAt: Date.now() + 72 * 3600 * 1000,
+    returnScanAt: fallbackReturnScanAt,
+    deadlineAt: claimDeadlineFor(fallbackMarketplace, fallbackReturnScanAt),
     status: 'prepared',
     disputeText: ''
   };
@@ -406,12 +440,21 @@ export async function createClaimKit(options: ClaimKitOptions): Promise<ClaimKit
   });
 
   const files: KitFileEntry[] = [];
-  const ext = formatInfo.format === 'mp4' ? 'mp4' : 'webm';
+  const dispatchExt = processedDispatchBlob
+    ? videoExtForMime(processedDispatchBlob.type || dispatchRec?.videoMime || formatInfo.mime)
+    : formatInfo.format === 'mp4'
+      ? 'mp4'
+      : 'webm';
+  const returnExt = processedReturnBlob
+    ? videoExtForMime(processedReturnBlob.type || returnRec?.videoMime || formatInfo.mime)
+    : formatInfo.format === 'mp4'
+      ? 'mp4'
+      : 'webm';
 
   // Add Dispatch Video
   if (processedDispatchBlob) {
     files.push({
-      path: `Dispatch_Video_${awb}.${ext}`,
+      path: `Dispatch_Video_${safeAwb}.${dispatchExt}`,
       data: processedDispatchBlob
     });
 
@@ -430,7 +473,7 @@ export async function createClaimKit(options: ClaimKitOptions): Promise<ClaimKit
   // Add Return Video (if available)
   if (processedReturnBlob) {
     files.push({
-      path: `Return_Video_${awb}.${ext}`,
+      path: `Return_Video_${safeAwb}.${returnExt}`,
       data: processedReturnBlob
     });
 
@@ -512,20 +555,20 @@ export async function createClaimKit(options: ClaimKitOptions): Promise<ClaimKit
   });
 
   files.push({
-    path: `Claim_Summary_${awb}.pdf`,
+    path: `Claim_Summary_${safeAwb}.pdf`,
     data: pdfBytes
   });
 
   // Add Dispute Text file
   files.push({
-    path: `Dispute_Letter_${awb}.txt`,
+    path: `Dispute_Letter_${safeAwb}.txt`,
     data: disputeText
   });
 
   // Add portable offline SHA-256 Verification Certificate(s)
   if (verificationCerts.length > 0) {
     files.push({
-      path: `Verification_Cert_${awb}.json`,
+      path: `Verification_Cert_${safeAwb}.json`,
       data: JSON.stringify(
         verificationCerts.length === 1 ? verificationCerts[0] : { schemaVersion: 1, awb, certificates: verificationCerts },
         null,
@@ -552,7 +595,7 @@ export async function createClaimKit(options: ClaimKitOptions): Promise<ClaimKit
       });
       if (comparisonPng) {
         files.push({
-          path: `SideBySide_Comparison_${awb}.png`,
+          path: `SideBySide_Comparison_${safeAwb}.png`,
           data: comparisonPng
         });
       }
@@ -567,8 +610,8 @@ export async function createClaimKit(options: ClaimKitOptions): Promise<ClaimKit
       const primaryRec = dispatchRec ?? returnRec;
       const primaryHash = dispatchSha256 || returnSha256;
       const primaryFile = dispatchSha256
-        ? `Dispatch_Video_${awb}.${ext}`
-        : `Return_Video_${awb}.${ext}`;
+        ? `Dispatch_Video_${safeAwb}.${dispatchExt}`
+        : `Return_Video_${safeAwb}.${returnExt}`;
       const primaryBytes = dispatchSha256
         ? (processedDispatchBlob?.size ?? primaryRec?.videoBytes ?? 0)
         : (processedReturnBlob?.size ?? primaryRec?.videoBytes ?? 0);
@@ -584,7 +627,7 @@ export async function createClaimKit(options: ClaimKitOptions): Promise<ClaimKit
         prevHash: dispatchRec?.prevHash || returnRec?.prevHash || undefined
       });
       files.push({
-        path: `BSA_Section63_Draft_${awb}.pdf`,
+        path: `BSA_Section63_Draft_${safeAwb}.pdf`,
         data: bsaBytes
       });
     } catch {
@@ -602,7 +645,7 @@ export async function createClaimKit(options: ClaimKitOptions): Promise<ClaimKit
       });
       if (packedCard) {
         files.push({
-          path: `Order_Packed_Card_${awb}.png`,
+          path: `Order_Packed_Card_${safeAwb}.png`,
           data: packedCard
         });
       }
@@ -661,7 +704,7 @@ export async function createClaimKit(options: ClaimKitOptions): Promise<ClaimKit
     try {
       await db.claims.update(effectiveClaim.id, {
         claimKitGeneratedAt: Date.now(),
-        claimKitPath: finalFolderName ?? `ClaimKit_${awb}.zip`,
+        claimKitPath: finalFolderName ?? `ClaimKit_${safeAwb}.zip`,
         status:
           effectiveClaim.status === 'not_filed' || effectiveClaim.status === 'pending'
             ? 'prepared'
@@ -670,6 +713,11 @@ export async function createClaimKit(options: ClaimKitOptions): Promise<ClaimKit
     } catch {
       /* non-fatal DB update */
     }
+  }
+
+  // Consume Free-tier Claim Kit trial ONLY after export succeeds so cancelled/failed kits never burn it
+  if (license.plan === 'free' && !isSampleAwb) {
+    await consumeClaimKitTrial().catch(() => undefined);
   }
 
   onProgress?.({

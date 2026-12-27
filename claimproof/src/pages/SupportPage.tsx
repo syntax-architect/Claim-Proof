@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Camera,
@@ -18,43 +18,68 @@ import {
 import { BRAND } from '../config/brand';
 import { Card, PageHeader, Button, Badge, useToast } from '../components/ui';
 import type { Route } from '../lib/router';
-import { SUPPORT_CONFIG } from '../config/support';
+import { getSupportContactUrl, getSupportWhatsAppNumber, SUPPORT_CONFIG } from '../config/support';
 import { getFormattedDiagnosticString } from '../lib/diagnostics';
+import { useI18n } from '../lib/i18n';
+import { useOfflineAction } from '../providers/OfflineActionProvider';
 
 export default function SupportPage({ navigate }: { navigate: (r: Route) => void }) {
   const toast = useToast();
+  const { t } = useI18n();
+  const { guardOnlineAction } = useOfflineAction();
   const [diagnosticText, setDiagnosticText] = useState<string>('Generating diagnostic report...');
   const [copied, setCopied] = useState(false);
   const [copying, setCopying] = useState(false);
+  const copiedTimerRef = useRef<number | null>(null);
+  const mountedRef = useRef(true);
 
   useEffect(() => {
-    void getFormattedDiagnosticString().then(setDiagnosticText);
+    mountedRef.current = true;
+    void getFormattedDiagnosticString().then((text) => {
+      if (mountedRef.current) setDiagnosticText(text);
+    });
+    return () => {
+      mountedRef.current = false;
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+        copiedTimerRef.current = null;
+      }
+    };
   }, []);
 
   async function handleCopyDiagnostics() {
     setCopying(true);
     try {
       const text = await getFormattedDiagnosticString();
+      if (!mountedRef.current) return;
       setDiagnosticText(text);
       if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(text);
       }
+      if (!mountedRef.current) return;
       setCopied(true);
       toast.success(
         'Diagnostic info copied',
         'Workstation technical specs copied to clipboard. Zero personal data included.'
       );
-      setTimeout(() => setCopied(false), 2500);
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+      copiedTimerRef.current = window.setTimeout(() => {
+        if (mountedRef.current) setCopied(false);
+      }, 2500);
     } catch {
       toast.warn(
         'Unable to auto-copy',
         'Please select and copy the technical report from the box below.'
       );
     } finally {
-      setCopying(false);
+      if (mountedRef.current) setCopying(false);
     }
   }
 
+  const whatsappNumber = getSupportWhatsAppNumber();
+  const whatsappUrl = getSupportContactUrl();
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -96,35 +121,60 @@ export default function SupportPage({ navigate }: { navigate: (r: Route) => void
           </p>
 
           <div className="space-y-1 text-xs text-slate-400 font-mono">
+            {whatsappNumber && (
+              <div>
+                Number: <span className="text-white">{whatsappNumber}</span>
+              </div>
+            )}
             <div>
-              Number: <span className="text-white">{SUPPORT_CONFIG.whatsappNumber}</span>{' '}
-              <span className="text-[10px] text-warn-400 font-sans">[needs verification]</span>
+              Hours: <span className="text-slate-300">{SUPPORT_CONFIG.hours}</span>
             </div>
             <div>
-              Hours: <span className="text-slate-300">{SUPPORT_CONFIG.hours}</span>{' '}
-              <span className="text-[10px] text-warn-400 font-sans">[needs verification]</span>
+              Location: <span className="text-slate-300">{SUPPORT_CONFIG.location}</span>
             </div>
             <div>
-              Response: <span className="text-slate-300">{SUPPORT_CONFIG.responseTime}</span>{' '}
-              <span className="text-[10px] text-warn-400 font-sans">[needs verification]</span>
+              Response: <span className="text-slate-300">{SUPPORT_CONFIG.responseTime}</span>
             </div>
           </div>
 
           <a
-            href={SUPPORT_CONFIG.whatsappUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex w-full"
+            href={whatsappUrl}
+            target={whatsappNumber ? '_blank' : undefined}
+            rel={whatsappNumber ? 'noopener noreferrer' : undefined}
+            onClick={(e) => {
+              if (!whatsappUrl.startsWith('https://')) return;
+              let reopened = false;
+              const allowed = guardOnlineAction(
+                {
+                  actionLabel: 'WhatsApp Support',
+                  customNote: `Reconnect to Wi-Fi or mobile data to chat on WhatsApp. While offline, you can email ${SUPPORT_CONFIG.email} (your mail app can save a draft) or copy your diagnostic report below.`,
+                  fallbackAction: {
+                    label: t('offline.copyInstead'),
+                    onClick: () => {
+                      void handleCopyDiagnostics();
+                    }
+                  }
+                },
+                () => {
+                  if (reopened) {
+                    window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
+                  }
+                }
+              );
+              reopened = true;
+              if (!allowed) {
+                e.preventDefault();
+              }
+            }}
+            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-proof-500 px-4 text-sm font-semibold text-on-accent shadow-sm transition-colors hover:bg-proof-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-proof-400"
           >
-            <Button
-              variant="primary"
-              size="md"
-              icon={MessageSquare}
-              iconRight={ExternalLink}
-              className="w-full"
-            >
-              Chat on WhatsApp
-            </Button>
+            {whatsappNumber ? (
+              <MessageSquare className="h-4 w-4 shrink-0" aria-hidden="true" />
+            ) : (
+              <Mail className="h-4 w-4 shrink-0" aria-hidden="true" />
+            )}
+            <span>{whatsappNumber ? 'Chat on WhatsApp' : 'Email Support Desk'}</span>
+            {whatsappNumber && <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />}
           </a>
         </Card>
 
@@ -162,10 +212,12 @@ export default function SupportPage({ navigate }: { navigate: (r: Route) => void
             </div>
           </div>
 
-          <a href={SUPPORT_CONFIG.url} className="inline-flex w-full">
-            <Button variant="secondary" size="md" icon={Mail} className="w-full">
-              Send Support Email
-            </Button>
+          <a
+            href={SUPPORT_CONFIG.url}
+            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-line-bright bg-ink-800 px-4 text-sm font-semibold text-slate-200 transition-colors hover:bg-ink-750 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-proof-400"
+          >
+            <Mail className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Send Support Email</span>
           </a>
         </Card>
       </div>
@@ -300,8 +352,7 @@ export default function SupportPage({ navigate }: { navigate: (r: Route) => void
           Support covers {BRAND.name} software installation, PWA updates, barcode scanning
           configuration, and label cropping settings. {BRAND.name} support does not represent
           marketplace customer care and cannot directly modify or resolve seller panel disputes on
-          Meesho, Flipkart, Amazon, Myntra, or AJIO{' '}
-          <span className="font-mono text-warn-400">[NEEDS LEGAL REVIEW]</span>.
+          Meesho, Flipkart, Amazon, Myntra, or AJIO.
         </p>
       </Card>
     </div>

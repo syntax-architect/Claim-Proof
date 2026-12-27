@@ -9,9 +9,19 @@
  */
 
 import type { BillingInterval, LicensePlan, PlanFeature, PlanId } from '../types';
+import { MARKETPLACE_CLAIM_WINDOWS } from './claimWindows';
+
+function formatVerifiedDeadlineSummary(): string {
+  const amazon = MARKETPLACE_CLAIM_WINDOWS.Amazon;
+  const amazonDays = Math.round(amazon.hours / 24);
+  if (amazon.verified) {
+    return `Configurable claim deadline radar (Amazon SAFE-T ${amazonDays}d verified ${amazon.lastVerified}; confirm others in seller panel)`;
+  }
+  return 'Configurable claim deadline radar (confirm active deadlines in your seller panel)';
+}
 
 export const FREE_TIER_LIMITS = {
-  labelsPerDay: 15,
+  labelsPerDay: null as number | null,
   videosPerDay: 5,
   sampleClaimPreviews: 1,
   trialClaimKits: 1
@@ -72,7 +82,7 @@ export const FEATURE_REQUIRED_PLAN: Record<PlanFeature, PlanId> = {
 };
 
 export const FEATURE_LABELS: Record<PlanFeature, string> = {
-  unlimitedLabels: 'Unlimited label cropping',
+  unlimitedLabels: 'SmartLabel Pro tools (batch sorting, custom thermal size & invoice retention)',
   unlimitedRecording: 'Unlimited HD proof videos',
   smartLabelProPack: 'SmartLabel Pro Pack (custom thermal size, invoice retention, duplicate guard)',
   whiteLabelManifests: 'Clean white-label manifests',
@@ -194,7 +204,7 @@ export function buildPlans(
     {
       id: 'starter',
       name: 'Starter Station',
-      tagline: 'Unlimited label cropping & barcode packing videos for 1 workstation',
+      tagline: 'SmartLabel Pro tools & unlimited barcode packing videos for 1 workstation',
       monthlyPrice: starterMonthly,
       annualPrice: starterAnnual,
       annualStrike: starterStrike,
@@ -205,7 +215,7 @@ export function buildPlans(
           : 0,
       seats: 1,
       features: [
-        'Unlimited 4×6 / 4×4 label cropping & sorting',
+        'SmartLabel Pro: custom thermal sizes, invoice retention & duplicate guard',
         'Unlimited uncut AWB packing & unboxing videos',
         'Burnt-in IST live timestamp watermark',
         'Warehouse picklists & handover manifests',
@@ -230,7 +240,7 @@ export function buildPlans(
       features: [
         'Everything in Starter Station',
         'Auto 4-photo evidence collage (T+0.5, 3, 6, 9s)',
-        '72-hr / 14-day / 30-day claim deadline radar',
+        formatVerifiedDeadlineSummary(),
         'Dispatch-to-return side-by-side evidence matcher',
         '1-click auto-generated dispute text for Meesho, Flipkart & Amazon'
       ]
@@ -251,8 +261,8 @@ export function buildPlans(
       features: [
         'Everything in ClaimRadar Pro',
         '3 simultaneous PC licenses for packing tables',
-        'Phone-as-scanner companion seats',
-        'Shared central vault folder support',
+        'Phone-as-scanner companion seats (online Wi-Fi pairing)',
+        'Save videos to a shared LAN/NAS folder (independent local PC indexes)',
         'Priority 1-on-1 WhatsApp dispute support'
       ]
     }
@@ -306,6 +316,12 @@ export function getPaymentUrl(
   const clean = (val?: string) => {
     const trimmed = val?.trim();
     if (!trimmed || isPlaceholderPaymentUrl(trimmed)) return null;
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol !== 'https:') return null;
+    } catch {
+      return null;
+    }
     return trimmed;
   };
 

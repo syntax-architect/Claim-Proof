@@ -6,6 +6,7 @@ import {
   Eye,
   FileEdit,
   Languages,
+  Lock,
   RefreshCw,
   Sparkles
 } from 'lucide-react';
@@ -19,6 +20,9 @@ import {
 import { formatIST } from '../../lib/dateUtils';
 import { t } from '../../lib/i18n';
 import { isFeatureEnabled } from '../../config/featureFlags';
+import { FEATURE_LABELS, PLAN_DISPLAY_NAMES } from '../../config/plans';
+import { useOptionalPaywall } from '../../providers/PaywallProvider';
+import { planHasFeature, useLicense } from '../../services/licenseService';
 import {
   buildWhatsAppProofText,
   generateEscalationTemplate,
@@ -114,6 +118,9 @@ export function DisputeMessageStudio({
   onTextChange
 }: DisputeMessageStudioProps) {
   const toast = useToast();
+  const license = useLicense();
+  const paywall = useOptionalPaywall();
+  const canEscalate = planHasFeature(license.plan, 'grievanceEscalation');
   const initialCategory = useMemo(
     () => mapFlagReasonToCategory(claim.flagReason),
     [claim.flagReason]
@@ -458,7 +465,20 @@ export function DisputeMessageStudio({
                 key={lvl}
                 variant="secondary"
                 size="xs"
+                icon={!canEscalate ? Lock : undefined}
                 onClick={() => {
+                  if (!canEscalate) {
+                    const reason = t('tier.lockedFeatureReason', {
+                      feature: FEATURE_LABELS.grievanceEscalation,
+                      plan: PLAN_DISPLAY_NAMES.claimradar
+                    });
+                    if (paywall) {
+                      paywall.openPaywall({ plan: 'claimradar', reason, scope: 'claimRadar' });
+                    } else {
+                      toast.warn(reason);
+                    }
+                    return;
+                  }
                   const text = generateEscalationTemplate(lvl, language, {
                     claim,
                     dispatchRec,

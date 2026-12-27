@@ -16,8 +16,8 @@ export const BRAND = {
   domain: 'saboot.in',
   websiteUrl: 'https://saboot.in',
   supportEmail: 'support@saboot.in',
-  whatsapp: '+919876543210',
-  whatsappUrl: 'https://wa.me/919876543210',
+  operatingHours: 'Monday – Saturday, 9:30 AM – 7:30 PM IST',
+  operatingLocation: 'West Bengal, India',
 
   // Offline license issuer tokens
   licenseIssuer: 'https://saboot.in',
@@ -71,7 +71,6 @@ export const name = BRAND.name;
 export const shortName = BRAND.shortName;
 export const domain = BRAND.domain;
 export const supportEmail = BRAND.supportEmail;
-export const whatsapp = BRAND.whatsapp;
 export const tagline = BRAND.tagline;
 export const burnedInVideoHeaderPrefix = BRAND.burnedInVideoHeaderPrefix;
 export const videoHeaderPrefix = BRAND.videoHeaderPrefix;

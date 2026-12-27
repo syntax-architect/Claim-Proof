@@ -2,13 +2,17 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { PLANS, getPaymentUrl } from '@claimproof/config/plans';
 
+const formatInr = (amount: number) => new Intl.NumberFormat('en-IN').format(amount);
+const starterPlan = PLANS.find((p) => p.id === 'starter') ?? PLANS[0];
+const proPlan = PLANS.find((p) => p.id === 'claimradar') ?? PLANS[1];
+
 const title = "Pricing & Plans — SABOOT Suite";
-const description = "Transparent, hardware-bound offline licensing for Indian marketplace sellers. Free tier available. Starter Station ₹2,499/yr, ClaimRadar Pro ₹4,499/yr.";
+const description = `Transparent, hardware-bound offline licensing for Indian marketplace sellers. Free tier available. ${starterPlan.name} ₹${formatInr(starterPlan.annualPrice)}/yr, ${proPlan.name} ₹${formatInr(proPlan.annualPrice)}/yr.`;
 
 const comparisonData = [
   {
     feature: 'Label cropping & sorting',
-    free: '15 / day',
+    free: 'Unlimited (standard)',
     starter: 'Unlimited',
     pro: 'Unlimited',
     warehouse: 'Unlimited'
@@ -45,8 +49,8 @@ const comparisonData = [
     feature: 'Marketplace claim deadline radar',
     free: '—',
     starter: '—',
-    pro: '✓ (72h / 14d / 15d)',
-    warehouse: '✓ (72h / 14d / 15d)'
+    pro: '✓ (Amazon 15d verified; editable per panel)',
+    warehouse: '✓ (Amazon 15d verified; editable per panel)'
   },
   {
     feature: 'Return matcher + dispute dossier generator',
@@ -103,17 +107,17 @@ const comparisonData = [
           </p>
 
           <div class="plan-price">
-            ₹{plan.annualPrice}
+            ₹{formatInr(plan.annualPrice)}
             <span style="font-size: 0.9rem; font-weight: 500; color: var(--color-text-muted);">/ year</span>
-            <span class="plan-strike">₹{plan.annualStrike}</span>
+            <span class="plan-strike">₹{formatInr(plan.annualStrike)}</span>
           </div>
 
           <div class="plan-daily">
-            Just ₹{plan.dailyAnnualCost}/day ({plan.annualSavingsPercent}% annual savings)
+            Just ₹{formatInr(plan.dailyAnnualCost)}/day ({plan.annualSavingsPercent}% annual savings)
           </div>
 
           <div style="font-size: 0.85rem; color: var(--color-text-subtle); margin-bottom: 1.25rem;">
-            Or ₹{plan.monthlyPrice}/month billed monthly
+            Or ₹{formatInr(plan.monthlyPrice)} for a 30-day pass (no auto-debit)
           </div>
 
           <ul class="plan-features">
@@ -126,7 +130,7 @@ const comparisonData = [
           </ul>
 
           <a
-            href={getPaymentUrl(plan.id) || 'https://app.saboot.in/#pricing'}
+            href={getPaymentUrl(plan.id) || 'https://app.saboot.in/#/pricing'}
             class={`btn ${plan.best ? 'btn-primary' : 'btn-secondary'}`}
             target="_blank"
             rel="noopener noreferrer"
@@ -142,7 +146,7 @@ const comparisonData = [
     <div style="background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 12px; padding: 1.75rem; text-align: center; max-width: 720px; margin: 0 auto 4rem;">
       <h3 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 0.5rem;">Need to Test First? Use the Free Tier</h3>
       <p style="color: var(--color-text-muted); font-size: 0.95rem; margin-bottom: 1.25rem;">
-        Process up to 15 cropped shipping labels and record up to 5 AWB videos per day without spending a single rupee. No credit card required.
+        Crop unlimited standard shipping labels (4×6, 4×4, 4-per-A4) and record up to 5 watermarked AWB videos per day without spending a single rupee. No credit card required.
       </p>
       <a href="https://app.saboot.in" class="btn btn-secondary" target="_blank" rel="noopener noreferrer">
         Launch Free Tier

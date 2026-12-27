@@ -1685,8 +1685,8 @@
     },
     {
       "key": "pricing.planFreeDesc",
-      "en": "Basic label cropping and 10 video recordings per day. Ideal for new sellers starting out.",
-      "hi": "बुनियादी लेबल क्रॉपिंग और प्रतिदिन 10 वीडियो रिकॉर्डिंग। नए विक्रेताओं के लिए आदर्श।",
+      "en": "Unlimited basic label cropping and 5 video recordings per day. Ideal for new sellers starting out.",
+      "hi": "असीमित बुनियादी लेबल क्रॉपिंग और प्रतिदिन 5 वीडियो रिकॉर्डिंग। नए विक्रेताओं के लिए आदर्श।",
       "status": "needs-review",
       "reviewedBy": null,
       "domain": "pricing"
@@ -1725,8 +1725,8 @@
     },
     {
       "key": "pricing.planProPrice",
-      "en": "₹799 / month",
-      "hi": "₹799 / माह",
+      "en": "₹599 / month",
+      "hi": "₹599 / माह",
       "status": "needs-review",
       "reviewedBy": null,
       "domain": "pricing"
@@ -1749,8 +1749,8 @@
     },
     {
       "key": "pricing.planWarehousePrice",
-      "en": "₹1,499 / month",
-      "hi": "₹1,499 / माह",
+      "en": "₹1,199 / month",
+      "hi": "₹1,199 / माह",
       "status": "needs-review",
       "reviewedBy": null,
       "domain": "pricing"
@@ -3487,6 +3487,22 @@
       "key": "recorder.pip.connected",
       "en": "Dual-camera PiP active",
       "hi": "ड्यूल-कैमरा PiP सक्रिय",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "recorder"
+    },
+    {
+      "key": "recorder.pip.refreshLabel",
+      "en": "Refresh camera list (detect phone webcams)",
+      "hi": "कैमरा सूची रीफ़्रेश करें (फ़ोन वेबकैम खोजें)",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "recorder"
+    },
+    {
+      "key": "recorder.pip.refreshed",
+      "en": "Detected {count} camera(s)",
+      "hi": "{count} कैमरा मिले",
       "status": "needs-review",
       "reviewedBy": null,
       "domain": "recorder"
@@ -6165,11 +6181,91 @@
     },
     {
       "key": "settings.data.backupExportedBody",
-      "en": "All metadata (no media) as JSON.",
-      "hi": "सभी मेटाडेटा (बिना मीडिया) JSON के रूप में।",
+      "en": "All 13 local database tables (no video files) saved as JSON.",
+      "hi": "सभी 13 स्थानीय डेटाबेस तालिकाएँ (बिना वीडियो फ़ाइलें) JSON के रूप में सहेजी गईं।",
       "status": "needs-review",
       "reviewedBy": null,
       "domain": "settings"
+    },
+    {
+      "key": "settings.data.restoreJson",
+      "en": "Restore Backup",
+      "hi": "बैकअप रीस्टोर करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.data.noVideoNote",
+      "en": "This backup saves your order index, claims, and ledger records — NOT your video files. Always keep a copy of your local Vault folder.",
+      "hi": "यह बैकअप केवल आपके ऑर्डर इंडेक्स, क्लेम और लेज़र रिकॉर्ड सहेजता है — वीडियो फ़ाइलें नहीं। अपने स्थानीय वॉल्ट फ़ोल्डर की हमेशा अलग कॉपी रखें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.data.restorePreviewTitle",
+      "en": "Backup preview ({total} records)",
+      "hi": "बैकअप पूर्वावलोकन ({total} रिकॉर्ड)",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.data.restoreConfirm",
+      "en": "Confirm Merge Restore",
+      "hi": "मर्ज रीस्टोर की पुष्टि करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.data.restoreCancel",
+      "en": "Cancel",
+      "hi": "रद्द करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.data.restoreSuccess",
+      "en": "Backup restored safely",
+      "hi": "बैकअप सुरक्षित रूप से रीस्टोर हुआ",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.data.restoreSuccessBody",
+      "en": "Added {inserted}, updated {updated}, kept {skipped} newer local record(s).",
+      "hi": "{inserted} जोड़े गए, {updated} अपडेट हुए, {skipped} नए स्थानीय रिकॉर्ड सुरक्षित रखे गए।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.data.restoreFailed",
+      "en": "Backup restore failed",
+      "hi": "बैकअप रीस्टोर विफल रहा",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "recorder.lowDisk.title",
+      "en": "Storage is nearly full",
+      "hi": "स्टोरेज लगभग भर गया है",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "recorder"
+    },
+    {
+      "key": "recorder.lowDisk.body",
+      "en": "Storage is nearly full — free disk space or connect an external drive in Settings before recording long clips.",
+      "hi": "स्टोरेज लगभग भर गया है — लंबी क्लिप रिकॉर्ड करने से पहले डिस्क स्पेस खाली करें या सेटिंग्स में बाहरी ड्राइव कनेक्ट करें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "recorder"
     },
     {
       "key": "settings.tour.title",
@@ -6500,6 +6596,54 @@
       "domain": "settings"
     },
     {
+      "key": "settings.report.button",
+      "en": "Send Problem Report",
+      "hi": "समस्या रिपोर्ट भेजें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.report.modalTitle",
+      "en": "Privacy-Safe Problem Report",
+      "hi": "गोपनीयता-सुरक्षित समस्या रिपोर्ट",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.report.modalSub",
+      "en": "Review the exact report below before sending. No AWBs, order IDs, SKUs, customer names, file paths, or videos are included.",
+      "hi": "भेजने से पहले नीचे पूरी रिपोर्ट देख लें। इसमें कोई AWB, ऑर्डर ID, SKU, ग्राहक नाम, फ़ाइल पथ या वीडियो शामिल नहीं है।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.report.openWhatsApp",
+      "en": "Open in WhatsApp",
+      "hi": "WhatsApp में खोलें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.report.openEmail",
+      "en": "Open in Email",
+      "hi": "ईमेल में खोलें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.report.close",
+      "en": "Close",
+      "hi": "बंद करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
       "key": "license.revokedNotice",
       "en": "Your paid license was refunded or revoked, so this workstation has switched to the Free plan. Contact support if you think this is a mistake.",
       "hi": "आपका पेड लाइसेंस रिफंड या रद्द कर दिया गया है, इसलिए यह कंप्यूटर फ्री प्लान पर आ गया है। यदि यह गलती है तो सहायता से संपर्क करें।",
@@ -6650,6 +6794,766 @@
       "status": "needs-review",
       "reviewedBy": null,
       "domain": "dbRecovery"
+    },
+    {
+      "key": "account.sectionTitle",
+      "en": "Account & Bound PCs",
+      "hi": "अकाउंट और जुड़े हुए PC",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "account"
+    },
+    {
+      "key": "account.sectionSub",
+      "en": "Optional sign-in to auto-activate your paid license and manage PC seats. Free tools need no login.",
+      "hi": "पेड लाइसेंस ऑटो-एक्टिवेट करने और PC सीट मैनेज करने के लिए वैकल्पिक लॉगिन। फ्री टूल्स बिना लॉगिन चलते हैं।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "account"
+    },
+    {
+      "key": "account.privacyNote",
+      "en": "Only your email, license status, and hashed PC seat IDs sync. Videos, labels, AWBs, orders, and buyer data never leave this PC.",
+      "hi": "केवल आपका ईमेल, लाइसेंस स्थिति और हैश किए गए PC सीट ID सिंक होते हैं। वीडियो, लेबल, AWB, ऑर्डर और खरीदार डेटा कभी इस PC से बाहर नहीं जाते।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "account"
+    },
+    {
+      "key": "account.signInHeading",
+      "en": "Sign in to link your license (Email OTP / Google)",
+      "hi": "अपना लाइसेंस जोड़ने के लिए साइन इन करें (Email OTP / Google)",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "account"
+    },
+    {
+      "key": "account.signInSub",
+      "en": "Signing in links your Razorpay purchase automatically — zero copy-paste.",
+      "hi": "साइन इन करने से आपकी Razorpay खरीद अपने-आप आपके अकाउंट से जुड़ जाती है।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "account"
+    },
+    {
+      "key": "account.emailPlaceholder",
+      "en": "you@yourstore.in",
+      "hi": "you@yourstore.in",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "account"
+    },
+    {
+      "key": "account.sendCode",
+      "en": "Send 6-digit code",
+      "hi": "6-अंक का कोड भेजें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "account"
+    },
+    {
+      "key": "account.codePlaceholder",
+      "en": "Enter 6-digit code",
+      "hi": "6-अंक का कोड दर्ज करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "account"
+    },
+    {
+      "key": "account.verifyCode",
+      "en": "Verify & Sign In",
+      "hi": "सत्यापित करें व साइन इन करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "account"
+    },
+    {
+      "key": "account.changeEmail",
+      "en": "Change email",
+      "hi": "ईमेल बदलें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "account"
+    },
+    {
+      "key": "account.continueGoogle",
+      "en": "Continue with Google",
+      "hi": "Google से जारी रखें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "account"
+    },
+    {
+      "key": "account.codeSent",
+      "en": "6-digit sign-in code sent to your email.",
+      "hi": "आपके ईमेल पर 6-अंक का साइन-इन कोड भेज दिया गया है।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "account"
+    },
+    {
+      "key": "account.signedInAs",
+      "en": "Signed in as {email}",
+      "hi": "{email} के रूप में साइन इन",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "account"
+    },
+    {
+      "key": "account.syncNow",
+      "en": "Sync License Now",
+      "hi": "लाइसेंस अभी सिंक करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "account"
+    },
+    {
+      "key": "account.ivePaidActivate",
+      "en": "I've Paid — Activate Automatically",
+      "hi": "मैंने भुगतान कर दिया — ऑटोमैटिक एक्टिवेट करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "account"
+    },
+    {
+      "key": "account.noPaidLicense",
+      "en": "No active paid license found for this email yet.",
+      "hi": "इस ईमेल के लिए अभी कोई सक्रिय पेड लाइसेंस नहीं मिला।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "account"
+    },
+    {
+      "key": "account.activatedAuto",
+      "en": "License activated automatically on this PC!",
+      "hi": "इस PC पर लाइसेंस अपने-आप एक्टिवेट हो गया!",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "account"
+    },
+    {
+      "key": "account.seatsUsed",
+      "en": "{used} / {total} PCs",
+      "hi": "{used} / {total} PC",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "account"
+    },
+    {
+      "key": "account.removePc",
+      "en": "Remove PC",
+      "hi": "PC हटाएँ",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "account"
+    },
+    {
+      "key": "account.pcRemoved",
+      "en": "PC removed from license. That seat is now free.",
+      "hi": "PC लाइसेंस से हटा दिया गया। यह सीट अब खाली है।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "account"
+    },
+    {
+      "key": "account.signOut",
+      "en": "Sign Out",
+      "hi": "साइन आउट",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "account"
+    },
+    {
+      "key": "account.signOutNote",
+      "en": "Signing out never deletes local Vault videos or records.",
+      "hi": "साइन आउट करने से लोकल वॉल्ट वीडियो या रिकॉर्ड कभी नहीं हटते।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "account"
+    },
+    {
+      "key": "account.noDevices",
+      "en": "No PCs bound yet.",
+      "hi": "अभी कोई PC जुड़ा नहीं है।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "account"
+    },
+    {
+      "key": "account.pasteKeyAlt",
+      "en": "Already have an offline license key? Paste key below.",
+      "hi": "पहले से ऑफ़लाइन लाइसेंस की है? नीचे पेस्ट करें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "account"
+    },
+    {
+      "key": "account.expiresLabel",
+      "en": "Expires",
+      "hi": "समाप्ति",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "account"
+    },
+    {
+      "key": "account.continueWithoutSignIn",
+      "en": "Continue to Razorpay without sign-in",
+      "hi": "बिना साइन इन किए Razorpay पर जाएँ",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "account"
+    },
+    {
+      "key": "account.err.sendOtp",
+      "en": "Could not send OTP. Check your email address and try again.",
+      "hi": "OTP नहीं भेजा जा सका। अपना ईमेल जांचें और फिर प्रयास करें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "account"
+    },
+    {
+      "key": "account.err.invalidCode",
+      "en": "Invalid or expired code. Enter the latest 6-digit code from your email.",
+      "hi": "गलत या समय-समाप्त कोड। अपने ईमेल का नवीनतम 6-अंक का कोड दर्ज करें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "account"
+    },
+    {
+      "key": "account.err.googleFailed",
+      "en": "Google sign-in failed. Please try again or use Email OTP.",
+      "hi": "Google साइन-इन विफल रहा। कृपया फिर प्रयास करें या ईमेल OTP चुनें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "account"
+    },
+    {
+      "key": "account.err.seatLimit",
+      "en": "All workstation seats are in use. Remove an old PC below and try again.",
+      "hi": "सभी PC सीटें उपयोग में हैं। नीचे कोई पुराना PC हटाएँ और फिर प्रयास करें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "account"
+    },
+    {
+      "key": "account.err.activationFailed",
+      "en": "Activation failed. Try again or paste your offline license key.",
+      "hi": "एक्टिवेशन विफल रहा। फिर प्रयास करें या ऑफ़लाइन लाइसेंस की पेस्ट करें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "account"
+    },
+    {
+      "key": "account.err.removePcFailed",
+      "en": "Could not remove PC. Check your internet connection and try again.",
+      "hi": "PC नहीं हटाया जा सका। इंटरनेट कनेक्शन जांचें और फिर प्रयास करें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "account"
+    },
+    {
+      "key": "tier.currentActive",
+      "en": "Current plan active",
+      "hi": "वर्तमान प्लान सक्रिय है",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "tier"
+    },
+    {
+      "key": "tier.alreadyIncluded",
+      "en": "Already included in your plan",
+      "hi": "आपके प्लान में पहले से शामिल",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "tier"
+    },
+    {
+      "key": "tier.alreadyPurchasedBadge",
+      "en": "INCLUDED",
+      "hi": "शामिल",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "tier"
+    },
+    {
+      "key": "tier.currentBadge",
+      "en": "ACTIVE",
+      "hi": "सक्रिय",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "tier"
+    },
+    {
+      "key": "tier.upgradeTo",
+      "en": "Upgrade to {plan}",
+      "hi": "{plan} में अपग्रेड करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "tier"
+    },
+    {
+      "key": "tier.buyPlan",
+      "en": "Buy {plan}",
+      "hi": "{plan} खरीदें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "tier"
+    },
+    {
+      "key": "tier.buyViaRazorpay",
+      "en": "Buy {plan} via Razorpay",
+      "hi": "Razorpay से {plan} खरीदें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "tier"
+    },
+    {
+      "key": "tier.upgradeViaRazorpay",
+      "en": "Upgrade to {plan} via Razorpay",
+      "hi": "Razorpay से {plan} में अपग्रेड करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "tier"
+    },
+    {
+      "key": "tier.highestPlanTitle",
+      "en": "You're on our highest plan — {plan}",
+      "hi": "आप हमारे सबसे ऊँचे प्लान पर हैं — {plan}",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "tier"
+    },
+    {
+      "key": "tier.highestPlanDesc",
+      "en": "Every SmartLabel, Packing Recorder, ClaimRadar Pro, and Warehouse 3-Table feature is already unlocked on this workstation. No additional payment is needed.",
+      "hi": "SmartLabel, Packing Recorder, ClaimRadar Pro और Warehouse 3-Table के सभी फ़ीचर इस PC पर पहले से अनलॉक हैं। दोबारा भुगतान करने की ज़रूरत नहीं है।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "tier"
+    },
+    {
+      "key": "tier.noDoublePayNotice",
+      "en": "Your current plan ({current}) is already active. Lower tiers and your current plan are locked to prevent accidental double payments.",
+      "hi": "आपका वर्तमान प्लान ({current}) पहले से सक्रिय है। दोहरे भुगतान से बचने के लिए वर्तमान और निचले प्लान लॉक रखे गए हैं।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "tier"
+    },
+    {
+      "key": "tier.lockedBadge",
+      "en": "Locked · {plan}",
+      "hi": "लॉक · {plan}",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "tier"
+    },
+    {
+      "key": "tier.lockedFeatureReason",
+      "en": "{feature} is included on {plan} and higher plans.",
+      "hi": "{feature} सुविधा {plan} और उससे ऊँचे प्लान में शामिल है।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "tier"
+    },
+    {
+      "key": "tier.upgradeButton",
+      "en": "Upgrade to {plan}",
+      "hi": "{plan} में अपग्रेड करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "tier"
+    },
+    {
+      "key": "payment.activatedTitle",
+      "en": "{plan} activated!",
+      "hi": "{plan} एक्टिवेट हो गया!",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "payment"
+    },
+    {
+      "key": "payment.activatedSubtitle",
+      "en": "Your offline license is verified and ready on this workstation.",
+      "hi": "आपका ऑफ़लाइन लाइसेंस सत्यापित हो चुका है और इस PC पर तैयार है।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "payment"
+    },
+    {
+      "key": "payment.movedTitle",
+      "en": "License moved to this PC",
+      "hi": "लाइसेंस इस PC पर स्थानांतरित हो गया",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "payment"
+    },
+    {
+      "key": "payment.movedSubtitle",
+      "en": "Your active plan has been transferred cleanly to this workstation.",
+      "hi": "आपका सक्रिय प्लान सफलतापूर्वक इस PC पर ले आया गया है।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "payment"
+    },
+    {
+      "key": "payment.upgradedTitle",
+      "en": "Upgraded to {plan}!",
+      "hi": "{plan} में अपग्रेड पूरा!",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "payment"
+    },
+    {
+      "key": "payment.upgradedSubtitle",
+      "en": "New higher-tier features are unlocked immediately on this PC.",
+      "hi": "आपके नए ऊँचे प्लान के फ़ीचर तुरंत अनलॉक हो गए हैं।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "payment"
+    },
+    {
+      "key": "payment.detailPlan",
+      "en": "Active plan",
+      "hi": "सक्रिय प्लान",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "payment"
+    },
+    {
+      "key": "payment.detailSeats",
+      "en": "Workstation seats",
+      "hi": "PC सीटें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "payment"
+    },
+    {
+      "key": "payment.detailValidUntil",
+      "en": "Valid until",
+      "hi": "वैधता समाप्त",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "payment"
+    },
+    {
+      "key": "payment.detailPaymentId",
+      "en": "Payment reference",
+      "hi": "भुगतान संदर्भ",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "payment"
+    },
+    {
+      "key": "payment.detailOfflineNote",
+      "en": "Verified locally using an ES256 cryptographic signature. Zero internet needed to keep working.",
+      "hi": "ES256 क्रिप्टोग्राफ़िक हस्ताक्षर से स्थानीय रूप से सत्यापित। काम करने के लिए इंटरनेट ज़रूरी नहीं।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "payment"
+    },
+    {
+      "key": "payment.startWorking",
+      "en": "Start using features",
+      "hi": "फ़ीचर उपयोग शुरू करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "payment"
+    },
+    {
+      "key": "payment.checkoutOpenedTitle",
+      "en": "Checkout opened in a new tab",
+      "hi": "चेकआउट नए टैब में खुला",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "payment"
+    },
+    {
+      "key": "payment.checkoutOpenedSubtitle",
+      "en": "Complete your payment safely there. Avoid clicking Buy again to prevent duplicate charges.",
+      "hi": "नए टैब में सुरक्षित भुगतान पूरा करें। दोहरे शुल्क से बचने के लिए Buy दोबारा न दबाएँ।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "payment"
+    },
+    {
+      "key": "payment.checkoutOpenedBody",
+      "en": "After completing payment for {plan} ({amount}), return to this window. Sign in to auto-activate your license or paste the signed license key sent to your email.",
+      "hi": "{plan} ({amount}) का भुगतान पूरा होने के बाद इस विंडो पर लौटें। ऑटो-एक्टिवेशन के लिए साइन इन करें या ईमेल में आई लाइसेंस की पेस्ट करें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "payment"
+    },
+    {
+      "key": "payment.ivePaidButton",
+      "en": "Paste license key",
+      "hi": "लाइसेंस की पेस्ट करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "payment"
+    },
+    {
+      "key": "payment.doneClose",
+      "en": "Close",
+      "hi": "बंद करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "payment"
+    },
+    {
+      "key": "payment.pendingTitle",
+      "en": "Payment confirmation pending",
+      "hi": "भुगतान की पुष्टि लंबित है",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "payment"
+    },
+    {
+      "key": "payment.pendingSubtitle",
+      "en": "We have not received final confirmation from Razorpay yet. Please do not pay again.",
+      "hi": "Razorpay से अभी अंतिम पुष्टि नहीं मिली है। कृपया दोबारा भुगतान न करें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "payment"
+    },
+    {
+      "key": "payment.pendingBody",
+      "en": "UPI and bank payments sometimes take a few minutes to settle. Once confirmed, your signed offline license key will be emailed to you. If money was deducted, contact support@saboot.in with your payment reference.",
+      "hi": "UPI या बैंक भुगतान को पुष्टि होने में कुछ मिनट लग सकते हैं। पुष्टि होते ही आपकी ऑफ़लाइन लाइसेंस की ईमेल पर भेजी जाएगी। यदि पैसा कट गया है तो support@saboot.in पर लिखें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "payment"
+    },
+    {
+      "key": "payment.failedTitle",
+      "en": "Payment could not be completed",
+      "hi": "भुगतान पूरा नहीं हो सका",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "payment"
+    },
+    {
+      "key": "payment.failedSubtitle",
+      "en": "No plan was changed on this workstation.",
+      "hi": "इस PC के प्लान में कोई बदलाव नहीं किया गया।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "payment"
+    },
+    {
+      "key": "payment.failedBody",
+      "en": "Your payment did not go through or was interrupted. Check your UPI app, card limit, or internet connection and try again. If money was deducted, it usually reverses in 5–7 business days or write to support@saboot.in.",
+      "hi": "भुगतान रुक गया या पूरा नहीं हो सका। अपना UPI ऐप, कार्ड लिमिट या इंटरनेट जांचकर फिर प्रयास करें। राशि कटने पर आम तौर पर 5–7 कार्य दिवस में वापस आ जाती है।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "payment"
+    },
+    {
+      "key": "payment.cancelledTitle",
+      "en": "Checkout cancelled",
+      "hi": "चेकआउट रद्द किया गया",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "payment"
+    },
+    {
+      "key": "payment.cancelledSubtitle",
+      "en": "No charge was initiated from this page.",
+      "hi": "इस पेज से कोई शुल्क शुरू नहीं हुआ है।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "payment"
+    },
+    {
+      "key": "payment.cancelledBody",
+      "en": "You can keep using Free Forever tools offline anytime, or return whenever you are ready to upgrade.",
+      "hi": "आप बिना इंटरनेट के Free Forever टूल उपयोग करना जारी रख सकते हैं, या तैयार होने पर अपग्रेड करें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "payment"
+    },
+    {
+      "key": "payment.returnSuccessTitle",
+      "en": "Payment received — activate your license",
+      "hi": "भुगतान प्राप्त — अपना लाइसेंस एक्टिवेट करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "payment"
+    },
+    {
+      "key": "payment.returnSuccessSubtitle",
+      "en": "Thank you for choosing SABOOT. Complete activation on this workstation below.",
+      "hi": "SABOOT चुनने के लिए धन्यवाद। नीचे इस PC पर एक्टिवेशन पूरा करें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "payment"
+    },
+    {
+      "key": "payment.returnSuccessBody",
+      "en": "Your payment appears successful. Paste the signed offline license key emailed to you (or use Account Sign-In to auto-activate immediately).",
+      "hi": "आपका भुगतान सफल लगता है। ईमेल में मिली साइन की गई ऑफ़लाइन लाइसेंस की पेस्ट करें या अकाउंट साइन-इन से तुरंत एक्टिवेट करें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "payment"
+    },
+    {
+      "key": "payment.retryButton",
+      "en": "Try again",
+      "hi": "पुनः प्रयास करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "payment"
+    },
+    {
+      "key": "payment.contactSupport",
+      "en": "Email support@saboot.in",
+      "hi": "support@saboot.in पर ईमेल करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "payment"
+    },
+    {
+      "key": "payment.viewPlans",
+      "en": "Review plans",
+      "hi": "प्लान देखें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "payment"
+    },
+    {
+      "key": "offline.modalTitle",
+      "en": "Internet connection required",
+      "hi": "इंटरनेट कनेक्शन आवश्यक है",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "offline"
+    },
+    {
+      "key": "offline.modalSubtitle",
+      "en": "You are currently offline. This action needs an active connection.",
+      "hi": "आप अभी ऑफ़लाइन हैं। इस कार्य के लिए सक्रिय इंटरनेट चाहिए।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "offline"
+    },
+    {
+      "key": "offline.actionSummary",
+      "en": "Cannot run \"{action}\" while offline.",
+      "hi": "ऑफ़लाइन रहते हुए \"{action}\" नहीं चलाया जा सकता।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "offline"
+    },
+    {
+      "key": "offline.nextStep",
+      "en": "Reconnect to Wi-Fi or mobile data, then click Check Connection & Retry. Do not worry — none of your local data or videos are affected.",
+      "hi": "Wi-Fi या मोबाइल डेटा से दोबारा जुड़ें, फिर \"कनेक्शन जांचें व पुनः प्रयास करें\" दबाएँ। आपका कोई भी स्थानीय डेटा या वीडियो प्रभावित नहीं है।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "offline"
+    },
+    {
+      "key": "offline.stillWorksTitle",
+      "en": "What still works offline right now",
+      "hi": "जो अभी भी बिना इंटरनेट काम करता है",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "offline"
+    },
+    {
+      "key": "offline.stillWorksLabels",
+      "en": "SmartLabel cropping, sorting & thermal PDF export",
+      "hi": "SmartLabel क्रॉपिंग, सॉर्टिंग और थर्मल PDF एक्सपोर्ट",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "offline"
+    },
+    {
+      "key": "offline.stillWorksRecorder",
+      "en": "AWB packing & return unboxing video recording",
+      "hi": "AWB पैकिंग और रिटर्न अनबॉक्सिंग वीडियो रिकॉर्डिंग",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "offline"
+    },
+    {
+      "key": "offline.stillWorksVault",
+      "en": "Evidence Vault playback, Claim Kits & local searches",
+      "hi": "Evidence Vault प्लेबैक, Claim Kit और लोकल सर्च",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "offline"
+    },
+    {
+      "key": "offline.stillWorksLicense",
+      "en": "Pasting an existing ES256 offline license key",
+      "hi": "मौजूदा ES256 ऑफ़लाइन लाइसेंस की पेस्ट करना",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "offline"
+    },
+    {
+      "key": "offline.retryOnline",
+      "en": "Check connection & retry",
+      "hi": "कनेक्शन जांचें व पुनः प्रयास करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "offline"
+    },
+    {
+      "key": "offline.stillOfflineToast",
+      "en": "Still offline. Please check your Wi-Fi or mobile data and try again.",
+      "hi": "अभी भी ऑफ़लाइन हैं। कृपया Wi-Fi या मोबाइल डेटा जांचें और फिर प्रयास करें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "offline"
+    },
+    {
+      "key": "offline.backOnlineToast",
+      "en": "Back online! Continuing your action now.",
+      "hi": "इंटरनेट वापस आ गया! आपका कार्य आगे बढ़ाया जा रहा है।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "offline"
+    },
+    {
+      "key": "offline.useKeyOffline",
+      "en": "Enter license key offline",
+      "hi": "ऑफ़लाइन लाइसेंस की दर्ज करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "offline"
+    },
+    {
+      "key": "offline.copyInstead",
+      "en": "Copy text offline",
+      "hi": "टेक्स्ट ऑफ़लाइन कॉपी करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "offline"
+    },
+    {
+      "key": "offline.badgeHint",
+      "en": "Offline mode — click to see what works offline",
+      "hi": "ऑफ़लाइन मोड — क्या ऑफ़लाइन चलता है देखने के लिए क्लिक करें",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "offline"
+    },
+    {
+      "key": "offline.accountBanner",
+      "en": "You are offline. Sign-in, license sync, and PC seat removal need internet. Your existing license and local Vault videos continue working normally.",
+      "hi": "आप ऑफ़लाइन हैं। साइन-इन, लाइसेंस सिंक और PC सीट हटाने के लिए इंटरनेट चाहिए। आपका मौजूदा लाइसेंस और लोकल वॉल्ट वीडियो सामान्य रूप से चलते रहेंगे।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "offline"
+    },
+    {
+      "key": "offline.phoneBanner",
+      "en": "You are offline. Live Wi-Fi pairing needs internet, but you can still record videos directly on this phone and download them locally.",
+      "hi": "आप ऑफ़लाइन हैं। लाइव Wi-Fi पेयरिंग के लिए इंटरनेट चाहिए, पर आप इसी फ़ोन पर वीडियो रिकॉर्ड कर के लोकल डाउनलोड कर सकते हैं।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "offline"
     }
   ]
 }

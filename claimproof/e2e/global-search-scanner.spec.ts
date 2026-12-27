@@ -1,5 +1,10 @@
 import { test, expect } from '@playwright/test';
-import { skipOnboardingIfOpen, mintTestLicense, simulateBarcodeScan } from './test-helpers';
+import {
+  skipOnboardingIfOpen,
+  mintTestLicense,
+  setupEphemeralLicenseKey,
+  simulateBarcodeScan
+} from './test-helpers';
 
 test.describe('Global Unified Evidence Search & Barcode Scanner E2E', () => {
   test.beforeEach(async ({ page }) => {
@@ -9,6 +14,7 @@ test.describe('Global Unified Evidence Search & Barcode Scanner E2E', () => {
   test('Ctrl+K opens search dialog and searches by typed AWB displaying unified packing & claim proof', async ({
     page
   }) => {
+    await setupEphemeralLicenseKey(page);
     await page.goto('/#vault');
     await skipOnboardingIfOpen(page);
     const licenseToken = await mintTestLicense('claimradar');
@@ -121,6 +127,7 @@ test.describe('Global Unified Evidence Search & Barcode Scanner E2E', () => {
   });
 
   test('Displays missing video & missing disk file actionable next steps', async ({ page }) => {
+    await setupEphemeralLicenseKey(page);
     await page.goto('/#vault');
     await skipOnboardingIfOpen(page);
 
@@ -189,6 +196,7 @@ test.describe('Global Unified Evidence Search & Barcode Scanner E2E', () => {
   });
 
   test('Paginates large result sets with previous/next controls', async ({ page }) => {
+    await setupEphemeralLicenseKey(page);
     await page.goto('/#vault');
     await skipOnboardingIfOpen(page);
 

@@ -39,7 +39,17 @@ export interface LicenseSyncDbAdapter {
     abuse_flagged?: boolean | null;
   } | null>;
   /**
-   * Optional: upserts the device fingerprint for this `jti` and returns the
+   * Lists distinct active device fingerprints seen for `jti` since `sinceIso`,
+   * ordered oldest-first so legitimate earliest seats stay protected from
+   * overflow seat-lock DoS attempts.
+   */
+  listRecentDevices?(jti: string, sinceIso: string): Promise<string[]>;
+  /**
+   * Registers or refreshes `last_seen_at` for a device fingerprint on `jti`.
+   */
+  registerDevice?(jti: string, deviceFingerprintHash: string, nowIso: string): Promise<void>;
+  /**
+   * Legacy combined helper: upserts the device fingerprint for this `jti` and returns the
    * list of distinct `fingerprint_hash` entries seen within the last 7 days.
    */
   registerAndListRecentDevices?(
@@ -153,7 +163,57 @@ export async function processLicenseSync(
   }
 
   // 3. Key-sharing / piracy radar & strict max_seats enforcement (7-day sliding window)
-  if (dbAdapter.registerAndListRecentDevices) {
+  // Check existing devices BEFORE registering a new fingerprint so unauthorized
+  // overflow attempts can NEVER lock out legitimate seats #1..#maxSeats.
+  if (dbAdapter.listRecentDevices) {
+    const maxSeats = resolveMaxSeats(license);
+    const nowIso = new Date(nowMs).toISOString();
+    const sinceIso = new Date(nowMs - SEVEN_DAYS_MS).toISOString();
+    const existingRaw = await dbAdapter.listRecentDevices(jti, sinceIso);
+    const existing = Array.from(new Set(existingRaw.map((fp) => fp.toLowerCase())));
+    const activeSlots = existing.slice(0, maxSeats);
+
+    if (activeSlots.includes(deviceFingerprintHash)) {
+      if (dbAdapter.registerDevice) {
+        await dbAdapter.registerDevice(jti, deviceFingerprintHash, nowIso);
+      }
+      // Legitimate seat stays valid even if unauthorized devices attempted the key
+    } else if (existing.length < maxSeats) {
+      if (dbAdapter.registerDevice) {
+        await dbAdapter.registerDevice(jti, deviceFingerprintHash, nowIso);
+      }
+    } else {
+      // Unauthorized overflow attempt: record for abuse radar without displacing active slots
+      const isNewOverflow = !existing.includes(deviceFingerprintHash);
+      if (isNewOverflow && dbAdapter.registerDevice) {
+        await dbAdapter.registerDevice(jti, deviceFingerprintHash, nowIso);
+      }
+      const totalDistinct = isNewOverflow ? existing.length + 1 : existing.length;
+      if (totalDistinct > maxSeats + ABUSE_DEVICE_OVERFLOW) {
+        const reason = `Detected ${totalDistinct} distinct devices in 7 days (limit: ${maxSeats})`;
+        if (dbAdapter.flagLicenseAbuse) {
+          await dbAdapter.flagLicenseAbuse(jti, reason, nowIso);
+        }
+        return {
+          httpStatus: 200,
+          body: {
+            status: 'seat_limit_exceeded',
+            maxSeats,
+            abuseFlagged: true,
+            checkedAt
+          }
+        };
+      }
+      return {
+        httpStatus: 200,
+        body: {
+          status: 'seat_limit_exceeded',
+          maxSeats,
+          checkedAt
+        }
+      };
+    }
+  } else if (dbAdapter.registerAndListRecentDevices) {
     const maxSeats = resolveMaxSeats(license);
     const sinceIso = new Date(nowMs - SEVEN_DAYS_MS).toISOString();
     const recentRaw = await dbAdapter.registerAndListRecentDevices(
@@ -162,32 +222,35 @@ export async function processLicenseSync(
       sinceIso
     );
     const uniqueRecent = Array.from(new Set(recentRaw.map((fp) => fp.toLowerCase())));
+    const activeSlots = uniqueRecent.slice(0, maxSeats);
 
-    if (uniqueRecent.length > maxSeats + ABUSE_DEVICE_OVERFLOW) {
-      const reason = `Detected ${uniqueRecent.length} distinct devices in 7 days (limit: ${maxSeats})`;
-      if (dbAdapter.flagLicenseAbuse) {
-        await dbAdapter.flagLicenseAbuse(jti, reason, new Date(nowMs).toISOString());
+    if (!activeSlots.includes(deviceFingerprintHash)) {
+      if (uniqueRecent.length > maxSeats + ABUSE_DEVICE_OVERFLOW) {
+        const reason = `Detected ${uniqueRecent.length} distinct devices in 7 days (limit: ${maxSeats})`;
+        if (dbAdapter.flagLicenseAbuse) {
+          await dbAdapter.flagLicenseAbuse(jti, reason, new Date(nowMs).toISOString());
+        }
+        return {
+          httpStatus: 200,
+          body: {
+            status: 'seat_limit_exceeded',
+            maxSeats,
+            abuseFlagged: true,
+            checkedAt
+          }
+        };
       }
-      return {
-        httpStatus: 200,
-        body: {
-          status: 'seat_limit_exceeded',
-          maxSeats,
-          abuseFlagged: true,
-          checkedAt
-        }
-      };
-    }
 
-    if (uniqueRecent.length > maxSeats) {
-      return {
-        httpStatus: 200,
-        body: {
-          status: 'seat_limit_exceeded',
-          maxSeats,
-          checkedAt
-        }
-      };
+      if (uniqueRecent.length > maxSeats) {
+        return {
+          httpStatus: 200,
+          body: {
+            status: 'seat_limit_exceeded',
+            maxSeats,
+            checkedAt
+          }
+        };
+      }
     }
   }
 

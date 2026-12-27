@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
+  clearCfAccessJwksCache,
   computeMrrArrPaise,
   computeRevenueTrend30dIst,
   handleAdminApiRequest,
@@ -184,6 +185,12 @@ function createInMemoryDb(): {
       const sinceMs = sinceIso ? Date.parse(sinceIso) : 0;
       return payments
         .filter((p) => !sinceMs || Date.parse(p.created_at) >= sinceMs)
+        .slice(0, limit);
+    },
+    async listDevices({ jtis, limit = 5000 } = {}) {
+      const jtiSet = jtis && jtis.length > 0 ? new Set(jtis) : null;
+      return Array.from(devices.values())
+        .filter((d) => !jtiSet || (d.license_jti ? jtiSet.has(d.license_jti) : false))
         .slice(0, limit);
     },
     async listSystemFlags() {
@@ -409,6 +416,7 @@ describe('admin-api security guards & control plane mutations', () => {
     expect(issueRes.status).toBe(201);
     const issued = (await issueRes.json()) as { license: LicenseRow; license_key: string };
     expect(issued.license_key.split('.')).toHaveLength(3);
+    expect(issued.license.token).toBe(issued.license_key);
 
     // Cryptographically verify the ES256 signature with the public key
     const [hB64, pB64, sB64] = issued.license_key.split('.');
@@ -447,6 +455,25 @@ describe('admin-api security guards & control plane mutations', () => {
     const patched = (await patchRes.json()) as { license: LicenseRow; license_key: string };
     expect(patched.license.plan).toBe('warehouse');
     expect(patched.license_key).toBeTruthy();
+    expect(patched.license.token).toBe(patched.license_key);
+
+    // 2b. GET /customers joins licenses and bound devices
+    const custRes = await handleAdminApiRequest(
+      new Request('https://api.saboot.in/admin-api/customers', {
+        method: 'GET',
+        headers: { origin: ALLOWED_ORIGIN, authorization: `Bearer ${aal2Token}` }
+      }),
+      commonOpts
+    );
+    expect(custRes.status).toBe(200);
+    const custBody = (await custRes.json()) as {
+      customers: Array<CustomerRow & { licenses: LicenseRow[]; devices: DeviceRow[] }>;
+    };
+    expect(custBody.customers).toHaveLength(1);
+    expect(custBody.customers[0].licenses.length).toBeGreaterThanOrEqual(2);
+    expect(custBody.customers[0].devices.map((d) => d.id)).toContain('dev-1');
+    // Raw signed JWT tokens must NOT be leaked inside GET /customers list payloads
+    expect(custBody.customers[0].licenses.every((l) => l.token === undefined)).toBe(true);
 
     // 3. Revoke license
     const revRes = await handleAdminApiRequest(
@@ -521,12 +548,53 @@ describe('admin-api security guards & control plane mutations', () => {
     expect(auditLogs[5].after_state?.reconciled).toBe(true);
   });
 
-  it('enforces optional REQUIRE_CF_ACCESS dual-gate header verification', async () => {
+  it('enforces RS256 JWKS signature verification on REQUIRE_CF_ACCESS dual-gate', async () => {
+    clearCfAccessJwksCache();
     const { adapter } = createInMemoryDb();
-    const cfJwt = makeFakeJwt({
-      aud: 'saboot-admin-aud',
-      exp: Math.floor(Date.parse('2027-01-01T00:00:00.000Z') / 1000)
-    });
+
+    const rsaPair = await crypto.subtle.generateKey(
+      {
+        name: 'RSASSA-PKCS1-v1_5',
+        modulusLength: 2048,
+        publicExponent: new Uint8Array([1, 0, 1]),
+        hash: 'SHA-256'
+      },
+      true,
+      ['sign', 'verify']
+    );
+    const rsaPubJwk = await crypto.subtle.exportKey('jwk', rsaPair.publicKey);
+    const cfKid = 'cf-test-kid-1';
+
+    const b64url = (bytes: Uint8Array) => {
+      let s = '';
+      for (const b of bytes) s += String.fromCharCode(b);
+      return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    };
+    const signRs256Jwt = async (payload: Record<string, unknown>, kid = cfKid) => {
+      const enc = new TextEncoder();
+      const h = b64url(enc.encode(JSON.stringify({ alg: 'RS256', typ: 'JWT', kid })));
+      const p = b64url(enc.encode(JSON.stringify(payload)));
+      const sig = await crypto.subtle.sign(
+        { name: 'RSASSA-PKCS1-v1_5' },
+        rsaPair.privateKey,
+        enc.encode(`${h}.${p}`)
+      );
+      return `${h}.${p}.${b64url(new Uint8Array(sig))}`;
+    };
+
+    let jwksFetchCount = 0;
+    const mockJwksFetch: typeof fetch = async (input) => {
+      jwksFetchCount += 1;
+      expect(String(input)).toBe('https://saboot.cloudflareaccess.com/cdn-cgi/access/certs');
+      return new Response(
+        JSON.stringify({
+          keys: [{ ...rsaPubJwk, kid: cfKid, alg: 'RS256', use: 'sig' }]
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    };
+
+    const futureExp = Math.floor(Date.parse('2027-01-01T00:00:00.000Z') / 1000);
     const baseOpts = {
       allowedOrigin: ALLOWED_ORIGIN,
       allowedEmails: [ALLOWED_EMAIL],
@@ -534,9 +602,12 @@ describe('admin-api security guards & control plane mutations', () => {
       db: adapter,
       requireCfAccess: true,
       cfAccessAud: 'saboot-admin-aud',
+      cfAccessTeamDomain: 'saboot.cloudflareaccess.com',
+      cfAccessFetchImpl: mockJwksFetch,
       nowMs: () => Date.parse('2026-12-26T00:00:00.000Z')
     };
 
+    // 1. Missing header -> 403
     const missing = await handleAdminApiRequest(
       new Request('https://api.saboot.in/admin-api/overview', {
         method: 'GET',
@@ -546,34 +617,112 @@ describe('admin-api security guards & control plane mutations', () => {
     );
     expect(missing.status).toBe(403);
 
+    // 2. Missing team domain -> fail closed 403
+    const validCfJwt = await signRs256Jwt({ aud: 'saboot-admin-aud', exp: futureExp });
+    const missingDomain = await handleAdminApiRequest(
+      new Request('https://api.saboot.in/admin-api/overview', {
+        method: 'GET',
+        headers: {
+          origin: ALLOWED_ORIGIN,
+          authorization: `Bearer ${aal2Token}`,
+          'cf-access-jwt-assertion': validCfJwt
+        }
+      }),
+      { ...baseOpts, cfAccessTeamDomain: undefined }
+    );
+    expect(missingDomain.status).toBe(403);
+
+    // 3. Forged/unsigned JWT (even with valid aud & exp) -> 403
+    const forgedJwt = makeFakeJwt({ aud: 'saboot-admin-aud', exp: futureExp });
+    const forged = await handleAdminApiRequest(
+      new Request('https://api.saboot.in/admin-api/overview', {
+        method: 'GET',
+        headers: {
+          origin: ALLOWED_ORIGIN,
+          authorization: `Bearer ${aal2Token}`,
+          'cf-access-jwt-assertion': forgedJwt
+        }
+      }),
+      baseOpts
+    );
+    expect(forged.status).toBe(403);
+
+    // 4. Tampered RS256 payload -> 403
+    const [vh, vp, vs] = validCfJwt.split('.');
+    const tamperedPayload = b64url(
+      new TextEncoder().encode(JSON.stringify({ aud: 'saboot-admin-aud', exp: futureExp + 60 }))
+    );
+    const tampered = await handleAdminApiRequest(
+      new Request('https://api.saboot.in/admin-api/overview', {
+        method: 'GET',
+        headers: {
+          origin: ALLOWED_ORIGIN,
+          authorization: `Bearer ${aal2Token}`,
+          'cf-access-jwt-assertion': `${vh}.${tamperedPayload}.${vs}`
+        }
+      }),
+      baseOpts
+    );
+    expect(tampered.status).toBe(403);
+
+    // 5. Properly signed RS256 JWT with wrong audience -> 403
+    const wrongAudJwt = await signRs256Jwt({ aud: 'other-aud', exp: futureExp });
     const wrongAud = await handleAdminApiRequest(
       new Request('https://api.saboot.in/admin-api/overview', {
         method: 'GET',
         headers: {
           origin: ALLOWED_ORIGIN,
           authorization: `Bearer ${aal2Token}`,
-          'cf-access-jwt-assertion': makeFakeJwt({
-            aud: 'other-aud',
-            exp: Math.floor(Date.parse('2027-01-01T00:00:00.000Z') / 1000)
-          })
+          'cf-access-jwt-assertion': wrongAudJwt
         }
       }),
       baseOpts
     );
     expect(wrongAud.status).toBe(403);
 
+    // 6. Valid RS256 signature, matching aud, unexpired exp -> 200
     const valid = await handleAdminApiRequest(
       new Request('https://api.saboot.in/admin-api/overview', {
         method: 'GET',
         headers: {
           origin: ALLOWED_ORIGIN,
           authorization: `Bearer ${aal2Token}`,
-          'cf-access-jwt-assertion': cfJwt
+          'cf-access-jwt-assertion': validCfJwt
         }
       }),
       baseOpts
     );
     expect(valid.status).toBe(200);
+
+    // 7. Second valid call reuses cached JWKS (1 fetch total)
+    const validCached = await handleAdminApiRequest(
+      new Request('https://api.saboot.in/admin-api/overview', {
+        method: 'GET',
+        headers: {
+          origin: ALLOWED_ORIGIN,
+          authorization: `Bearer ${aal2Token}`,
+          'cf-access-jwt-assertion': validCfJwt
+        }
+      }),
+      baseOpts
+    );
+    expect(validCached.status).toBe(200);
+    expect(jwksFetchCount).toBe(1);
+
+    // 8. Missing CF_ACCESS_AUD fails closed with 403 when requireCfAccess=true
+    const noAud = await handleAdminApiRequest(
+      new Request('https://api.saboot.in/admin-api/overview', {
+        method: 'GET',
+        headers: {
+          origin: ALLOWED_ORIGIN,
+          authorization: `Bearer ${aal2Token}`,
+          'cf-access-jwt-assertion': validCfJwt
+        }
+      }),
+      { ...baseOpts, cfAccessAud: '' }
+    );
+    expect(noAud.status).toBe(403);
+    clearCfAccessJwksCache();
   });
 
   it('rejects unknown fields, out-of-range days/seats, duplicate UTRs, and short revocation reasons', async () => {
@@ -919,5 +1068,112 @@ describe('admin-api security guards & control plane mutations', () => {
     expect(ov.webhookSuccessRatePct).toBe(0);
     expect(ov.revenueTrend30d).toHaveLength(30);
     expect(ov.revenueTrend30d.find((d) => d.date === '2026-12-26')?.amountPaise).toBe(59900);
+  });
+
+  it('strictly validates PATCH /licenses/:jti, extends expired licenses from now, rejects bad reconcile keys, and handles bad URI params', async () => {
+    const { adapter, licenses } = createInMemoryDb();
+    const nowIso = '2026-12-26T00:00:00.000Z';
+    const nowMs = Date.parse(nowIso);
+    const existing = licenses.get('jti-existing')!;
+    licenses.set('jti-existing', {
+      ...existing,
+      expires_at: '2026-12-01T00:00:00.000Z' // expired 25 days ago
+    });
+
+    const commonOpts = {
+      allowedOrigin: ALLOWED_ORIGIN,
+      allowedEmails: [ALLOWED_EMAIL],
+      verifyAuthUser: async () => superAdminUser,
+      db: adapter,
+      signingKeyJwk: privateJwk,
+      kid: 'cp-dev-1',
+      nowMs: () => nowMs
+    };
+
+    // Unknown field on PATCH /licenses/:jti -> 400
+    const badPatchKey = await handleAdminApiRequest(
+      new Request('https://api.saboot.in/admin-api/licenses/jti-existing', {
+        method: 'PATCH',
+        headers: {
+          origin: ALLOWED_ORIGIN,
+          authorization: `Bearer ${aal2Token}`,
+          'content-type': 'application/json'
+        },
+        body: JSON.stringify({ plan: 'starter', unexpected: 1 })
+      }),
+      commonOpts
+    );
+    expect(badPatchKey.status).toBe(400);
+
+    // Invalid status & extend_days -> 400
+    const badStatus = await handleAdminApiRequest(
+      new Request('https://api.saboot.in/admin-api/licenses/jti-existing', {
+        method: 'PATCH',
+        headers: {
+          origin: ALLOWED_ORIGIN,
+          authorization: `Bearer ${aal2Token}`,
+          'content-type': 'application/json'
+        },
+        body: JSON.stringify({ status: 'super_active' })
+      }),
+      commonOpts
+    );
+    expect(badStatus.status).toBe(400);
+
+    const badExtend = await handleAdminApiRequest(
+      new Request('https://api.saboot.in/admin-api/licenses/jti-existing', {
+        method: 'PATCH',
+        headers: {
+          origin: ALLOWED_ORIGIN,
+          authorization: `Bearer ${aal2Token}`,
+          'content-type': 'application/json'
+        },
+        body: JSON.stringify({ extend_days: -10 })
+      }),
+      commonOpts
+    );
+    expect(badExtend.status).toBe(400);
+
+    // Extending an expired license adds days from NOW, not the past expiry
+    const okExtend = await handleAdminApiRequest(
+      new Request('https://api.saboot.in/admin-api/licenses/jti-existing', {
+        method: 'PATCH',
+        headers: {
+          origin: ALLOWED_ORIGIN,
+          authorization: `Bearer ${aal2Token}`,
+          'content-type': 'application/json'
+        },
+        body: JSON.stringify({ extend_days: 30 })
+      }),
+      commonOpts
+    );
+    expect(okExtend.status).toBe(200);
+    const updatedExpMs = Date.parse(licenses.get('jti-existing')!.expires_at!);
+    expect(updatedExpMs).toBe(nowMs + 30 * 86_400_000);
+
+    // Unknown field on webhook reconcile -> 400
+    const badReconcile = await handleAdminApiRequest(
+      new Request('https://api.saboot.in/admin-api/webhooks/evt_1/reconcile', {
+        method: 'POST',
+        headers: {
+          origin: ALLOWED_ORIGIN,
+          authorization: `Bearer ${aal2Token}`,
+          'content-type': 'application/json'
+        },
+        body: JSON.stringify({ note: 'ok', extra: true })
+      }),
+      commonOpts
+    );
+    expect(badReconcile.status).toBe(400);
+
+    // Malformed URI encoding -> 400 (not 500)
+    const badUri = await handleAdminApiRequest(
+      new Request('https://api.saboot.in/admin-api/customers/%E0%A4%A', {
+        method: 'GET',
+        headers: { origin: ALLOWED_ORIGIN, authorization: `Bearer ${aal2Token}` }
+      }),
+      commonOpts
+    );
+    expect(badUri.status).toBe(400);
   });
 });

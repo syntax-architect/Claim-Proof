@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import { BRAND } from '../config/brand';
 import { formatIST } from '../lib/dateUtils';
 import { useI18n } from '../lib/i18n';
+import { useOnlineStatus } from '../lib/useOnlineStatus';
 import {
   connectPhoneToStation,
   DEFAULT_ICE_SERVERS,
@@ -35,6 +36,7 @@ export interface PhoneCompanionProps {
 
 export default function PhoneCompanionPage({ onBackToApp }: PhoneCompanionProps) {
   const { t } = useI18n();
+  const online = useOnlineStatus();
 
   // Route URL params: room & token
   const [roomCode, setRoomCode] = useState<string>('');
@@ -211,6 +213,12 @@ export default function PhoneCompanionPage({ onBackToApp }: PhoneCompanionProps)
       return;
     }
 
+    if (!online) {
+      setConnStatus('disconnected');
+      setErrorMessage('');
+      return;
+    }
+
     let isDisposed = false;
 
     async function establishP2P() {
@@ -295,7 +303,7 @@ export default function PhoneCompanionPage({ onBackToApp }: PhoneCompanionProps)
       peerConnectionRef.current?.close();
       peerConnectionRef.current = null;
     };
-  }, [roomCode, token, t]);
+  }, [roomCode, token, online, t]);
 
   // WakeLock management during recording
   const acquireWakeLock = useCallback(async () => {
@@ -621,6 +629,18 @@ export default function PhoneCompanionPage({ onBackToApp }: PhoneCompanionProps)
           )}
         </div>
       </header>
+
+      {/* Offline Connectivity Banner */}
+      {!online && (
+        <div
+          role="status"
+          data-testid="phone-offline-banner"
+          className="flex items-start gap-2.5 border-b border-warn-500/35 bg-warn-500/15 px-4 py-3 text-xs font-medium text-warn-200"
+        >
+          <WifiOff className="mt-0.5 h-4 w-4 shrink-0 text-warn-300" aria-hidden="true" />
+          <span>{t('offline.phoneBanner')}</span>
+        </div>
+      )}
 
       {/* Warnings & Alerts Banner */}
       {warningMessage && (

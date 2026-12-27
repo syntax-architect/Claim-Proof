@@ -36,47 +36,59 @@ interface MarketplaceOption {
   description: string;
 }
 
+import { MARKETPLACE_CLAIM_WINDOWS } from '../../config/claimWindows';
+
+function formatMarketplaceBadge(id: Marketplace): string {
+  const cfg = MARKETPLACE_CLAIM_WINDOWS[id];
+  if (!cfg) return 'Confirm in seller panel';
+  if (cfg.verified) {
+    const days = cfg.hours % 24 === 0 ? `${cfg.hours / 24}d` : `${cfg.hours}h`;
+    return `${cfg.displayName} ${days} (verified ${cfg.lastVerified})`;
+  }
+  return `${cfg.displayName} · confirm in seller panel`;
+}
+
 const MARKETPLACES: MarketplaceOption[] = [
   {
     id: 'Meesho',
     name: 'Meesho',
-    badge: '72h window [needs verification]',
+    badge: formatMarketplaceBadge('Meesho'),
     description: 'Valmo & 3PL courier auto-crop with multi-qty badges'
   },
   {
     id: 'Flipkart',
     name: 'Flipkart',
-    badge: 'SPF 14d window [needs verification]',
+    badge: formatMarketplaceBadge('Flipkart'),
     description: 'Ekart barcode extraction & SPF dispute packaging'
   },
   {
     id: 'Amazon',
     name: 'Amazon India',
-    badge: 'SAFE-T 30d [needs verification]',
+    badge: formatMarketplaceBadge('Amazon'),
     description: 'Easy Ship & ATS label cropping with SAFE-T evidence'
   },
   {
     id: 'Myntra',
     name: 'Myntra',
-    badge: '72h window [needs verification]',
+    badge: formatMarketplaceBadge('Myntra'),
     description: 'High-speed apparel packing & customer return unboxing'
   },
   {
     id: 'AJIO',
     name: 'AJIO',
-    badge: '72h window [needs verification]',
+    badge: formatMarketplaceBadge('AJIO'),
     description: 'B2C and JIT courier handover manifest generation'
   },
   {
     id: 'Snapdeal',
     name: 'Snapdeal',
-    badge: '72h window [needs verification]',
+    badge: formatMarketplaceBadge('Snapdeal'),
     description: 'Courier grouping and dispute countdown radar'
   },
   {
     id: 'GlowRoad',
     name: 'GlowRoad',
-    badge: 'Reseller channel [needs verification]',
+    badge: formatMarketplaceBadge('GlowRoad'),
     description: 'Dropshipper & reseller parcel video proof'
   }
 ];
@@ -99,6 +111,7 @@ export function OnboardingModal({ open, onClose, navigate }: OnboardingModalProp
   const [scannedCode, setScannedCode] = useState<string | null>(null);
   const [testInput, setTestInput] = useState('');
   const triggerRef = useRef<HTMLElement | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
 
   // Load persisted progress on open
   useEffect(() => {
@@ -126,7 +139,13 @@ export function OnboardingModal({ open, onClose, navigate }: OnboardingModalProp
   // Keep vault status fresh when on Step 2
   useEffect(() => {
     if (!open || step !== 2) return;
-    void getVaultStatus().then(setVaultStatus);
+    let cancelled = false;
+    void getVaultStatus().then((vs) => {
+      if (!cancelled) setVaultStatus(vs);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [open, step]);
 
   const handleBarcodeScanned = useCallback(
@@ -165,6 +184,7 @@ export function OnboardingModal({ open, onClose, navigate }: OnboardingModalProp
   useEffect(() => {
     if (open) {
       triggerRef.current = document.activeElement as HTMLElement | null;
+      closeButtonRef.current?.focus();
       const onKey = (e: KeyboardEvent) => {
         if (e.key === 'Escape') {
           e.preventDefault();
@@ -229,6 +249,9 @@ export function OnboardingModal({ open, onClose, navigate }: OnboardingModalProp
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="onboarding-modal-title"
       data-testid="onboarding-modal"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md"
     >
@@ -240,7 +263,7 @@ export function OnboardingModal({ open, onClose, navigate }: OnboardingModalProp
               <Sparkles className="h-5 w-5" />
             </div>
             <div>
-              <div className="font-display text-sm font-bold text-white">
+              <div id="onboarding-modal-title" className="font-display text-sm font-bold text-white">
                 {BRAND.name} Quickstart
               </div>
               <div className="text-[11px] text-slate-400">
@@ -260,6 +283,7 @@ export function OnboardingModal({ open, onClose, navigate }: OnboardingModalProp
               Skip
             </button>
             <button
+              ref={closeButtonRef}
               type="button"
               onClick={() => void handleSkip()}
               className="rounded-lg p-1.5 text-slate-400 transition hover:bg-ink-800 hover:text-white"

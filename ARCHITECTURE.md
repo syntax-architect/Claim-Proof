@@ -13,10 +13,11 @@ SABOOT Suite is organized into **3 independent workspaces** plus shared root orc
 | [`admin/`](admin/) | React, Vite, Supabase Auth (MFA `aal2`) | Hardened **internal Admin Control Plane** for customer accounts, offline license issuance/revocation, payments, webhook audit logs & system controls. | Separate internal domain (`admin/vercel.json` + `ADMIN_ORIGIN` allowlist) |
 
 ### Backend & Edge Functions (`claimproof/supabase/`)
-- **`migrations/`** — Ordered PostgreSQL schema migrations (`001` licensing → `002` admin control plane → `003` financial hardening & revocations → `004` distributed SHA-256 rate limiting → `005` anti-abuse hardening).
-- **`functions/_shared/security.ts`** — Unified security headers, client IP extraction, SHA-256 bucket key hashing, bounded in-memory limiter, Postgres RPC distributed rate limiter, and strict CORS allowlist helpers.
-- **`functions/razorpay-webhook/`** — Server-to-server HMAC-SHA256 verified webhook handler (120 req/60s per hashed IP).
-- **`functions/license-sync/`** — Privacy-preserving status/revocation check accepting strictly `{ jti, deviceFingerprintHash, appVersion }` (30 req/60s per IP, 15 req/60s per `jti`).
+- **`migrations/`** — Ordered PostgreSQL schema migrations (`001` licensing → `002` admin control plane → `003` financial hardening & revocations → `004` distributed SHA-256 rate limiting → `005` anti-abuse hardening → `006` admin contract fixes → `007` optional customer auth link).
+- **`functions/_shared/security.ts`** — Unified security headers, client IP extraction, SHA-256 bucket key hashing, bounded in-memory limiter, Postgres RPC distributed rate limiter, and strict fail-closed CORS allowlist helpers.
+- **`functions/razorpay-webhook/`** — Server-to-server HMAC-SHA256 verified webhook handler (120 req/60s per hashed IP) supporting plain Payment Links (amount inference, unbound ES256 JWTs, `cp_customers` + `owner` linking) and best-effort Resend email delivery.
+- **`functions/license-sync/`** — Privacy-preserving status/revocation check accepting strictly `{ jti, deviceFingerprintHash, appVersion }` (30 req/hr per IP, 10 req/hr per device) with seat-lock DoS protection.
+- **`functions/account-license/`** — Authenticated optional Paid Account Login API (`verify_jwt = true`, fail-closed CORS, 60 req/hr per hashed UID, anti-IDOR) for `GET /me`, `POST /claim`, and self-serve `DELETE /devices/:id`.
 - **`functions/admin-api/`** — Super-admin control plane API (`verify_jwt = true`, `aal2` MFA, email allowlist, 60 req/60s per hashed admin UID, immutable audit log).
 
 ### Canonical Shared Directories (Single Source of Truth)
@@ -68,7 +69,7 @@ npm run audit:seo        # SEO, metadata, broken-link & Lighthouse report → re
 ---
 
 ## Deployment Checklist
-1. **Supabase:** Run migrations `001`–`005` in order, set secrets via `supabase secrets set`, deploy `razorpay-webhook`, `license-sync`, and `admin-api`.
-2. **`claimproof/`:** Deploy with `VITE_*` env vars only (never backend secrets). HTTPS is required for Camera, Web Serial Scale, and File System Access APIs.
-3. **`site/`:** Deploy `site/dist/` as static output.
-4. **`admin/`:** Deploy separately on an internal origin matching `ADMIN_ORIGIN` and enforce `aal2` MFA.
+1. **Supabase:** Run migrations `001`–`007` in order (migration `007_customer_auth_link.sql` must run before deploying `razorpay-webhook`), set secrets via `supabase secrets set` (including `CF_ACCESS_TEAM_DOMAIN` and `CF_ACCESS_AUD` when `REQUIRE_CF_ACCESS=true`), then deploy `razorpay-webhook`, `license-sync`, `account-license`, and `admin-api`.
+2. **`claimproof/`:** Deploy with root `vercel.json` / `claimproof/vercel.json` (Vercel) or `claimproof/public/_headers` (Cloudflare Pages) and `VITE_*` env vars only (never backend secrets). HTTPS is required for Camera, Web Serial Scale, and File System Access APIs. Note: optional `VITE_ANALYTICS_ENDPOINT` / `VITE_ERROR_MONITORING_ENDPOINT` require adding their host to CSP `connect-src` if enabled.
+3. **`site/`:** Deploy `site/dist/` as static output with `site/public/_headers`.
+4. **`admin/`:** Deploy separately using `admin/vercel.json` on an internal origin matching `ADMIN_ORIGIN` and enforce `aal2` MFA.

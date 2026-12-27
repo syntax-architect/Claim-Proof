@@ -2,14 +2,18 @@
 /* Verifies that production builds do not contain activateDemoPlan or demo license buttons.
  * Greps dist/ directory and exits with code 1 if any references are found. */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { execSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
-const distDir = join(process.cwd(), 'dist');
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+const appDir = resolve(__dirname, '..');
+const distDir = join(appDir, 'dist');
 
 if (!existsSync(distDir)) {
   console.log('dist/ not found, building for production...');
-  execSync('npm run build', { stdio: 'inherit' });
+  execSync('npm run build', { cwd: appDir, stdio: 'inherit' });
 }
 
 console.log('Auditing dist/ for forbidden demo license references...');

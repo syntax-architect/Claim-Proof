@@ -1,0 +1,12 @@
+# SABOOT Suite — Desktop PWA
+
+> This domain (`https://app.saboot.in`) hosts the local-first Desktop PWA for SABOOT Suite ("Every parcel, proven."). All shipping labels, videos, AWBs, orders, and buyer PII remain strictly on the user's computer via IndexedDB and the Chromium File System Access API.
+
+For complete product documentation, pricing, marketplace claim windows, and policies, see the canonical files on the marketing site:
+
+- [llms.txt](https://saboot.in/llms.txt): Concise overview, key pages, problem-to-solution reference, pricing summary, and claim windows.
+- [llms-full.txt](https://saboot.in/llms-full.txt): Full knowledge base with module breakdown, tier matrix, Q&A, and thermal printer setup.
+- [pricing.md](https://saboot.in/pricing.md): Machine-readable INR pricing, limits, and included features for all 4 tiers.
+- [Marketing Site](https://saboot.in): Product pages, seller guides, FAQ, privacy policy, terms, and 7-day refund policy.
+
+Support: `support@saboot.in` (Mon–Sat, 9:30 AM – 7:30 PM IST · West Bengal, India)

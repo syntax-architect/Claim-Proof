@@ -41,7 +41,7 @@ test.describe('Keyboard-Wedge HID Scanner & Scanner Test Workbench', () => {
 
     // Verify big visual confirmation displays the parsed barcode
     await expect(page.getByText('Good Scan Confirmed')).toBeVisible();
-    await expect(page.getByText('AWB123456789')).toBeVisible();
+    await expect(page.getByText('AWB123456789').first()).toBeVisible();
   });
 
   test('Scanner Test Workbench supports Tab terminator suffix', async ({ page }) => {
@@ -70,7 +70,7 @@ test.describe('Keyboard-Wedge HID Scanner & Scanner Test Workbench', () => {
     });
 
     await expect(page.getByText('Good Scan Confirmed')).toBeVisible();
-    await expect(page.getByText('FLIPKART987')).toBeVisible();
+    await expect(page.getByText('FLIPKART987').first()).toBeVisible();
   });
 
   test('Slow manual typing in sandbox input does not trigger false barcode scan', async ({ page }) => {
@@ -117,6 +117,6 @@ test.describe('Keyboard-Wedge HID Scanner & Scanner Test Workbench', () => {
     });
 
     // Recording HUD should activate with scanned AWB
-    await expect(page.getByText('MEESHO777888')).toBeVisible({ timeout: 5000 });
+    await expect(page.getByText('MEESHO777888').first()).toBeVisible({ timeout: 5000 });
   });
 });

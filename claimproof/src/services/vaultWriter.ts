@@ -86,6 +86,7 @@ export async function saveRecordingFiles(input: SaveRecordingInput): Promise<Sav
       ? returnVideoFileName(input.awb, input.videoMime, input.takeIndex ?? 1)
       : videoFileName(input.awb, input.videoMime);
   const photoName = photoCollageFileName(input.awb);
+  let activeWriter: FileSystemWritableFileStream | null = null;
   try {
     const root = await vaultRoot();
     if (!root) throw new Error('vault unavailable');
@@ -95,17 +96,25 @@ export async function saveRecordingFiles(input: SaveRecordingInput): Promise<Sav
     }
     const videoHandle = await dir.getFileHandle(videoName, { create: true });
     const videoWriter = await videoHandle.createWritable();
+    activeWriter = videoWriter;
     await videoWriter.write(input.video);
     await videoWriter.close();
+    activeWriter = null;
     if (input.photo) {
       const photoHandle = await dir.getFileHandle(photoName, { create: true });
       const photoWriter = await photoHandle.createWritable();
+      activeWriter = photoWriter;
       await photoWriter.write(input.photo);
       await photoWriter.close();
+      activeWriter = null;
     }
     void trackFirstRecordingSaved();
     return { vaultPath, mode: 'fs-api' };
   } catch (err: unknown) {
+    if (activeWriter) {
+      await activeWriter.abort?.().catch(() => undefined);
+      activeWriter = null;
+    }
     let errorReason: SaveFailureReason = 'write_error';
     const errName = err instanceof Error ? err.name : '';
     const errMessage = err instanceof Error ? err.message : String(err);

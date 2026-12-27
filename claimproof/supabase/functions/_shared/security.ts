@@ -206,36 +206,28 @@ export function buildRateLimitHeaders(result: RateLimitResult): Record<string, s
   return headers;
 }
 
+const LOCALHOST_ORIGIN_RE = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i;
+
 /**
- * Strict CORS origin matcher supporting a comma-separated allowlist.
- * If allowlist is empty, permits browser origins (dev compatibility) without
- * returning credentials. When configured, strictly rejects non-matching origins.
+ * Strict fail-closed CORS origin matcher supporting a comma-separated allowlist.
+ * - Server-to-server requests with NO `Origin` header are always permitted.
+ * - When `allowedOriginsCsv` is empty, browser origins are REFUSED unless
+ *   `options.allowLocalhost === true` AND the origin is `localhost` / `127.0.0.1`.
+ * - When configured, strictly rejects non-matching origins (never wildcard `*`).
  */
 export function resolveAllowedOrigin(
   requestOrigin: string | null,
   allowedOriginsCsv: string,
   allowedHeaders: string,
-  allowedMethods: string
+  allowedMethods: string,
+  options?: { allowLocalhost?: boolean }
 ): { allowed: boolean; headers: Record<string, string> } {
   const allowlist = allowedOriginsCsv
     .split(',')
     .map((s) => s.trim().replace(/\/+$/, ''))
-    .filter(Boolean);
+    .filter((s) => s.length > 0 && s !== '*');
 
-  if (allowlist.length === 0) {
-    return {
-      allowed: true,
-      headers: {
-        'Access-Control-Allow-Origin': requestOrigin ?? '*',
-        'Access-Control-Allow-Headers': allowedHeaders,
-        'Access-Control-Allow-Methods': allowedMethods,
-        'Access-Control-Max-Age': '600',
-        Vary: 'Origin'
-      }
-    };
-  }
-
-  // Server-to-server requests with no Origin header pass CORS
+  // Server-to-server requests with no Origin header pass CORS (e.g. webhooks)
   if (!requestOrigin) {
     return {
       allowed: true,
@@ -248,6 +240,23 @@ export function resolveAllowedOrigin(
   }
 
   const normalized = requestOrigin.trim().replace(/\/+$/, '');
+
+  if (allowlist.length === 0) {
+    if (options?.allowLocalhost && LOCALHOST_ORIGIN_RE.test(normalized)) {
+      return {
+        allowed: true,
+        headers: {
+          'Access-Control-Allow-Origin': normalized,
+          'Access-Control-Allow-Headers': allowedHeaders,
+          'Access-Control-Allow-Methods': allowedMethods,
+          'Access-Control-Max-Age': '600',
+          Vary: 'Origin'
+        }
+      };
+    }
+    return { allowed: false, headers: {} };
+  }
+
   if (!allowlist.includes(normalized)) {
     return { allowed: false, headers: {} };
   }

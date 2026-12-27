@@ -2,7 +2,12 @@
  * disk vault. Tries the IndexedDB blob cache first, then the on-disk vault. */
 
 import { db, getSetting } from '../db/schema';
-import { photoCollageFileName, vaultSubPath, videoFileName } from '../lib/vaultPaths';
+import {
+  photoCollageFileName,
+  resolveRecordingVideoFileName,
+  vaultSubPath,
+  videoFileName
+} from '../lib/vaultPaths';
 
 export interface RecordingMedia {
   videoUrl: string | null;
@@ -70,11 +75,20 @@ async function readFromVault(id: number): Promise<RecordingMedia | null> {
     dir = await dir.getDirectoryHandle(segment);
   }
   const out: RecordingMedia = { videoUrl: null, photoUrl: null };
+  const primaryName = resolveRecordingVideoFileName(rec);
+  const legacyName = videoFileName(rec.awb, rec.videoMime);
   try {
-    const handle = await dir.getFileHandle(videoFileName(rec.awb, rec.videoMime));
+    const handle = await dir.getFileHandle(primaryName);
     out.videoUrl = URL.createObjectURL(await handle.getFile());
   } catch {
-    /* video missing on disk */
+    if (legacyName !== primaryName) {
+      try {
+        const legacyHandle = await dir.getFileHandle(legacyName);
+        out.videoUrl = URL.createObjectURL(await legacyHandle.getFile());
+      } catch {
+        /* video missing on disk */
+      }
+    }
   }
   if (rec.photoCollage) {
     try {

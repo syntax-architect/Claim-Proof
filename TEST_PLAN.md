@@ -307,7 +307,7 @@ The offline-first, zero-server verification licensing engine (`claimproof/src/li
    - Verify token activates successfully, binding current machine fingerprint.
 5. **Deactivation & Plan Reversion**:
    - Click "Deactivate License" in Settings. Confirm modal.
-   - Verify app immediately reverts to Free Tier quotas (15 labels/day, 5 recordings/day).
+   - Verify app immediately reverts to Free Tier quotas (unlimited basic labels, 5 recordings/day).
 
 ### 5.4 Automated Test Status & Gap Analysis
 - **Existing Automated Tests**:
@@ -356,7 +356,7 @@ The offline-first, zero-server verification licensing engine (`claimproof/src/li
 ## 6. Feature 5: Offline Architecture & Quota Engine (Risk Rank #5 - MEDIUM)
 
 ### 6.1 Description & Implementation
-The offline-first operational foundation (`claimproof/src/db/schema.ts`, `claimproof/src/lib/quota.ts`, `claimproof/src/lib/dateUtils.ts`, `claimproof/src/services/telemetry.ts`). Powered by Dexie IndexedDB across 9 local stores. Tracks daily consumables and enforces Free Tier limits (15 labels/day, 5 recordings/day) reset daily at midnight IST (`Asia/Kolkata`). Guarantees zero sensitive data leakage and zero network calls during core operations.
+The offline-first operational foundation (`claimproof/src/db/schema.ts`, `claimproof/src/lib/quota.ts`, `claimproof/src/lib/dateUtils.ts`, `claimproof/src/services/telemetry.ts`). Powered by Dexie IndexedDB. Tracks daily consumables and enforces Free Tier limits (unlimited basic standard labels with subtle footer, 5 watermarked recordings/day) reset daily at midnight IST (`Asia/Kolkata`). Guarantees zero sensitive data leakage and zero network calls during core operations.
 
 ### 6.2 Concrete Failure Modes
 1. **Network Leakage During Processing**: PDF parsing, cropping, or recording making unexpected external network calls (violating privacy guarantee).
@@ -371,9 +371,9 @@ The offline-first operational foundation (`claimproof/src/db/schema.ts`, `claimp
    - Perform complete daily loop: drag-and-drop label PDF, crop 4×6, record AWB packing clip, save to vault, open ClaimRadar.
    - Verify 0 network requests occurred across all actions.
 2. **Quota Reset at Midnight IST**:
-   - Seed today's usage to 15 labels and 5 recordings. Verify paywall blocks further actions.
+   - Seed today's usage to 5 recordings. Verify paywall blocks further video recording while standard label cropping remains unlimited.
    - Advance OS clock past midnight IST (e.g. 00:05 AM IST). Refresh page.
-   - Verify usage counters cleanly roll over to 0/15 and 0/5.
+   - Verify usage counters cleanly roll over to 0 videos used (`0/5`) and standard label cropping stays unlimited.
 3. **Multi-Tab Concurrency**:
    - Open SABOOT in Tab A and Tab B.
    - Crop 10 labels in Tab A. Switch to Tab B; verify quota counter reflects 10 used.
@@ -431,10 +431,10 @@ The offline-first operational foundation (`claimproof/src/db/schema.ts`, `claimp
 ## 7. Feature 6: ClaimRadar Pro (Risk Rank #6 - MEDIUM)
 
 ### 7.1 Description & Implementation
-Dispute proof management studio (`claimproof/src/services/claimEngine.ts`, `claimproof/src/lib/claimRules.ts`, `claimproof/src/components/claims/ClaimRadarDashboard.tsx`, `claimproof/src/components/claims/ClaimEvidenceModal.tsx`). Tracks marketplace claim filing deadlines with live countdown timers (Meesho SAFE: 72h `UNVERIFIED`, Flipkart SPF: 14 days `UNVERIFIED`, Amazon SAFE-T: 15 days verified `2026-12-26`, AJIO/Snapdeal/Myntra: 72h `UNVERIFIED`). Cross-references Return Unboxing recordings against original outbound Dispatch packing clips within a 10-day lookback window, generating 1-click tailored dispute text for seller support tickets.
+Dispute proof management studio (`claimproof/src/services/claimEngine.ts`, `claimproof/src/lib/claimRules.ts`, `claimproof/src/components/claims/ClaimRadarDashboard.tsx`, `claimproof/src/components/claims/ClaimEvidenceModal.tsx`). Tracks marketplace claim filing deadlines with live countdown timers (Meesho SAFE: 7 days `UNVERIFIED`, Flipkart SPF: 14 days `UNVERIFIED`, Amazon SAFE-T: 15 days verified `2026-12-26`, AJIO/Snapdeal: 72h `UNVERIFIED`, Myntra: 14 days `UNVERIFIED`, GlowRoad: 48h `UNVERIFIED`). Cross-references Return Unboxing recordings against original outbound Dispatch packing clips within a 90-day lookback window, generating 1-click tailored dispute text for seller support tickets.
 
 ### 7.2 Concrete Failure Modes
-1. **Marketplace Window Drift**: Marketplace updates policy (e.g. Meesho shortens window to 48 hours), but app displays outdated 72h window. *(Note: All windows are marked `[needs verification]` in SPEC.md).*
+1. **Marketplace Window Drift**: Marketplace updates policy (e.g. Meesho shortens window), so app displays editable windows marked `UNVERIFIED` except Amazon SAFE-T (verified `2026-12-26`).
 2. **Evidence Matcher Failure**: Outbound dispatch video exists in vault, but fails to match return claim due to letter case mismatch (`awb123` vs `AWB123`) or order ID missing.
 3. **Lookback Window Truncation**: Return delivered after 11 days in transit is excluded by hardcoded 10-day lookback window (`TEN_DAYS_MS`).
 4. **Dispute Template Variable Corruption**: Missing recording metadata generates broken dispute text (`undefined`, `NaNs`).
@@ -492,7 +492,7 @@ Dispute proof management studio (`claimproof/src/services/claimEngine.ts`, `clai
 | Test Case ID | Test Case Title | Type | Target Component | Real H/W? | Real PDF? | Status |
 | :--- | :--- | :---: | :--- | :---: | :---: | :---: |
 | `CLM-01` | Return flag ingestion into Dexie `claims` table | Auto/Man | `claimRules.ts` | No | No | |
-| `CLM-02` | Deadline countdown precision for Meesho (72h), Flipkart (14d), Amazon (15d) | Auto/Man | `claimRules.ts` | No | No | |
+| `CLM-02` | Deadline countdown precision for Meesho (7d unverified), Flipkart (14d unverified), Amazon (15d verified) | Auto/Man | `claimRules.ts` | No | No | |
 | `CLM-03` | Dispatch-to-return side-by-side evidence matching by AWB | Auto/Man | `claimEngine.ts` | No | No | |
 | `CLM-04` | Order ID fallback matching when AWB differs | Auto | `claimEngine.ts` | No | No | |
 | `CLM-05` | Tailored dispute dossier text generation across marketplaces | Auto/Man | `claimEngine.ts` | No | No | |

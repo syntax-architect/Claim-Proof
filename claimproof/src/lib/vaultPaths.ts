@@ -36,6 +36,22 @@ export function returnVideoFileName(awb: string, mime: string, takeIndex = 1): s
     : `${sanitizeAwb(awb)}_Return_Video.${ext}`;
 }
 
+/**
+ * Resolves the canonical on-disk video filename for any recording metadata row.
+ * Returns `{AWB}_Return_Video.{ext}` (or `_Return_Take{N}.{ext}`) for returns
+ * and `{AWB}_Video.{ext}` for dispatches.
+ */
+export function resolveRecordingVideoFileName(rec: {
+  awb: string;
+  type: RecordingType;
+  videoMime: string;
+  takeIndex?: number;
+}): string {
+  return rec.type === 'return'
+    ? returnVideoFileName(rec.awb, rec.videoMime, rec.takeIndex ?? 1)
+    : videoFileName(rec.awb, rec.videoMime);
+}
+
 export function photoCollageFileName(awb: string): string {
   return `${sanitizeAwb(awb)}_Photo_Collage.jpg`;
 }

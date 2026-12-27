@@ -13,7 +13,7 @@
 
 import { db, getSetting } from '../db/schema';
 import type { ClaimItem, CourierPartner, Marketplace, RecordingMeta, StoredOrder } from '../types';
-import { vaultSubPath, videoFileName } from '../lib/vaultPaths';
+import { resolveRecordingVideoFileName, vaultSubPath, videoFileName } from '../lib/vaultPaths';
 
 export type MediaFileState = 'found' | 'missing_file' | 'not_recorded';
 
@@ -71,7 +71,7 @@ export function cleanSearchInput(raw: string): string {
  * Fast check for recording media existence in IndexedDB cache or vault directory.
  */
 export async function checkRecordingFileState(rec?: RecordingMeta): Promise<MediaFileState> {
-  if (!rec || !rec.id) return 'not_recorded';
+  if (!rec || rec.id === undefined) return 'not_recorded';
 
   try {
     // 1. Check fast IndexedDB blob cache
@@ -91,8 +91,18 @@ export async function checkRecordingFileState(rec?: RecordingMeta): Promise<Medi
     for (const segment of vaultSubPath(rec.type, rec.startedAt, rec.awb).split('/')) {
       dir = await dir.getDirectoryHandle(segment);
     }
-    await dir.getFileHandle(videoFileName(rec.awb, rec.videoMime));
-    return 'found';
+    const primaryName = resolveRecordingVideoFileName(rec);
+    const legacyName = videoFileName(rec.awb, rec.videoMime);
+    try {
+      await dir.getFileHandle(primaryName);
+      return 'found';
+    } catch {
+      if (legacyName !== primaryName) {
+        await dir.getFileHandle(legacyName);
+        return 'found';
+      }
+      return 'missing_file';
+    }
   } catch {
     // Throws NotFoundError or security error -> file moved or deleted from disk
     return 'missing_file';
@@ -113,8 +123,12 @@ export async function searchUnifiedEvidence(
 ): Promise<UnifiedSearchResult> {
   const startTime = performance.now();
   const cleaned = cleanSearchInput(rawQuery);
-  const page = Math.max(1, options?.page ?? 1);
-  const pageSize = Math.max(1, options?.pageSize ?? 10);
+  const rawPage = options?.page ?? 1;
+  const page = Number.isFinite(rawPage) ? Math.max(1, Math.floor(rawPage)) : 1;
+  const rawPageSize = options?.pageSize ?? 10;
+  const pageSize = Number.isFinite(rawPageSize)
+    ? Math.min(100, Math.max(1, Math.floor(rawPageSize)))
+    : 10;
   const checkDisk = options?.checkDiskFiles ?? false;
 
   if (!cleaned) {
@@ -152,9 +166,26 @@ export async function searchUnifiedEvidence(
     db.claims.where('awb').startsWithIgnoreCase(cleaned).limit(100).toArray()
   ]);
 
-  const prefixRecs = [...recPrefixAwb, ...recPrefixOrder, ...recPrefixSku];
-  const prefixOrds = [...ordPrefixAwb, ...ordPrefixOrder, ...ordPrefixSku];
-  const prefixClms = [...clmPrefixAwb];
+  const dedupeById = <T extends { id?: number }>(rows: T[]): T[] => {
+    const seenIds = new Set<number>();
+    const seenObjs = new Set<T>();
+    const out: T[] = [];
+    for (const row of rows) {
+      if (row.id !== undefined) {
+        if (seenIds.has(row.id)) continue;
+        seenIds.add(row.id);
+      } else {
+        if (seenObjs.has(row)) continue;
+        seenObjs.add(row);
+      }
+      out.push(row);
+    }
+    return out;
+  };
+
+  const prefixRecs = dedupeById([...recPrefixAwb, ...recPrefixOrder, ...recPrefixSku]);
+  const prefixOrds = dedupeById([...ordPrefixAwb, ...ordPrefixOrder, ...ordPrefixSku]);
+  const prefixClms = dedupeById([...clmPrefixAwb]);
 
   // If prefix search returned fewer than 50 results and no exact primary identifier match was found,
   // perform fast in-memory partial/substring scan. An exact match on AWB, Order ID, or SKU resolves immediately.
@@ -165,15 +196,15 @@ export async function searchUnifiedEvidence(
   const hasExactKeyMatch =
     prefixRecs.some(
       (r) =>
-        r.awb.toLowerCase() === qLower ||
-        r.orderId.toLowerCase() === qLower ||
-        r.sku.toLowerCase() === qLower
+        (r.awb ?? '').toLowerCase() === qLower ||
+        (r.orderId ?? '').toLowerCase() === qLower ||
+        (r.sku ?? '').toLowerCase() === qLower
     ) ||
     prefixOrds.some(
       (o) =>
-        o.awb.toLowerCase() === qLower ||
-        o.orderId.toLowerCase() === qLower ||
-        o.sku.toLowerCase() === qLower
+        (o.awb ?? '').toLowerCase() === qLower ||
+        (o.orderId ?? '').toLowerCase() === qLower ||
+        (o.sku ?? '').toLowerCase() === qLower
     );
 
   const performPartialScan = !hasExactKeyMatch && prefixRecs.length < 50 && prefixOrds.length < 50;
@@ -188,26 +219,26 @@ export async function searchUnifiedEvidence(
 
     const matchingRecs = fullRecs.filter(
       (r) =>
-        r.awb.toLowerCase().includes(qLower) ||
-        r.orderId.toLowerCase().includes(qLower) ||
-        r.sku.toLowerCase().includes(qLower) ||
-        r.courier.toLowerCase().includes(qLower)
+        (r.awb ?? '').toLowerCase().includes(qLower) ||
+        (r.orderId ?? '').toLowerCase().includes(qLower) ||
+        (r.sku ?? '').toLowerCase().includes(qLower) ||
+        (r.courier ?? '').toLowerCase().includes(qLower)
     );
 
     const matchingOrds = fullOrds.filter(
       (o) =>
-        o.awb.toLowerCase().includes(qLower) ||
-        o.orderId.toLowerCase().includes(qLower) ||
-        o.sku.toLowerCase().includes(qLower) ||
-        o.courier.toLowerCase().includes(qLower)
+        (o.awb ?? '').toLowerCase().includes(qLower) ||
+        (o.orderId ?? '').toLowerCase().includes(qLower) ||
+        (o.sku ?? '').toLowerCase().includes(qLower) ||
+        (o.courier ?? '').toLowerCase().includes(qLower)
     );
 
     const matchingClms = fullClms.filter(
       (c) =>
-        c.awb.toLowerCase().includes(qLower) ||
-        c.orderId.toLowerCase().includes(qLower) ||
-        c.sku.toLowerCase().includes(qLower) ||
-        c.courier.toLowerCase().includes(qLower)
+        (c.awb ?? '').toLowerCase().includes(qLower) ||
+        (c.orderId ?? '').toLowerCase().includes(qLower) ||
+        (c.sku ?? '').toLowerCase().includes(qLower) ||
+        (c.courier ?? '').toLowerCase().includes(qLower)
     );
 
     allRecs = matchingRecs;
@@ -307,8 +338,8 @@ export async function searchUnifiedEvidence(
 
   // Sort dossiers: exact AWB match first, then by createdAt descending
   dossiers.sort((a, b) => {
-    const aExact = a.awb.toLowerCase() === qLower ? 1 : 0;
-    const bExact = b.awb.toLowerCase() === qLower ? 1 : 0;
+    const aExact = (a.awb ?? '').toLowerCase() === qLower ? 1 : 0;
+    const bExact = (b.awb ?? '').toLowerCase() === qLower ? 1 : 0;
     if (aExact !== bExact) return bExact - aExact;
     return b.createdAt - a.createdAt;
   });

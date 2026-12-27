@@ -152,6 +152,8 @@ export interface RecordingMeta {
   photoCollage: boolean;
   /** e.g. `2026-10-31/Dispatch/5894372819` (relative to the vault root). */
   vaultPath: string;
+  /** 1-based take index for return unboxing clips (defaults to 1). */
+  takeIndex?: number;
   /** Recorded with the synthetic demo camera (no physical webcam). */
   demo: boolean;
   flagged: boolean;

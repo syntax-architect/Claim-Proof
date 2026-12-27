@@ -197,7 +197,7 @@ export async function generateClaimSummaryPdf(input: ClaimSummaryPdfInput): Prom
       color: gold
     });
 
-    const pageCountText = isContinuation ? '(Continued)' : `AWB: ${claim.awb}`;
+    const pageCountText = sanitizePdfText(isContinuation ? '(Continued)' : `AWB: ${claim.awb}`);
     p.drawText(pageCountText, {
       x: margin + contentW - helvBold.widthOfTextAtSize(pageCountText, 10) - 12,
       y: y - 22,
@@ -627,8 +627,8 @@ export async function generateClaimSummaryPdf(input: ClaimSummaryPdfInput): Prom
         continue;
       }
 
-      // Split line if it exceeds page width
-      const words = line.split(' ');
+      // Split line if it exceeds page width (sanitize before WinAnsi width measurement)
+      const words = sanitizePdfText(line).split(' ');
       let currentLine = '';
       for (const w of words) {
         const testLine = currentLine ? `${currentLine} ${w}` : w;

@@ -8,8 +8,6 @@ readTime: "4 min read"
 tags: ["Thermal Printing", "4x6 Labels", "Barcode Scanners", "SmartLabel"]
 ---
 
-[TODO real copy]
-
 ## The Problem with Default PDF Shipping Labels
 
 Marketplaces often generate multi-label PDF sheets or non-standard formats containing unnecessary margins, cut lines, or invoice headers. Attempting to print these on standard 4×6 inch (100×150 mm) direct thermal printers frequently causes blurry barcodes, clipped tracking numbers, and wasted paper.
@@ -28,4 +26,4 @@ Marketplaces often generate multi-label PDF sheets or non-standard formats conta
 * Stamping the SKU, size, and item color along the bottom tear-off margin eliminates the need for separate picklist sheets.
 * Warehouse pickers can pack directly from the label strip.
 
-[TODO real copy - detailed DPI calibration settings for TSC, Xprinter, Zebra, and TVS thermal printers]
+*Tip: When printing on TSC, Xprinter, Zebra, or TVS thermal printers, select paper size **4×6 in (100×150 mm)**, scale **Actual size (1:1)**, and margins **None** for crisp barcode scanning.*

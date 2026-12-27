@@ -33,6 +33,7 @@ import {
   markConsumablesShown
 } from '../lib/quota';
 import { claimWindowLabel, recordingTypeLabel } from '../lib/claimRules';
+import { MARKETPLACE_CLAIM_WINDOWS } from '../config/claimWindows';
 import { ddMmm, formatCountdown, formatISTShort, greeting, istDateKey } from '../lib/dateUtils';
 import { istDayStartEpoch, type Route } from '../lib/router';
 import { cn } from '../lib/utils';
@@ -407,8 +408,8 @@ export default function OverviewPage({ navigate }: { navigate: (r: Route) => voi
             <span className="text-gradient-gold">Every parcel, proven.</span>
           </h1>
           <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-slate-400">
-            Crop labels to thermal size, record uncut barcode-verified packing videos, and beat
-            every 72-hour and 14-day claim window. All on this PC, free to start.
+            Crop labels to thermal size, record uncut barcode-verified packing videos, and track
+            every marketplace claim window. All on this PC, free to start.
           </p>
           <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             <Button
@@ -459,11 +460,13 @@ export default function OverviewPage({ navigate }: { navigate: (r: Route) => voi
             label="Labels cropped today"
             value={usage?.labelsCropped ?? 0}
             sub={
-              license.plan === 'free' ? `Free limit ${FREE_LABELS_PER_DAY}/day` : 'Unlimited plan'
+              license.plan === 'free' && FREE_LABELS_PER_DAY !== null
+                ? `Free limit ${FREE_LABELS_PER_DAY}/day`
+                : 'Unlimited free'
             }
             tone="proof"
             progress={
-              license.plan === 'free'
+              license.plan === 'free' && FREE_LABELS_PER_DAY !== null
                 ? { value: usage?.labelsCropped ?? 0, max: FREE_LABELS_PER_DAY }
                 : undefined
             }
@@ -552,7 +555,7 @@ export default function OverviewPage({ navigate }: { navigate: (r: Route) => voi
               icon={Radar}
               step="STEP 3"
               title="ClaimRadar Pro"
-              body="Flag bad returns with F2. Deadlines tick per marketplace — 72 h Meesho, 14 days Flipkart SPF, 30 days Amazon SAFE-T — with 1-click evidence."
+              body={`Flag bad returns with F2. Deadlines tick per marketplace — Amazon SAFE-T ${Math.round(MARKETPLACE_CLAIM_WINDOWS.Amazon.hours / 24)} days (verified), others configurable per your seller panel — with 1-click evidence.`}
               stat={
                 nearestClaim
                   ? `${formatCountdown(nearestClaim.deadlineAt - Date.now())} — ${nearestClaim.awb}`
@@ -634,7 +637,7 @@ export default function OverviewPage({ navigate }: { navigate: (r: Route) => voi
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
             <div className="min-w-0 flex-1">
               <div className="font-display text-lg font-bold text-white">
-                You&apos;re on Free — {FREE_LABELS_PER_DAY} labels &amp; {FREE_AWBS_PER_DAY} videos every day
+                You&apos;re on Free — Unlimited labels &amp; {FREE_AWBS_PER_DAY} videos/day
               </div>
               <div className="mt-1 text-sm text-slate-400">
                 Starter Station (from ₹208/mo) removes all limits on this PC. ClaimRadar Pro (from

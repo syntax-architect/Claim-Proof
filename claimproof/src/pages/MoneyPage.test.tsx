@@ -1,14 +1,40 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { axe, toHaveNoViolations } from 'jest-axe';
 import 'fake-indexeddb/auto';
 import MoneyPage from './MoneyPage';
 import { ToastProvider } from '../components/ui';
-import { PaywallProvider } from '../providers/PaywallProvider';
+import { PaywallProvider, usePaywall } from '../providers/PaywallProvider';
 import { db } from '../db/schema';
-import type { ClaimItem } from '../types';
+import type { ClaimItem, LicensePlan } from '../types';
+
+const mockPlanState: { plan: LicensePlan } = { plan: 'claimradar' };
+
+vi.mock('../services/licenseService', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../services/licenseService')>();
+  return {
+    ...actual,
+    useLicense: () => ({
+      plan: mockPlanState.plan,
+      seats: mockPlanState.plan === 'warehouse' ? 3 : 1,
+      valid: true,
+      expired: false,
+      clockRollback: false
+    })
+  };
+});
 
 expect.extend(toHaveNoViolations);
+
+function PaywallProbe() {
+  const { open, request } = usePaywall();
+  if (!open) return null;
+  return (
+    <div data-testid="paywall-opened-probe">
+      Paywall open: {request?.plan ?? 'default'}
+    </div>
+  );
+}
 
 function renderMoneyPage() {
   return render(
@@ -16,6 +42,7 @@ function renderMoneyPage() {
       <PaywallProvider>
         <main>
           <MoneyPage />
+          <PaywallProbe />
         </main>
       </PaywallProvider>
     </ToastProvider>
@@ -24,9 +51,28 @@ function renderMoneyPage() {
 
 describe('MoneyPage Component', () => {
   beforeEach(async () => {
+    mockPlanState.plan = 'claimradar';
     localStorage.clear();
     await db.claims.clear();
     await db.settings.clear();
+  });
+
+  describe('Free Tier Gating', () => {
+    it('shows FeatureGate upgrade cards for moneyLedger, settlementReconciliation, and skuCogsPnl and opens paywall on unlock', () => {
+      mockPlanState.plan = 'free';
+      renderMoneyPage();
+
+      const ledgerGate = screen.getByTestId('feature-gate-moneyLedger');
+      expect(ledgerGate).toBeDefined();
+      expect(screen.getByTestId('feature-gate-settlementReconciliation')).toBeDefined();
+      expect(screen.getByTestId('feature-gate-skuCogsPnl')).toBeDefined();
+
+      const unlockBtn = ledgerGate.querySelector('button');
+      expect(unlockBtn).not.toBeNull();
+      fireEvent.click(unlockBtn!);
+
+      expect(screen.getByTestId('paywall-opened-probe').textContent).toContain('claimradar');
+    });
   });
 
   describe('Empty State', () => {

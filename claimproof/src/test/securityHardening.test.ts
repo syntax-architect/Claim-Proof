@@ -10,7 +10,13 @@ import {
   verifyAndActivateToken
 } from '../services/licenseService';
 import * as licenseKeys from '../lib/licenseKeys';
-import { addLabelsCropped, getTodayUsage } from '../lib/quota';
+import {
+  addLabelsCropped,
+  checkLabelQuota,
+  checkRecordingQuota,
+  getTodayUsage
+} from '../lib/quota';
+import { isAccountAuthConfigured } from '../services/accountAuthService';
 import { db } from '../db/schema';
 import { getRawPath, navigateTo, parseHash, type Route } from '../lib/router';
 import { sanitizeAwb } from '../lib/vaultPaths';
@@ -435,5 +441,27 @@ describe('Security Hardening Regression Suite', () => {
       spy.mockRestore();
       await db.license_state.delete('active');
     }
+  });
+
+  it('keeps Free tier (unlimited labels, 5 videos/day) fully usable with zero login and hides auth when unconfigured', async () => {
+    await db.license_state.delete('active');
+    await db.usage_counters.clear();
+    localStorage.removeItem('saboot_monotonic_ts');
+
+    // Free user with zero login stays on free plan
+    const state = await getLicenseState();
+    expect(state.plan).toBe('free');
+
+    // Unlimited basic label cropping without login
+    const cropCheck = await checkLabelQuota(500);
+    expect(cropCheck.allowed).toBe(true);
+
+    // Up to 5 videos/day without login
+    const videoCheck = await checkRecordingQuota();
+    expect(videoCheck.allowed).toBe(true);
+    expect(videoCheck.limit).toBe(5);
+
+    // Offline-only builds without VITE_SUPABASE_* gracefully hide account login UI
+    expect(isAccountAuthConfigured()).toBe(false);
   });
 });

@@ -10,7 +10,9 @@ import {
   Flashlight,
   Grid3x3,
   Keyboard,
+  Lock,
   QrCode,
+  RefreshCw,
   ScanLine,
   Square,
   Usb,
@@ -35,10 +37,16 @@ import {
   type ScannerStatus
 } from '../../lib/cameraScanner';
 import { startHidListener } from '../../lib/hidScanner';
-import { FREE_AWBS_PER_DAY, consumeRecordingQuota } from '../../lib/quota';
+import { FREE_AWBS_PER_DAY, addAwbsRecorded, checkRecordingQuota } from '../../lib/quota';
 import { vaultSubPath } from '../../lib/vaultPaths';
 import { buildClaimFromFlag } from '../../lib/claimRules';
-import { cn } from '../../lib/utils';
+import { formatRupees, cn } from '../../lib/utils';
+import {
+  FEATURE_LABELS,
+  FEATURE_REQUIRED_PLAN,
+  PLAN_DISPLAY_NAMES,
+  getPlan
+} from '../../config/plans';
 import { RecordingPipeline, type CameraErrorType } from '../../services/recordingPipeline';
 import { cacheRecordingMedia } from '../../services/mediaLibrary';
 import { saveRecordingFiles } from '../../services/vaultWriter';
@@ -50,10 +58,15 @@ import {
   type PhonePairingSession
 } from '../../services/phonePairing';
 import { setupDataChannelReceiver } from '../../services/dataChannelTransfer';
-import { planHasFeature, useLicense } from '../../services/licenseService';
+import { FeatureLockedError, planHasFeature, useLicense } from '../../services/licenseService';
+import { useOfflineAction } from '../../providers/OfflineActionProvider';
 import { usePaywall } from '../../providers/PaywallProvider';
 import { registerActiveRecording } from '../../services/recorderCrashGuard';
 import { trackFirstRecordingSaved } from '../../services/telemetry';
+import {
+  checkLowDiskWarning,
+  ensurePersistentStorageAfterFirstSave
+} from '../../services/storageHealth';
 import { RECORDER_CONFIG } from '../../config/recorderConfig';
 import { isFeatureEnabled } from '../../config/featureFlags';
 import { setRecordingActive } from '../../lib/motion';
@@ -317,9 +330,10 @@ function CameraDiagnostic({ errorType, onRetry }: CameraDiagnosticProps) {
 }
 
 export function VideoRecorderStation({ className }: { className?: string }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const toast = useToast();
   const { openPaywall } = usePaywall();
+  const { guardOnlineAction } = useOfflineAction();
   const license = useLicense();
 
   const [stage, setStage] = useState<Stage>('idle');
@@ -442,6 +456,11 @@ export function VideoRecorderStation({ className }: { className?: string }) {
   const unregisterCrashGuardRef = useRef<(() => void) | null>(null);
   const emergencySaveRef = useRef<((reason?: unknown) => Promise<void>) | null>(null);
   const stopAndPersistRef = useRef<(() => Promise<void>) | null>(null);
+  const pendingChainRef = useRef<string | null>(null);
+  const isChainingRef = useRef(false);
+  const startingRef = useRef(false);
+  const scanFlashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const invalidScanFlashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const elapsedRef = useRef(0);
   licenseRef.current = license;
   stageRef.current = stage;
@@ -449,6 +468,31 @@ export function VideoRecorderStation({ className }: { className?: string }) {
   stepTicksRef.current = stepTicks;
   selectedConditionRef.current = selectedCondition;
   linkedDispatchRef.current = linkedDispatch;
+
+  const triggerScanFlash = useCallback((ms = 280) => {
+    setScanFlash(true);
+    if (scanFlashTimerRef.current) clearTimeout(scanFlashTimerRef.current);
+    scanFlashTimerRef.current = setTimeout(() => {
+      scanFlashTimerRef.current = null;
+      setScanFlash(false);
+    }, ms);
+  }, []);
+
+  const triggerInvalidScanFlash = useCallback((ms = 400) => {
+    setInvalidScanFlash(true);
+    if (invalidScanFlashTimerRef.current) clearTimeout(invalidScanFlashTimerRef.current);
+    invalidScanFlashTimerRef.current = setTimeout(() => {
+      invalidScanFlashTimerRef.current = null;
+      setInvalidScanFlash(false);
+    }, ms);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (scanFlashTimerRef.current) clearTimeout(scanFlashTimerRef.current);
+      if (invalidScanFlashTimerRef.current) clearTimeout(invalidScanFlashTimerRef.current);
+    };
+  }, []);
 
   const handleToggleStep = useCallback((stepId: string) => {
     setStepTicks((prev) => {
@@ -489,6 +533,36 @@ export function VideoRecorderStation({ className }: { className?: string }) {
   }, []);
 
   const canCollage = planHasFeature(license.plan, 'collage');
+  const canDualCam = planHasFeature(license.plan, 'dualCameraPip');
+  const canCommandBarcodes = planHasFeature(license.plan, 'commandBarcodes');
+  const canVoice = planHasFeature(license.plan, 'voiceCallouts');
+  const canCancelWatch = planHasFeature(license.plan, 'cancellationWatchlist');
+  const canSixAngle = planHasFeature(license.plan, 'sixAngleCapture');
+  const canPhoneCompanion = planHasFeature(license.plan, 'phoneCompanion');
+
+  const openFeaturePaywall = useCallback(
+    (
+      feat:
+        | 'dualCameraPip'
+        | 'commandBarcodes'
+        | 'voiceCallouts'
+        | 'cancellationWatchlist'
+        | 'sixAngleCapture'
+        | 'phoneCompanion'
+        | 'weighingScale'
+    ) => {
+      const reqPlan = FEATURE_REQUIRED_PLAN[feat];
+      openPaywall({
+        plan: reqPlan,
+        reason: t('tier.lockedFeatureReason', {
+          feature: FEATURE_LABELS[feat],
+          plan: PLAN_DISPLAY_NAMES[reqPlan]
+        }),
+        scope: feat === 'sixAngleCapture' ? 'claimRadar' : 'recordings'
+      });
+    },
+    [openPaywall, t]
+  );
 
   const recent = useLiveQuery(
     () => db.recordings.orderBy('startedAt').reverse().limit(6).toArray(),
@@ -510,21 +584,28 @@ export function VideoRecorderStation({ className }: { className?: string }) {
   const startRecordingFor = useCallback(
     async (code: string) => {
       const pipeline = pipelineRef.current;
-      if (!pipeline || stageRef.current === 'saving') return;
+      if (!pipeline || stageRef.current === 'saving' || startingRef.current || pipeline.recording) {
+        return;
+      }
+      startingRef.current = true;
+      try {
       const video = videoRef.current;
       const canvas = canvasRef.current;
       if (!pipeline.bound && video && canvas) {
         const bound = await pipeline.bind(video, canvas);
         setMode(bound);
       }
-      const quota = await consumeRecordingQuota();
+      const quota = await checkRecordingQuota();
       if (!quota.allowed) {
         playErrorBeep();
         toast.error(
           'Daily free recording limit reached',
-          `${FREE_AWBS_PER_DAY} AWB videos per day on Free — go unlimited from ₹349/mo.`
+          `${FREE_AWBS_PER_DAY} AWB videos per day on Free — go unlimited from ${formatRupees(getPlan('starter')?.monthlyPrice ?? 349)}/mo.`
         );
-        openPaywall({ scope: 'recordings', reason: 'Free plan allows 10 recorded AWBs per day' });
+        openPaywall({
+          scope: 'recordings',
+          reason: `Free plan allows ${FREE_AWBS_PER_DAY} recorded AWBs per day`
+        });
         return;
       }
       const order = await db.orders.where('awb').equals(code).first();
@@ -594,6 +675,15 @@ export function VideoRecorderStation({ className }: { className?: string }) {
         );
       }
 
+      try {
+        const disk = await checkLowDiskWarning();
+        if (disk.lowDisk) {
+          toast.warn(t('recorder.lowDisk.title'), t('recorder.lowDisk.body'));
+        }
+      } catch {
+        /* non-blocking storage check */
+      }
+
       pipeline.startRecording(
         {
           awb: nextParcel.awb,
@@ -646,8 +736,14 @@ export function VideoRecorderStation({ className }: { className?: string }) {
       });
       setStage('recording');
       setRecordingStartedAt(Date.now());
+      if (licenseRef.current.plan === 'free') {
+        await addAwbsRecorded();
+      }
+      } finally {
+        startingRef.current = false;
+      }
     },
-    [maxDurationSec, openPaywall, toast]
+    [maxDurationSec, openPaywall, toast, t]
   );
 
   const emergencySave = useCallback(
@@ -682,7 +778,10 @@ export function VideoRecorderStation({ className }: { className?: string }) {
 
         const startedAt = pipeline.recordingSince ?? Date.now() - result.durationSec * 1000;
         let integrityFields: { sha256?: string; prevHash?: string; hashChainedAt?: number } = {};
-        if (isFeatureEnabled('sha256HashChain')) {
+        if (
+          isFeatureEnabled('sha256HashChain') &&
+          planHasFeature(licenseRef.current.plan, 'sha256HashChain')
+        ) {
           try {
             const sealed = await sealRecordingIntegrity(result.videoBlob, {
               awb: p.awb,
@@ -743,6 +842,7 @@ export function VideoRecorderStation({ className }: { className?: string }) {
         });
         await db.recordings.update(id, { vaultPath: save.vaultPath });
         void trackFirstRecordingSaved();
+      void ensurePersistentStorageAfterFirstSave();
 
         if (type === 'return') {
           const profile = getChecklistProfile(p.marketplace);
@@ -875,7 +975,10 @@ export function VideoRecorderStation({ className }: { className?: string }) {
     try {
       const startedAt = pipeline.recordingSince ?? Date.now() - result.durationSec * 1000;
       let integrityFields: { sha256?: string; prevHash?: string; hashChainedAt?: number } = {};
-      if (isFeatureEnabled('sha256HashChain')) {
+      if (
+        isFeatureEnabled('sha256HashChain') &&
+        planHasFeature(licenseRef.current.plan, 'sha256HashChain')
+      ) {
         try {
           const sealed = await sealRecordingIntegrity(result.videoBlob, {
             awb: p.awb,
@@ -896,6 +999,14 @@ export function VideoRecorderStation({ className }: { className?: string }) {
           /* preserve recording save even if hashing unavailable */
         }
       }
+      const takeIndex =
+        type === 'return'
+          ? (await db.recordings
+              .where('awb')
+              .equals(p.awb)
+              .filter((r) => r.type === 'return')
+              .count()) + 1
+          : undefined;
       const id = await db.recordings.add({
         awb: p.awb,
         orderId: p.orderId,
@@ -913,6 +1024,7 @@ export function VideoRecorderStation({ className }: { className?: string }) {
         photoBytes: result.photoCollage?.size ?? 0,
         photoCollage: canCollage && result.photoCollage !== null,
         vaultPath: vaultSubPath(type, startedAt, p.awb),
+        takeIndex,
         demo: pipeline.bound === 'demo',
         flagged: wasFlagged,
         dualCamera: Boolean(result.dualCamera),
@@ -931,7 +1043,8 @@ export function VideoRecorderStation({ className }: { className?: string }) {
         startedAt,
         video: result.videoBlob,
         videoMime: result.videoMime,
-        photo: canCollage ? result.photoCollage : null
+        photo: canCollage ? result.photoCollage : null,
+        takeIndex
       });
       await db.recordings.update(id, { vaultPath: save.vaultPath });
       try {
@@ -940,6 +1053,7 @@ export function VideoRecorderStation({ className }: { className?: string }) {
         /* storage may be restricted */
       }
       void trackFirstRecordingSaved();
+      void ensurePersistentStorageAfterFirstSave();
 
       if (type === 'return') {
         const profile = getChecklistProfile(p.marketplace);
@@ -1077,14 +1191,19 @@ export function VideoRecorderStation({ className }: { className?: string }) {
       if (!code) return;
 
       // Phase 4: Post-print cancellation / hold interception BEFORE starting recording
-      if (isFeatureEnabled('cancellationInterception')) {
+      if (
+        isFeatureEnabled('cancellationInterception') &&
+        planHasFeature(licenseRef.current.plan, 'cancellationWatchlist')
+      ) {
         const holdEntry = await findCancelledAwb(code);
         if (holdEntry) {
           playErrorBeep();
-          setInvalidScanFlash(true);
-          setTimeout(() => setInvalidScanFlash(false), 600);
+          triggerInvalidScanFlash(600);
           setCancelledAlert({ awb: holdEntry.awb, reason: holdEntry.reason });
-          if (isFeatureEnabled('voiceCallouts')) {
+          if (
+            isFeatureEnabled('voiceCallouts') &&
+            planHasFeature(licenseRef.current.plan, 'voiceCallouts')
+          ) {
             speakVoiceCallout(`STOP! Do not ship. Order ${holdEntry.awb} is cancelled.`, {
               enabled: voiceEnabledRef.current,
               urgent: true
@@ -1099,9 +1218,12 @@ export function VideoRecorderStation({ className }: { className?: string }) {
       if (isFeatureEnabled('commandBarcodesSheet')) {
         const cmd = parseCommandBarcode(code);
         if (cmd) {
+          if (!planHasFeature(licenseRef.current.plan, 'commandBarcodes')) {
+            openFeaturePaywall('commandBarcodes');
+            return;
+          }
           playScanBeep();
-          setScanFlash(true);
-          setTimeout(() => setScanFlash(false), 280);
+          triggerScanFlash(280);
           switch (cmd.action) {
             case 'DISPATCH_MODE':
               setReturnMode(false);
@@ -1158,8 +1280,7 @@ export function VideoRecorderStation({ className }: { className?: string }) {
         }
       }
 
-      setScanFlash(true);
-      setTimeout(() => setScanFlash(false), 280);
+      triggerScanFlash(280);
       if (stageRef.current === 'recording') {
         const currentAwb = parcelRef.current?.awb ?? '';
         if (code === currentAwb) {
@@ -1173,10 +1294,65 @@ export function VideoRecorderStation({ className }: { className?: string }) {
           }
           requestStop();
         } else {
-          /* Chain: save the current clip and start the next one immediately. */
+          /* Chain: in Return mode enforce condition selection first; otherwise serialize stop → start. */
+          if (returnModeRef.current && !selectedConditionRef.current) {
+            pendingChainRef.current = code;
+            setShowConditionRequiredWarning(true);
+            playErrorBeep();
+            toast.warn(
+              'Condition tag required',
+              'Select a return condition before chaining to the next parcel.'
+            );
+            return;
+          }
           playScanBeep();
-          void stopAndPersist();
-          void startRecordingFor(code);
+          const voiceLang = lang === 'hi' ? 'hi' : 'en';
+          const speechLang = lang === 'hi' ? 'hi-IN' : 'en-IN';
+          if (isChainingRef.current) {
+            pendingChainRef.current = code;
+            return;
+          }
+          isChainingRef.current = true;
+          try {
+            let nextCode: string | null = code;
+            while (nextCode) {
+              const targetCode = nextCode;
+              pendingChainRef.current = null;
+              await stopAndPersist();
+              if (
+                isFeatureEnabled('voiceCallouts') &&
+                planHasFeature(licenseRef.current.plan, 'voiceCallouts') &&
+                voiceEnabledRef.current
+              ) {
+                try {
+                  const [priorCount, matchedOrder] = await Promise.all([
+                    db.recordings.where('awb').equals(targetCode).count(),
+                    db.orders.where('awb').equals(targetCode).first()
+                  ]);
+                  speakVoiceCallout(
+                    formatParcelCallout(
+                      {
+                        qty: matchedOrder?.qty ?? 1,
+                        sku: matchedOrder?.sku,
+                        size: matchedOrder?.size,
+                        isReturn: returnModeRef.current,
+                        duplicateCount: priorCount,
+                        matched: Boolean(matchedOrder)
+                      },
+                      voiceLang
+                    ),
+                    { enabled: true, lang: speechLang }
+                  );
+                } catch {
+                  /* best effort callout */
+                }
+              }
+              await startRecordingFor(targetCode);
+              nextCode = pendingChainRef.current;
+            }
+          } finally {
+            isChainingRef.current = false;
+          }
         }
       } else if (stageRef.current === 'idle') {
         try {
@@ -1187,26 +1363,35 @@ export function VideoRecorderStation({ className }: { className?: string }) {
               `AWB ${code} was already recorded ${priorCount} time${priorCount > 1 ? 's' : ''} previously. Starting additional proof recording.`
             );
           }
-          if (isFeatureEnabled('voiceCallouts')) {
+          if (
+            isFeatureEnabled('voiceCallouts') &&
+            planHasFeature(licenseRef.current.plan, 'voiceCallouts')
+          ) {
             const matchedOrder = await db.orders.where('awb').equals(code).first();
+            const voiceLang = lang === 'hi' ? 'hi' : 'en';
+            const speechLang = lang === 'hi' ? 'hi-IN' : 'en-IN';
             speakVoiceCallout(
-              formatParcelCallout({
-                qty: matchedOrder?.qty ?? 1,
-                sku: matchedOrder?.sku,
-                size: matchedOrder?.size,
-                isReturn: returnModeRef.current,
-                duplicateCount: priorCount
-              }),
-              { enabled: voiceEnabledRef.current }
+              formatParcelCallout(
+                {
+                  qty: matchedOrder?.qty ?? 1,
+                  sku: matchedOrder?.sku,
+                  size: matchedOrder?.size,
+                  isReturn: returnModeRef.current,
+                  duplicateCount: priorCount,
+                  matched: Boolean(matchedOrder)
+                },
+                voiceLang
+              ),
+              { enabled: voiceEnabledRef.current, lang: speechLang }
             );
           }
         } catch {
           /* best effort check */
         }
-        void startRecordingFor(code);
+        await startRecordingFor(code);
       }
     },
-    [requestStop, startRecordingFor, stopAndPersist, toast, license.plan, openPaywall, t]
+    [requestStop, startRecordingFor, stopAndPersist, toast, license.plan, openPaywall, openFeaturePaywall, t, lang, triggerScanFlash, triggerInvalidScanFlash]
   );
 
   const handleScanRef = useRef(handleScan);
@@ -1247,12 +1432,12 @@ export function VideoRecorderStation({ className }: { className?: string }) {
       setCameraBlocked(false);
       setCameraError(null);
       toast.success('Camera connected', 'Live webcam stream initialized successfully.');
+      scannerRef.current?.stop();
       const sc = await startCameraScanner(video, (code) => handleScanRef.current(code), {
         isRecording: () => stageRef.current === 'recording',
         onStatus: (status, detail) => setScanner({ status, detail }),
         onInvalidScan: (raw, err) => {
-          setInvalidScanFlash(true);
-          setTimeout(() => setInvalidScanFlash(false), 400);
+          triggerInvalidScanFlash(400);
           toast.warn('Invalid barcode', `${err || 'Code not recognized'}. Re-align the label.`);
         }
       });
@@ -1278,7 +1463,7 @@ export function VideoRecorderStation({ className }: { className?: string }) {
         );
       }
     }
-  }, [toast]);
+  }, [toast, triggerInvalidScanFlash]);
 
   /* ── wiring: pipeline, HID gun, camera scanner, keyboard, visibility ──────────── */
 
@@ -1288,8 +1473,7 @@ export function VideoRecorderStation({ className }: { className?: string }) {
     pipelineRef.current = pipeline;
     const hid = startHidListener((code) => void handleScanRef.current(code), {
       onInvalidScan: (raw, err) => {
-        setInvalidScanFlash(true);
-        setTimeout(() => setInvalidScanFlash(false), 400);
+        triggerInvalidScanFlash(400);
         toast.warn(
           'Invalid scan detected',
           `${err || 'Barcode did not meet validation rules'}. Check your label.`
@@ -1303,7 +1487,10 @@ export function VideoRecorderStation({ className }: { className?: string }) {
       const canvas = canvasRef.current;
       if (!video || !canvas || cancelled) return;
       const bound = await pipeline.bind(video, canvas);
-      if (cancelled) return;
+      if (cancelled) {
+        void pipeline.release();
+        return;
+      }
       setMode(bound);
       const err = pipeline.cameraErrorType;
       setCameraError(err);
@@ -1314,14 +1501,17 @@ export function VideoRecorderStation({ className }: { className?: string }) {
           isRecording: () => stageRef.current === 'recording',
           onStatus: (status, detail) => setScanner({ status, detail }),
           onInvalidScan: (raw, scanErr) => {
-            setInvalidScanFlash(true);
-            setTimeout(() => setInvalidScanFlash(false), 400);
+            triggerInvalidScanFlash(400);
             toast.warn(
               'Invalid barcode',
               `${scanErr || 'Code not recognized'}. Re-align the label.`
             );
           }
         });
+        if (cancelled) {
+          sc.stop();
+          return;
+        }
         scannerRef.current = sc;
         setHasTorch(sc.hasTorch);
         setTorchOn(sc.isTorchOn());
@@ -1359,13 +1549,17 @@ export function VideoRecorderStation({ className }: { className?: string }) {
       }
       if (pipeline.recording) {
         if (emergencySaveRef.current) {
-          void emergencySaveRef.current('unmount while recording');
+          void emergencySaveRef.current('unmount while recording').finally(() => {
+            void pipeline.release();
+          });
+        } else {
+          void pipeline.release();
         }
       } else {
         void pipeline.release();
       }
     };
-  }, [toast]);
+  }, [toast, triggerInvalidScanFlash]);
 
   useEffect(() => {
     const onVisibilityChange = () => {
@@ -1396,10 +1590,15 @@ export function VideoRecorderStation({ className }: { className?: string }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
+      const inEditable =
+        target?.tagName === 'INPUT' ||
+        target?.tagName === 'TEXTAREA' ||
+        target?.tagName === 'SELECT' ||
+        target?.isContentEditable;
       if (
         e.code === 'Space' &&
         stageRef.current === 'recording' &&
-        target?.tagName !== 'TEXTAREA'
+        !inEditable
       ) {
         e.preventDefault();
         requestStopRef.current();
@@ -1417,11 +1616,14 @@ export function VideoRecorderStation({ className }: { className?: string }) {
     () => () => {
       pairingRef.current?.dispose();
       peerConnRef.current?.close();
+      if (phoneVideoRef.current) {
+        phoneVideoRef.current.srcObject = null;
+      }
     },
     []
   );
 
-  async function startPairingRoom() {
+  async function runPairingRoom() {
     setPairingBusy(true);
     try {
       if (pairingRef.current) {
@@ -1455,47 +1657,58 @@ export function VideoRecorderStation({ className }: { className?: string }) {
           },
           onVerified: async ({ videoBlob, metadata, mime }: any) => {
             setPhoneTransferProgress(null);
-            playSavedBeep();
-            toast.success(
-              'Phone recording verified',
-              `AWB ${metadata.awb} received and SHA-256 verified directly from phone.`
-            );
+            try {
+              playSavedBeep();
+              toast.success(
+                'Phone recording verified',
+                `AWB ${metadata.awb} received and SHA-256 verified directly from phone.`
+              );
 
-            // Save to disk Evidence Vault (Rule 4 & Rule 11)
-            const mode = metadata.mode || 'dispatch';
-            const startedAt = metadata.startedAt || Date.now();
-            const id = await db.recordings.add({
-              awb: metadata.awb,
-              orderId: metadata.orderId,
-              sku: metadata.sku,
-              qty: metadata.qty,
-              size: metadata.size || 'STD',
-              courier: 'Unknown',
-              marketplace: 'Unknown',
-              type: mode,
-              startedAt,
-              endedAt: Date.now(),
-              durationSec: 10,
-              videoMime: mime,
-              videoBytes: videoBlob.size,
-              photoBytes: 0,
-              photoCollage: false,
-              vaultPath: vaultSubPath(mode, startedAt, metadata.awb),
-              demo: false,
-              flagged: false
-            });
+              // Save to disk Evidence Vault (Rule 4 & Rule 11)
+              const mode = metadata.mode || 'dispatch';
+              const startedAt = metadata.startedAt || Date.now();
+              const id = await db.recordings.add({
+                awb: metadata.awb,
+                orderId: metadata.orderId,
+                sku: metadata.sku,
+                qty: metadata.qty,
+                size: metadata.size || 'STD',
+                courier: 'Unknown',
+                marketplace: 'Unknown',
+                type: mode,
+                startedAt,
+                endedAt: Date.now(),
+                durationSec: 10,
+                videoMime: mime,
+                videoBytes: videoBlob.size,
+                photoBytes: 0,
+                photoCollage: false,
+                vaultPath: vaultSubPath(mode, startedAt, metadata.awb),
+                demo: false,
+                flagged: false
+              });
 
-            await cacheRecordingMedia(id, videoBlob, null);
-            const save = await saveRecordingFiles({
-              awb: metadata.awb,
-              type: mode,
-              startedAt,
-              video: videoBlob,
-              videoMime: mime,
-              photo: null
-            });
-            await db.recordings.update(id, { vaultPath: save.vaultPath });
-            void trackFirstRecordingSaved();
+              await cacheRecordingMedia(id, videoBlob, null);
+              const save = await saveRecordingFiles({
+                awb: metadata.awb,
+                type: mode,
+                startedAt,
+                video: videoBlob,
+                videoMime: mime,
+                photo: null
+              });
+              await db.recordings.update(id, { vaultPath: save.vaultPath });
+              void trackFirstRecordingSaved();
+              void ensurePersistentStorageAfterFirstSave();
+            } catch (err) {
+              playErrorBeep();
+              toast.error(
+                'Could not save phone recording',
+                err instanceof Error
+                  ? `${err.message}. Keep the video on your phone and retry.`
+                  : 'Unexpected storage error. Keep the video on your phone and retry.'
+              );
+            }
           },
           onError: (err: any) => {
             setPhoneTransferProgress(null);
@@ -1527,19 +1740,27 @@ export function VideoRecorderStation({ className }: { className?: string }) {
         onPhoneDisconnected: () => {
           setPairedPhone(null);
           setPhoneStream(null);
+          if (phoneVideoRef.current) {
+            phoneVideoRef.current.srcObject = null;
+          }
           toast.info('Phone companion disconnected');
         },
         onSignal: async (signal: any) => {
-          if (signal.type === 'offer') {
-            await pc.setRemoteDescription(new RTCSessionDescription(signal.sdp));
-            const answer = await pc.createAnswer();
-            await pc.setLocalDescription(answer);
-            await session.sendSignal({
-              type: 'answer',
-              sdp: answer
-            });
-          } else if (signal.type === 'candidate' && signal.candidate) {
-            await pc.addIceCandidate(new RTCIceCandidate(signal.candidate));
+          if (pc.signalingState === 'closed') return;
+          try {
+            if (signal.type === 'offer') {
+              await pc.setRemoteDescription(new RTCSessionDescription(signal.sdp));
+              const answer = await pc.createAnswer();
+              await pc.setLocalDescription(answer);
+              await session.sendSignal({
+                type: 'answer',
+                sdp: answer
+              });
+            } else if (signal.type === 'candidate' && signal.candidate) {
+              await pc.addIceCandidate(new RTCIceCandidate(signal.candidate));
+            }
+          } catch (sigErr) {
+            console.warn('[VideoRecorderStation] WebRTC signaling error:', sigErr);
           }
         }
       });
@@ -1554,10 +1775,35 @@ export function VideoRecorderStation({ className }: { className?: string }) {
         `Scan the QR with your smartphone — 2-minute token active.`
       );
     } catch (e) {
+      if (!pairingRef.current && peerConnRef.current) {
+        peerConnRef.current.close();
+        peerConnRef.current = null;
+      }
+      if (e instanceof FeatureLockedError) {
+        openPaywall({ plan: e.requiredPlan, reason: e.message, scope: 'recordings' });
+        return;
+      }
       toast.error('Pairing failed', e instanceof Error ? e.message : String(e));
     } finally {
       setPairingBusy(false);
     }
+  }
+
+  function startPairingRoom() {
+    if (!planHasFeature(licenseRef.current.plan, 'phoneCompanion')) {
+      openFeaturePaywall('phoneCompanion');
+      return;
+    }
+    guardOnlineAction(
+      {
+        actionLabel: 'Wireless Phone Pairing',
+        customNote:
+          'Live Wi-Fi phone pairing requires internet. Local webcam and USB barcode scanner recording continue working offline.'
+      },
+      () => {
+        void runPairingRoom();
+      }
+    );
   }
 
   const handleRetryCamera = useCallback(() => {
@@ -1565,13 +1811,17 @@ export function VideoRecorderStation({ className }: { className?: string }) {
   }, [retryCamera]);
 
   const handleUpgradeCollage = useCallback(() => {
-    openPaywall({ scope: 'collage' });
+    openPaywall({ scope: 'collage', plan: 'claimradar' });
   }, [openPaywall]);
 
   const handleToggleScale = useCallback(() => {
     if (scaleHandle) {
       void scaleHandle.disconnect();
       setScaleHandle(null);
+      return;
+    }
+    if (!planHasFeature(licenseRef.current.plan, 'weighingScale')) {
+      openFeaturePaywall('weighingScale');
       return;
     }
     if (!isWebSerialSupported()) {
@@ -1581,13 +1831,21 @@ export function VideoRecorderStation({ className }: { className?: string }) {
     void connectSerialScale(
       (reading) => setWeightGrams(String(reading.grams)),
       (msg) => toast.error(t('captureDetails.scaleError'), msg)
-    ).then((h) => {
-      if (h) {
-        setScaleHandle(h);
-        toast.success(t('captureDetails.scaleConnected'));
-      }
-    });
-  }, [scaleHandle, toast, t]);
+    )
+      .then((h) => {
+        if (h) {
+          setScaleHandle(h);
+          toast.success(t('captureDetails.scaleConnected'));
+        }
+      })
+      .catch((err) => {
+        if (err instanceof FeatureLockedError) {
+          openPaywall({ plan: err.requiredPlan, reason: err.message, scope: 'recordings' });
+          return;
+        }
+        toast.error(t('captureDetails.scaleError'), err instanceof Error ? err.message : String(err));
+      });
+  }, [scaleHandle, toast, t, openPaywall, openFeaturePaywall]);
 
   const handleAddItemScan = useCallback(() => {
     const res = addItemScan(itemScans, itemScanInput);
@@ -1615,51 +1873,82 @@ export function VideoRecorderStation({ className }: { className?: string }) {
         subtitle="Scan → uncut video starts itself → scan the next parcel to chain instantly"
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            {isFeatureEnabled('dualCameraPip') && (
-              <div className="glass-soft flex items-center gap-2 px-2.5 py-1.5">
-                <Camera className={cn('h-3.5 w-3.5', pipActive ? 'text-proof-400' : 'text-slate-400')} />
-                <select
-                  aria-label={t('recorder.pip.selectLabel')}
-                  value={secondaryCamId}
-                  onFocus={() => {
-                    void pipelineRef.current?.listVideoDevices().then(setAvailableCameras);
-                  }}
-                  onChange={(e) => {
-                    const nextId = e.target.value;
-                    setSecondaryCamId(nextId);
-                    if (!nextId) {
-                      pipelineRef.current?.detachSecondaryCamera();
-                      setPipActive(false);
-                      return;
-                    }
-                    void pipelineRef.current?.attachSecondaryCamera(nextId).then((ok) => {
-                      setPipActive(ok);
-                      if (ok) {
-                        toast.success(t('recorder.pip.connected'));
-                      } else {
-                        toast.error(t('recorder.pip.failed'));
+            {isFeatureEnabled('dualCameraPip') &&
+              (canDualCam ? (
+                <div className="glass-soft flex min-w-0 max-w-full items-center gap-1.5 px-2.5 py-1.5">
+                  <Camera className={cn('h-3.5 w-3.5 shrink-0', pipActive ? 'text-proof-400' : 'text-slate-400')} />
+                  <select
+                    aria-label={t('recorder.pip.selectLabel')}
+                    value={secondaryCamId}
+                    onFocus={() => {
+                      void pipelineRef.current?.listVideoDevices().then(setAvailableCameras);
+                    }}
+                    onChange={(e) => {
+                      const nextId = e.target.value;
+                      setSecondaryCamId(nextId);
+                      if (!nextId) {
+                        pipelineRef.current?.detachSecondaryCamera();
+                        setPipActive(false);
+                        return;
                       }
-                    });
-                  }}
-                  className="max-w-[140px] bg-transparent text-[11px] text-slate-200 focus:outline-none"
-                >
-                  <option value="" className="bg-ink-900">
-                    {t('recorder.pip.offOption')}
-                  </option>
-                  {availableCameras.map((cam, idx) => (
-                    <option key={cam.deviceId || idx} value={cam.deviceId} className="bg-ink-900">
-                      {cam.label || `Camera ${idx + 1}`}
+                      void pipelineRef.current?.attachSecondaryCamera(nextId).then((ok) => {
+                        setPipActive(ok);
+                        if (ok) {
+                          toast.success(t('recorder.pip.connected'));
+                        } else {
+                          toast.error(t('recorder.pip.failed'));
+                        }
+                      });
+                    }}
+                    className="max-w-[140px] min-w-0 bg-transparent text-[11px] text-slate-200 focus:outline-none sm:max-w-[180px]"
+                  >
+                    <option value="" className="bg-ink-900">
+                      {t('recorder.pip.offOption')}
                     </option>
-                  ))}
-                </select>
-              </div>
-            )}
+                    {availableCameras.map((cam, idx) => (
+                      <option key={cam.deviceId || idx} value={cam.deviceId} className="bg-ink-900">
+                        {cam.label || `Camera ${idx + 1}`}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void pipelineRef.current?.listVideoDevices().then((list) => {
+                        setAvailableCameras(list);
+                        toast.info(t('recorder.pip.refreshed', { count: String(list.length) }));
+                      });
+                    }}
+                    aria-label={t('recorder.pip.refreshLabel')}
+                    title={t('recorder.pip.refreshLabel')}
+                    className="rounded p-0.5 text-slate-400 transition hover:bg-ink-800 hover:text-proof-300"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ) : (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  icon={Lock}
+                  onClick={() => openFeaturePaywall('dualCameraPip')}
+                  data-testid="dual-cam-locked-btn"
+                >
+                  {t('recorder.pip.selectLabel')}
+                </Button>
+              ))}
             {isFeatureEnabled('commandBarcodesSheet') && (
               <Button
                 variant="outline"
                 size="sm"
-                icon={QrCode}
-                onClick={() => setCommandSheetOpen(true)}
+                icon={canCommandBarcodes ? QrCode : Lock}
+                onClick={() => {
+                  if (!canCommandBarcodes) {
+                    openFeaturePaywall('commandBarcodes');
+                    return;
+                  }
+                  setCommandSheetOpen(true);
+                }}
                 data-testid="open-command-sheet-btn"
               >
                 {t('commands.toolbarButton')}
@@ -1669,8 +1958,14 @@ export function VideoRecorderStation({ className }: { className?: string }) {
               <Button
                 variant="outline"
                 size="sm"
-                icon={Ban}
-                onClick={() => setCancelModalOpen(true)}
+                icon={canCancelWatch ? Ban : Lock}
+                onClick={() => {
+                  if (!canCancelWatch) {
+                    openFeaturePaywall('cancellationWatchlist');
+                    return;
+                  }
+                  setCancelModalOpen(true);
+                }}
                 data-testid="open-cancel-watch-btn"
               >
                 {t('cancelWatch.toolbarButton')}
@@ -1680,8 +1975,14 @@ export function VideoRecorderStation({ className }: { className?: string }) {
               <Button
                 variant="outline"
                 size="sm"
-                icon={Grid3x3}
-                onClick={() => setSixAngleOpen(true)}
+                icon={canSixAngle ? Grid3x3 : Lock}
+                onClick={() => {
+                  if (!canSixAngle) {
+                    openFeaturePaywall('sixAngleCapture');
+                    return;
+                  }
+                  setSixAngleOpen(true);
+                }}
                 data-testid="open-six-angle-btn"
               >
                 {t('sixAngle.toolbarButton')}
@@ -1689,14 +1990,20 @@ export function VideoRecorderStation({ className }: { className?: string }) {
             )}
             {isFeatureEnabled('voiceCallouts') && (
               <Button
-                variant={voiceEnabled ? 'secondary' : 'ghost'}
+                variant={canVoice && voiceEnabled ? 'secondary' : 'ghost'}
                 size="sm"
-                icon={voiceEnabled ? Volume2 : VolumeX}
-                onClick={() => setVoiceEnabled((v) => !v)}
+                icon={!canVoice ? Lock : voiceEnabled ? Volume2 : VolumeX}
+                onClick={() => {
+                  if (!canVoice) {
+                    openFeaturePaywall('voiceCallouts');
+                    return;
+                  }
+                  setVoiceEnabled((v) => !v);
+                }}
                 aria-label={t('voice.toggleLabel')}
                 data-testid="voice-callout-toggle"
               >
-                {voiceEnabled ? t('voice.on') : t('voice.off')}
+                {canVoice ? (voiceEnabled ? t('voice.on') : t('voice.off')) : t('voice.off')}
               </Button>
             )}
             <div className="glass-soft flex items-center gap-3 px-3 py-2">
@@ -1965,6 +2272,7 @@ export function VideoRecorderStation({ className }: { className?: string }) {
                 <ZoomIn className="h-3 w-3 text-slate-400" />
                 <input
                   type="range"
+                  aria-label="Camera zoom"
                   min={zoomRange.min}
                   max={zoomRange.max}
                   step={zoomRange.step}
@@ -2001,9 +2309,15 @@ export function VideoRecorderStation({ className }: { className?: string }) {
                   variant="ghost"
                   size="xs"
                   loading={pairingBusy}
-                  onClick={() => void startPairingRoom()}
+                  onClick={startPairingRoom}
+                  data-testid="start-phone-pairing-btn"
                 >
-                  <QrCode className="h-3 w-3" /> Start phone pairing room
+                  {canPhoneCompanion ? (
+                    <QrCode className="h-3 w-3" aria-hidden="true" />
+                  ) : (
+                    <Lock className="h-3 w-3" aria-hidden="true" />
+                  )}{' '}
+                  Start phone pairing room
                 </Button>
               )
             ) : (

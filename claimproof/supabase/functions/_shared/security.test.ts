@@ -102,4 +102,49 @@ describe('shared Edge security & distributed rate limiting', () => {
     );
     expect(deny.allowed).toBe(false);
   });
+
+  it('fails closed on browser origins when APP_ALLOWED_ORIGINS is empty', () => {
+    // Browser origin MUST be refused when allowlist is empty
+    const browserBlocked = resolveAllowedOrigin(
+      'https://attacker.example',
+      '',
+      'content-type',
+      'POST, OPTIONS'
+    );
+    expect(browserBlocked).toEqual({ allowed: false, headers: {} });
+
+    // Localhost origin is also refused unless ALLOW_LOCALHOST_CORS=true is explicitly set
+    const localhostBlocked = resolveAllowedOrigin(
+      'http://localhost:5173',
+      '',
+      'content-type',
+      'POST, OPTIONS'
+    );
+    expect(localhostBlocked).toEqual({ allowed: false, headers: {} });
+
+    const localhostDev = resolveAllowedOrigin(
+      'http://localhost:5173',
+      '',
+      'content-type',
+      'POST, OPTIONS',
+      { allowLocalhost: true }
+    );
+    expect(localhostDev.allowed).toBe(true);
+    expect(localhostDev.headers['Access-Control-Allow-Origin']).toBe('http://localhost:5173');
+
+    // Non-localhost origin stays refused even when allowLocalhost=true
+    const nonLocalBlocked = resolveAllowedOrigin(
+      'https://evil.example',
+      '',
+      'content-type',
+      'POST, OPTIONS',
+      { allowLocalhost: true }
+    );
+    expect(nonLocalBlocked).toEqual({ allowed: false, headers: {} });
+
+    // Server-to-server requests (no Origin header) remain allowed for webhooks
+    const s2s = resolveAllowedOrigin(null, '', 'content-type', 'POST, OPTIONS');
+    expect(s2s.allowed).toBe(true);
+    expect(s2s.headers['Access-Control-Allow-Origin']).toBeUndefined();
+  });
 });

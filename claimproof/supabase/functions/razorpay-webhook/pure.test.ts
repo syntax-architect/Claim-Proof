@@ -21,6 +21,9 @@ import {
   MAX_WEBHOOK_BODY_BYTES,
   CANONICAL_PLAN_PRICES_PAISE,
   validatePlanPayment,
+  inferPlanFromAmount,
+  sendLicenseEmailViaResend,
+  buildLicenseEmailContent,
   canTransitionStatus
 } from './pure.ts';
 import { LICENSE_JWT_PUBLIC_JWK, LICENSE_JWT_KID } from '../../../src/lib/licenseKeys';
@@ -1208,6 +1211,615 @@ describe('Pure License & Webhook Utilities', () => {
       expect(payRes.ok).toBe(false);
       expect(payRes.status).toBe(409);
       expect(mock.events.get('evt_dup_pay_1')?.alertReason).toContain('Duplicate razorpay_payment_id');
+    });
+
+    it('infers plan, creates cp_customers row, mints unbound ES256 key, and emails buyer on plain Payment Links', async () => {
+      const pair = await crypto.subtle.generateKey(
+        { name: 'ECDSA', namedCurve: 'P-256' },
+        true,
+        ['sign', 'verify']
+      );
+      const privJwk = await crypto.subtle.exportKey('jwk', pair.privateKey);
+
+      const cases: Array<{
+        amount: number;
+        plan: 'starter' | 'claimradar' | 'warehouse';
+        interval: 'monthly' | 'annual';
+        seats: number;
+      }> = [
+        { amount: 34900, plan: 'starter', interval: 'monthly', seats: 1 },
+        { amount: 249900, plan: 'starter', interval: 'annual', seats: 1 },
+        { amount: 59900, plan: 'claimradar', interval: 'monthly', seats: 1 },
+        { amount: 449900, plan: 'claimradar', interval: 'annual', seats: 1 },
+        { amount: 119900, plan: 'warehouse', interval: 'monthly', seats: 3 },
+        { amount: 899900, plan: 'warehouse', interval: 'annual', seats: 3 }
+      ];
+
+      for (const tc of cases) {
+        const inferred = inferPlanFromAmount(tc.amount, 'INR');
+        expect(inferred).toEqual({
+          ok: true,
+          plan: tc.plan,
+          interval: tc.interval,
+          amountPaise: tc.amount
+        });
+      }
+      expect(inferPlanFromAmount(12345, 'INR').ok).toBe(false);
+
+      const customers = new Map<string, { id: string; email: string; phone?: string | null }>();
+      const events = new Map<string, { alertReason?: string }>();
+      const licenses = new Map<string, Record<string, unknown>>();
+      const audits: Array<{ action: string; details?: Record<string, unknown> }> = [];
+      const sentEmails: Array<{ to: string; subject: string; html: string; text: string; token: string }> = [];
+
+      const adapter: WebhookDatabaseAdapter = {
+        async isEventProcessed(id) {
+          return events.has(id);
+        },
+        async recordEvent(id) {
+          events.set(id, {});
+        },
+        async flagEventAlert(id, reason) {
+          const e = events.get(id);
+          if (e) e.alertReason = reason;
+        },
+        async upsertCustomer({ email, phone }) {
+          const id = `cust_${email}`;
+          customers.set(email, { id, email, phone });
+          return { id };
+        },
+        async upsertLicense(lic) {
+          const id = `lic_${lic.razorpay_payment_id}`;
+          licenses.set(id, { id, ...lic });
+          return { id, jti: lic.jti, status: lic.status };
+        },
+        async getLicenseBySubscriptionId() {
+          return null;
+        },
+        async getLicenseByPaymentId(paymentId) {
+          for (const l of licenses.values()) {
+            if (l.razorpay_payment_id === paymentId) {
+              return l as unknown as {
+                id: string;
+                plan: string;
+                seats: number;
+                status: string;
+              };
+            }
+          }
+          return null;
+        },
+        async updateLicense(id, updates) {
+          const existing = licenses.get(id);
+          if (existing) licenses.set(id, { ...existing, ...updates });
+        },
+        async revokeLicenseByPaymentId() {
+          /* noop */
+        },
+        async recordAudit(entry) {
+          audits.push({ action: entry.action, details: entry.details });
+        },
+        async recordPayment() {
+          /* noop */
+        }
+      };
+
+      // Warehouse annual Payment Link with NO notes.plan and NO notes.fingerprint
+      const whBody = JSON.stringify({
+        event: 'payment.captured',
+        created_at: 1775100000,
+        payload: {
+          payment: {
+            entity: {
+              id: 'pay_pl_warehouse_1',
+              amount: 899900,
+              currency: 'INR',
+              status: 'captured',
+              email: 'Buyer@Warehouse.IN',
+              contact: '+919876543210',
+              notes: {}
+            }
+          }
+        }
+      });
+
+      const whRes = await processRazorpayWebhook(whBody, await computeSig(whBody), secret, adapter, {
+        signingKey: privJwk,
+        kid: 'cp-dev-1',
+        eventIdHeader: 'evt_pl_wh_1',
+        sendLicenseEmail: async (payload) => {
+          sentEmails.push(payload);
+          return { ok: true, id: 'email_123' };
+        }
+      });
+
+      expect(whRes.ok).toBe(true);
+      expect(whRes.status).toBe(200);
+      expect(whRes.emailSent).toBe(true);
+      expect(whRes.token).toBeDefined();
+
+      // Customer row created & linked
+      expect(customers.get('buyer@warehouse.in')?.phone).toBe('+919876543210');
+      const storedLic = licenses.get('lic_pay_pl_warehouse_1')!;
+      expect(storedLic.customer_id).toBe('cust_buyer@warehouse.in');
+      expect(storedLic.plan).toBe('warehouse');
+      expect(storedLic.seats).toBe(3);
+      expect(storedLic.max_seats).toBe(3);
+      expect(storedLic.fingerprint_sha).toBeNull();
+
+      // Unbound ES256 JWT has NO fp, seats=3, maxDevices=3
+      const payloadJson = JSON.parse(
+        new TextDecoder().decode(base64UrlToBytes(whRes.token!.split('.')[1]))
+      ) as Record<string, unknown>;
+      expect(payloadJson.plan).toBe('warehouse');
+      expect(payloadJson.seats).toBe(3);
+      expect(payloadJson.maxDevices).toBe(3);
+      expect(payloadJson.fp).toBeUndefined();
+
+      // Email contains plan name, 3 PC workstations, IST expiry, key, and 3 steps
+      expect(sentEmails).toHaveLength(1);
+      expect(sentEmails[0].to).toBe('buyer@warehouse.in');
+      expect(sentEmails[0].text).toContain('Warehouse');
+      expect(sentEmails[0].text).toContain('3 PC workstations');
+      expect(sentEmails[0].text).toContain('IST');
+      expect(sentEmails[0].text).toContain(whRes.token!);
+      expect(sentEmails[0].html).toContain('Activate in 3 steps');
+
+      const emailAudit = audits.find((a) => a.action === 'email_sent');
+      expect(emailAudit).toBeDefined();
+      expect(emailAudit?.details?.resendId).toBe('email_123');
+      // Never leak raw license token inside audit details
+      expect(JSON.stringify(emailAudit?.details ?? {})).not.toContain(whRes.token!);
+
+      // Unknown amount without notes.plan rejects with 422 and logs alert
+      const badAmtBody = JSON.stringify({
+        event: 'payment.captured',
+        created_at: 1775100010,
+        payload: {
+          payment: {
+            entity: {
+              id: 'pay_pl_unknown_amt',
+              amount: 12345,
+              currency: 'INR',
+              status: 'captured',
+              email: 'buyer@example.in',
+              notes: {}
+            }
+          }
+        }
+      });
+      const badAmtRes = await processRazorpayWebhook(
+        badAmtBody,
+        await computeSig(badAmtBody),
+        secret,
+        adapter,
+        { signingKey: privJwk, eventIdHeader: 'evt_pl_bad_amt' }
+      );
+      expect(badAmtRes.ok).toBe(false);
+      expect(badAmtRes.status).toBe(422);
+      expect(events.get('evt_pl_bad_amt')?.alertReason).toContain('Unrecognized payment amount');
+    });
+
+    it('keeps webhook 200 OK and logs email_failed when Resend fails', async () => {
+      const pair = await crypto.subtle.generateKey(
+        { name: 'ECDSA', namedCurve: 'P-256' },
+        true,
+        ['sign', 'verify']
+      );
+      const privJwk = await crypto.subtle.exportKey('jwk', pair.privateKey);
+      const mock = createHardenedMockDb();
+
+      const body = JSON.stringify({
+        event: 'payment.captured',
+        created_at: 1775100500,
+        payload: {
+          payment: {
+            entity: {
+              id: 'pay_resend_fail_1',
+              amount: 34900,
+              currency: 'INR',
+              status: 'captured',
+              email: 'starter@seller.in',
+              notes: {}
+            }
+          }
+        }
+      });
+
+      const res = await processRazorpayWebhook(body, await computeSig(body), secret, mock.adapter, {
+        signingKey: privJwk,
+        kid: 'cp-dev-1',
+        eventIdHeader: 'evt_resend_fail_1',
+        sendLicenseEmail: (payload) =>
+          sendLicenseEmailViaResend({
+            apiKey: 're_test_key',
+            fromEmail: 'licenses@saboot.in',
+            payload,
+            fetchImpl: async () => new Response('rate_limited', { status: 429 })
+          })
+      });
+
+      expect(res.ok).toBe(true);
+      expect(res.status).toBe(200);
+      expect(res.emailSent).toBe(false);
+      expect(res.token).toBeDefined();
+      expect(mock.licenses.get('lic_pay_resend_fail_1')?.status).toBe('active');
+      expect(mock.audits.some((a) => a.action === 'email_failed')).toBe(true);
+
+      // Direct check on email content helper
+      const preview = buildLicenseEmailContent({
+        to: 'starter@seller.in',
+        plan: 'starter',
+        seats: 1,
+        expiresAtIso: '2027-01-26T00:00:00.000Z',
+        jti: 'cp_test_1',
+        token: 'a.b.c'
+      });
+      expect(preview.text).toContain('1 PC workstation');
+      expect(preview.text).toContain('IST');
+    });
+
+    it('releases event claim on missing signing key (requireSigningKey), milestoneBlocked, and transient error before mutation', async () => {
+      const released: string[] = [];
+      const events = new Set<string>();
+      const audits: string[] = [];
+      const adapter: WebhookDatabaseAdapter = {
+        async isEventProcessed(id) {
+          return events.has(id);
+        },
+        async recordEvent(id) {
+          if (events.has(id)) return false;
+          events.add(id);
+          return true;
+        },
+        async releaseEvent(id) {
+          events.delete(id);
+          released.push(id);
+        },
+        async getManualSalesCount() {
+          return 5;
+        },
+        async upsertLicense() {
+          throw new Error('DB blip');
+        },
+        async getLicenseBySubscriptionId() {
+          return null;
+        },
+        async getLicenseByPaymentId() {
+          return null;
+        },
+        async updateLicense() {
+          /* noop */
+        },
+        async revokeLicenseByPaymentId() {
+          /* noop */
+        },
+        async recordAudit(entry) {
+          audits.push(entry.action);
+        },
+        async recordPayment() {
+          /* noop */
+        }
+      };
+
+      const capBody = JSON.stringify({
+        event: 'payment.captured',
+        created_at: 1775200000,
+        payload: {
+          payment: {
+            entity: {
+              id: 'pay_nokey_1',
+              amount: 34900,
+              currency: 'INR',
+              status: 'captured',
+              notes: {}
+            }
+          }
+        }
+      });
+
+      const noKeyRes = await processRazorpayWebhook(capBody, await computeSig(capBody), secret, adapter, {
+        eventIdHeader: 'evt_nokey_1',
+        requireSigningKey: true
+      });
+      expect(noKeyRes.ok).toBe(false);
+      expect(noKeyRes.status).toBe(500);
+      expect(released).toContain('evt_nokey_1');
+      expect(events.has('evt_nokey_1')).toBe(false);
+      expect(audits).toContain('signing_key_missing');
+
+      const subBody = JSON.stringify({
+        event: 'subscription.activated',
+        created_at: 1775200010,
+        payload: {
+          subscription: { entity: { id: 'sub_gate_rel', notes: { plan: 'claimradar' } } }
+        }
+      });
+      const gateRes = await processRazorpayWebhook(subBody, await computeSig(subBody), secret, adapter, {
+        eventIdHeader: 'evt_gate_rel_1'
+      });
+      expect(gateRes.status).toBe(403);
+      expect(released).toContain('evt_gate_rel_1');
+      expect(events.has('evt_gate_rel_1')).toBe(false);
+
+      // Concurrent duplicate claim returning false => 200 deduped
+      events.add('evt_race_dup');
+      const raceAdapter: WebhookDatabaseAdapter = {
+        ...adapter,
+        async isEventProcessed() {
+          return false;
+        }
+      };
+      const dupRes = await processRazorpayWebhook(capBody, await computeSig(capBody), secret, raceAdapter, {
+        eventIdHeader: 'evt_race_dup'
+      });
+      expect(dupRes).toMatchObject({ ok: true, status: 200, deduped: true });
+    });
+
+    it('rejects invalid plan in subscription.activated and scrubs secrets in Resend errors', async () => {
+      const mock = createHardenedMockDb();
+      const badPlanSub = JSON.stringify({
+        event: 'subscription.activated',
+        created_at: 1775200100,
+        payload: {
+          subscription: { entity: { id: 'sub_bad_plan', notes: { plan: 'bogus_tier' } } }
+        }
+      });
+      const res = await processRazorpayWebhook(badPlanSub, await computeSig(badPlanSub), secret, mock.adapter, {
+        eventIdHeader: 'evt_bad_plan_1',
+        manualSalesCount: 25
+      });
+      expect(res.ok).toBe(false);
+      expect(res.status).toBe(422);
+      expect(mock.events.get('evt_bad_plan_1')?.alertReason).toContain('Unknown plan');
+
+      // Scrub API key & raw token from Resend error messages
+      const emailErr = await sendLicenseEmailViaResend({
+        apiKey: 're_super_secret_123',
+        fromEmail: 'licenses@saboot.in',
+        payload: buildLicenseEmailContent({
+          to: 'seller@example.in',
+          plan: 'starter',
+          seats: 1,
+          expiresAtIso: '2027-01-26T00:00:00.000Z',
+          jti: 'cp_scrub_1',
+          token: 'raw.jwt.secret_token_xyz'
+        }),
+        fetchImpl: async () =>
+          new Response('bad key re_super_secret_123 token raw.jwt.secret_token_xyz', { status: 401 })
+      });
+      expect(emailErr.ok).toBe(false);
+      expect(emailErr.error).not.toContain('re_super_secret_123');
+      expect(emailErr.error).not.toContain('raw.jwt.secret_token_xyz');
+      expect(emailErr.error).toContain('[REDACTED]');
+    });
+
+    it('uses Warehouse 3-Table Pack display name and delivers best-effort lifecycle & admin alert emails', async () => {
+      const pair = await crypto.subtle.generateKey(
+        { name: 'ECDSA', namedCurve: 'P-256' },
+        true,
+        ['sign', 'verify']
+      );
+      const privJwk = await crypto.subtle.exportKey('jwk', pair.privateKey);
+      const mock = createHardenedMockDb();
+      const sent: Array<{ to: string; subject: string; text: string; redactValues?: string[] }> = [];
+
+      const sendTransactionalEmail = async (payload: {
+        to: string;
+        subject: string;
+        text: string;
+        html: string;
+        previewText: string;
+        redactValues?: string[];
+      }) => {
+        sent.push(payload);
+        return { ok: true, id: `tx_${sent.length}` };
+      };
+
+      const lookupCustomerEmail = async () => 'buyer@warehouse.in';
+
+      // Verify Warehouse 3-Table Pack display name
+      const deliveryPreview = buildLicenseEmailContent({
+        to: 'buyer@warehouse.in',
+        plan: 'warehouse',
+        seats: 3,
+        expiresAtIso: '2027-01-26T00:00:00.000Z',
+        jti: 'cp_wh_name',
+        token: 'a.b.c',
+        paymentId: 'pay_wh_name',
+        amountPaise: 899900,
+        interval: 'annual',
+        purchasedAt: 1775100000
+      });
+      expect(deliveryPreview.subject).toContain('Warehouse 3-Table Pack');
+      expect(deliveryPreview.text).toContain('₹8,999');
+      expect(deliveryPreview.text).toContain('pay_wh_name');
+
+      // Seed existing subscription license
+      await mock.adapter.upsertLicense({
+        id: 'lic_sub_life_1',
+        plan: 'claimradar',
+        seats: 1,
+        status: 'active',
+        jti: 'jti_sub_life_1',
+        razorpay_payment_id: 'pay_sub_life_1',
+        expires_at: '2027-01-26T00:00:00.000Z',
+        last_event_at: 1775000000
+      });
+
+      let subStatus = 'active';
+      const subAdapter: WebhookDatabaseAdapter = {
+        ...mock.adapter,
+        async getManualSalesCount() {
+          return 25;
+        },
+        async getLicenseBySubscriptionId(subId) {
+          if (subId === 'sub_life_1') {
+            return {
+              id: 'lic_sub_life_1',
+              plan: 'claimradar',
+              seats: 1,
+              status: subStatus,
+              jti: 'jti_sub_life_1',
+              expires_at: '2027-01-26T00:00:00.000Z',
+              last_event_at: 1775000000
+            };
+          }
+          return null;
+        }
+      };
+
+      // 1. Renewal email on subscription.charged when existingSub IS present
+      const chargedBody = JSON.stringify({
+        event: 'subscription.charged',
+        created_at: 1775100100,
+        payload: {
+          subscription: { entity: { id: 'sub_life_1', current_end: 1777700000, notes: { plan: 'claimradar' } } },
+          payment: { entity: { id: 'pay_sub_ren_1', amount: 59900, currency: 'INR', status: 'captured' } }
+        }
+      });
+      const chargedRes = await processRazorpayWebhook(
+        chargedBody,
+        await computeSig(chargedBody),
+        secret,
+        subAdapter,
+        {
+          signingKey: privJwk,
+          eventIdHeader: 'evt_life_ren_1',
+          lookupCustomerEmail,
+          sendTransactionalEmail
+        }
+      );
+      expect(chargedRes.ok).toBe(true);
+      expect(chargedRes.emailSent).toBe(true);
+      expect(sent.at(-1)?.subject).toContain('Renewal Receipt');
+      expect(sent.at(-1)?.redactValues).toContain(chargedRes.token);
+
+      // 2. subscription.halted -> grace period email (when transition is allowed)
+      subStatus = 'payment_failed';
+      const haltedBody = JSON.stringify({
+        event: 'subscription.halted',
+        created_at: 1775100200,
+        payload: { subscription: { entity: { id: 'sub_life_1' } } }
+      });
+      const haltedRes = await processRazorpayWebhook(
+        haltedBody,
+        await computeSig(haltedBody),
+        secret,
+        subAdapter,
+        { eventIdHeader: 'evt_life_halt_1', lookupCustomerEmail, sendTransactionalEmail }
+      );
+      expect(haltedRes.ok).toBe(true);
+      expect(sent.at(-1)?.subject).toContain('3-day grace');
+
+      // 3. subscription.cancelled -> cancellation email
+      subStatus = 'halted';
+      const cancelBody = JSON.stringify({
+        event: 'subscription.cancelled',
+        created_at: 1775100300,
+        payload: { subscription: { entity: { id: 'sub_life_1', ended_at: 1777700000 } } }
+      });
+      const cancelRes = await processRazorpayWebhook(
+        cancelBody,
+        await computeSig(cancelBody),
+        secret,
+        subAdapter,
+        { eventIdHeader: 'evt_life_cancel_1', lookupCustomerEmail, sendTransactionalEmail }
+      );
+      expect(cancelRes.ok).toBe(true);
+      expect(sent.at(-1)?.subject).toContain('cancelled');
+
+      // 4. payment.failed -> grace email when customer email exists
+      const failBody = JSON.stringify({
+        event: 'payment.failed',
+        created_at: 1775100400,
+        payload: {
+          payment: {
+            entity: {
+              id: 'pay_life_fail_1',
+              amount: 59900,
+              currency: 'INR',
+              error_description: 'Insufficient balance',
+              email: 'direct@seller.in',
+              notes: { plan: 'claimradar' }
+            }
+          }
+        }
+      });
+      const failRes = await processRazorpayWebhook(
+        failBody,
+        await computeSig(failBody),
+        secret,
+        subAdapter,
+        { eventIdHeader: 'evt_life_fail_1', sendTransactionalEmail }
+      );
+      expect(failRes.ok).toBe(true);
+      expect(sent.at(-1)?.to).toBe('direct@seller.in');
+      expect(sent.at(-1)?.subject).toContain('Payment failed');
+
+      // 5. refund.processed -> refund email
+      const refundBody = JSON.stringify({
+        event: 'refund.processed',
+        created_at: 1775100500,
+        payload: {
+          refund: { entity: { id: 'rfnd_life_1', payment_id: 'pay_sub_life_1', amount: 59900 } },
+          payment: { entity: { id: 'pay_sub_life_1', email: 'buyer@warehouse.in', amount: 59900 } }
+        }
+      });
+      const refundRes = await processRazorpayWebhook(
+        refundBody,
+        await computeSig(refundBody),
+        secret,
+        subAdapter,
+        { eventIdHeader: 'evt_life_rfnd_1', sendTransactionalEmail }
+      );
+      expect(refundRes.ok).toBe(true);
+      expect(sent.at(-1)?.subject).toContain('Refund processed');
+
+      // 6. payment.dispute.created -> admin alert email
+      const dispCreatedBody = JSON.stringify({
+        event: 'payment.dispute.created',
+        created_at: 1775100600,
+        payload: { dispute: { entity: { id: 'disp_life_1', payment_id: 'pay_sub_life_1' } } }
+      });
+      const dispCreatedRes = await processRazorpayWebhook(
+        dispCreatedBody,
+        await computeSig(dispCreatedBody),
+        secret,
+        subAdapter,
+        {
+          eventIdHeader: 'evt_life_disp_created_1',
+          adminAlertEmail: 'ops@saboot.in',
+          sendTransactionalEmail
+        }
+      );
+      expect(dispCreatedRes.ok).toBe(true);
+      expect(sent.at(-1)?.to).toBe('ops@saboot.in');
+      expect(sent.at(-1)?.subject).toContain('dispute_opened');
+
+      // 7. payment.dispute.lost -> revoked email (resilient even when sender throws)
+      const dispLostBody = JSON.stringify({
+        event: 'payment.dispute.lost',
+        created_at: 1775100700,
+        payload: { dispute: { entity: { id: 'disp_life_1', payment_id: 'pay_sub_life_1' } } }
+      });
+      const dispLostRes = await processRazorpayWebhook(
+        dispLostBody,
+        await computeSig(dispLostBody),
+        secret,
+        subAdapter,
+        {
+          eventIdHeader: 'evt_life_disp_lost_1',
+          lookupCustomerEmail,
+          sendTransactionalEmail: async () => {
+            throw new Error('Resend outage');
+          }
+        }
+      );
+      expect(dispLostRes.ok).toBe(true);
+      expect(dispLostRes.status).toBe(200);
+      expect(dispLostRes.revoked).toBe(true);
+      expect(dispLostRes.emailSent).toBe(false);
     });
   });
 });

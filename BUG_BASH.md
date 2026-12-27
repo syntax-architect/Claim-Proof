@@ -22,7 +22,7 @@
 | **8. Clock Manipulation, Timezones & Date Rollovers** | `59 – 64` | Clock forward 1 yr, clock backward, timezone switch to UTC, crossing midnight IST |
 | **9. Multi-Tab Concurrency & Parallel Sessions** | `65 – 70` | Two recorder tabs, simultaneous cropping, concurrent license edit, IndexedDB locks |
 | **10. Low Battery, Power Throttling & Hardware Sleep** | `71 – 74` | OS battery saver (15fps), system sleep/suspend mid-recording, monitor disconnect |
-| **11. Freemium Quota, Paywall & Consumables** | `75 – 78` | 15-label limit block, 5-video limit block, consumables card at 1,500 cumulative |
+| **11. Freemium Quota, Paywall & Consumables** | `75 – 78` | Unlimited basic label cropping, 5-video limit block, consumables card at 1,500 cumulative |
 | **12. Offline Licensing & Soft Device Migration** | `79 – 80` | Device limit migration prompt, invalid token recovery without crash |
 
 ---
@@ -138,8 +138,8 @@
 
 | # | Action / Scenario | Steps to Execute | Expected Result | Result |
 | :-: | :--- | :--- | :--- | :-: |
-| **59** | **System clock set forward 1 year (testing license expiry)** | 1. Activate Starter Station 1-year license.<br>2. Manually advance PC system clock by 400 days in Windows settings.<br>3. Reload SABOOT. | License engine detects `Date.now() > expiresAt`; marks status as `expired`; reverts features to Free Tier (15 labels, 5 recordings); shows banner: "License expired, features limited." | |
-| **60** | **System clock set backward to spoof daily quota reset** | 1. Exhaust Free Tier quota (15 labels cropped).<br>2. Move PC clock backward by 1 day.<br>3. Attempt to crop another label. | App checks quota against date key or preserves monotonic usage counter; does not crash; rejects unauthorized tampering if date integrity check triggers. | |
+| **59** | **System clock set forward 1 year (testing license expiry)** | 1. Activate Starter Station 1-year license.<br>2. Manually advance PC system clock by 400 days in Windows settings.<br>3. Reload SABOOT. | License engine detects `Date.now() > expiresAt`; marks status as `expired`; reverts features to Free Tier (unlimited basic labels, 5 recordings/day); shows banner: "License expired, features limited." | |
+| **60** | **System clock set backward to spoof daily quota reset** | 1. Exhaust Free Tier video quota (5 videos recorded).<br>2. Move PC clock backward by 1 day.<br>3. Attempt to record another video. | App checks quota against monotonic `lastSeenAt` guard; does not crash; rejects unauthorized clock rollback tampering. | |
 | **61** | **Timezone changed from IST (UTC+5:30) to UTC or US PST** | 1. Change OS timezone setting to `UTC` or `America/Los_Angeles`.<br>2. Open SABOOT and inspect burnt-in timestamp on recorder. | Forensic banner continues to compute and render in **live Indian Standard Time (IST)** via `formatIST()`; does not show UTC or local US time. | |
 | **62** | **Active warehouse session crossing midnight IST (23:59 -> 00:01 IST)** | 1. Open app at 23:58 IST. Leave tab open as clock ticks past 00:00 IST.<br>2. Crop a label at 00:02 IST. | Usage counter cleanly increments in the new day's store (`YYYY-MM-DD`); does not crash or corrupt previous day's counters in IndexedDB. | |
 | **63** | **Recording started at 23:59:50 IST and ended at 00:00:20 IST** | 1. Start recording a parcel at 23:59:50 IST.<br>2. Stop recording at 00:00:20 IST. | Video file saves into date folder matching session start date (`startedAt`); folder hierarchy remains consistent. | |
@@ -175,7 +175,7 @@
 
 | # | Action / Scenario | Steps to Execute | Expected Result | Result |
 | :-: | :--- | :--- | :--- | :-: |
-| **75** | **Hitting daily 15-label limit on Free plan** | 1. On Free tier, crop 15 labels throughout the day.<br>2. Attempt to crop 1 additional label. | Paywall modal opens immediately: "Daily Limit Reached (15 labels/day)"; export is blocked; pricing plans displayed clearly. | |
+| **75** | **Unlimited basic label cropping & Pro gate on Free plan** | 1. On Free tier, crop standard 4×6 labels.<br>2. Switch to custom thermal size (`preset: 'custom'`) or retain GST invoice. | Standard 4×6 / 4×4 / 4-per-A4 cropping succeeds with subtle free footer; Pro options open Paywall modal requiring Starter+. | |
 | **76** | **Hitting daily 5-video limit on Free plan** | 1. On Free tier, record and save 5 AWB parcels.<br>2. Attempt to scan a 6th barcode. | Audio error buzz sounds; recorder displays: "Daily free recording quota reached (5/5 AWBs)"; Paywall modal offers instant upgrade. | |
 | **77** | **Consumables reorder card triggers at 1,500 cumulative labels** | 1. Accumulate 1,500 cumulative cropped labels across sessions.<br>2. Observe SmartLabel Studio workbench. | High-visibility packing supplies reorder banner appears ("You've shipped 1,500 parcels! Time to restock thermal rolls & tapes."); dismissable. | |
 | **78** | **Dismissing Paywall modal with Escape key and backdrop click** | 1. Trigger Paywall modal.<br>2. Press `Escape`. Re-trigger; click dark backdrop. | Modal closes cleanly in both cases; focus returns to the triggering button (`triggerRef`); no trapped focus state. | |

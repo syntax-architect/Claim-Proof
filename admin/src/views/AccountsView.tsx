@@ -89,6 +89,8 @@ export function AccountsView({
 
   const openIssueModal = (acc: AdminAccount) => {
     setIssuePlan(acc.plan);
+    setIssueCycle('annual');
+    setIssueCustomDays(90);
     setIssueSeats(acc.seatsTotal);
     setIssueUtr('');
     setIssuedResult(null);
@@ -124,9 +126,13 @@ export function AccountsView({
   };
 
   const copyText = async (text: string, field: 'key' | 'wa') => {
-    await navigator.clipboard?.writeText(text);
-    setCopiedField(field);
-    setTimeout(() => setCopiedField('none'), 2000);
+    try {
+      await navigator.clipboard?.writeText(text);
+      setCopiedField(field);
+      setTimeout(() => setCopiedField('none'), 2000);
+    } catch {
+      setModalError('Could not copy to clipboard. Select and copy the text manually.');
+    }
   };
 
   return (
@@ -169,7 +175,14 @@ export function AccountsView({
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E8E2D4]/10">
-              {filtered.map((acc) => (
+              {filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="px-4 py-8 text-center text-xs text-[#8F8B82]">
+                    No accounts match your filter.
+                  </td>
+                </tr>
+              ) : (
+                filtered.map((acc) => (
                 <tr
                   key={acc.id}
                   onClick={() => onSelectAccount(acc)}
@@ -218,7 +231,8 @@ export function AccountsView({
                     </div>
                   </td>
                 </tr>
-              ))}
+                ))
+              )}
             </tbody>
           </table>
         </div>
@@ -270,8 +284,9 @@ export function AccountsView({
                   {onClearAbuseFlag && (
                     <button
                       type="button"
+                      disabled={!selectedAccount.activeJti}
                       onClick={openClearAbuseModal}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#D4B483]/45 bg-[#D4B483]/15 px-2.5 py-1.5 text-[11px] font-semibold text-[#E3C896] hover:bg-[#D4B483]/25"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#D4B483]/45 bg-[#D4B483]/15 px-2.5 py-1.5 text-[11px] font-semibold text-[#E3C896] hover:bg-[#D4B483]/25 disabled:opacity-40"
                     >
                       <ShieldCheck className="h-3.5 w-3.5" /> Clear Abuse Flag
                     </button>
@@ -290,24 +305,27 @@ export function AccountsView({
                 </button>
                 <button
                   type="button"
+                  disabled={!selectedAccount.activeJti}
                   onClick={() => openUpdateModal(selectedAccount)}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#D4B483]/40 bg-[#D4B483]/12 px-3 py-2 text-xs font-semibold text-[#E3C896] hover:bg-[#D4B483]/20"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#D4B483]/40 bg-[#D4B483]/12 px-3 py-2 text-xs font-semibold text-[#E3C896] hover:bg-[#D4B483]/20 disabled:opacity-40"
                 >
                   <CalendarPlus className="h-3.5 w-3.5" /> Plan / Extend
                 </button>
                 {selectedAccount.status === 'revoked' && onReinstateLicense ? (
                   <button
                     type="button"
+                    disabled={!selectedAccount.activeJti}
                     onClick={openReinstateModal}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#6CC29A]/40 bg-[#6CC29A]/12 px-3 py-2 text-xs font-semibold text-[#6CC29A] hover:bg-[#6CC29A]/20"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#6CC29A]/40 bg-[#6CC29A]/12 px-3 py-2 text-xs font-semibold text-[#6CC29A] hover:bg-[#6CC29A]/20 disabled:opacity-40"
                   >
                     <RotateCcw className="h-3.5 w-3.5" /> Reinstate License
                   </button>
                 ) : (
                   <button
                     type="button"
+                    disabled={!selectedAccount.activeJti}
                     onClick={openRevokeModal}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#D9534A]/40 bg-[#D9534A]/12 px-3 py-2 text-xs font-semibold text-[#E88A82] hover:bg-[#D9534A]/20"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#D9534A]/40 bg-[#D9534A]/12 px-3 py-2 text-xs font-semibold text-[#E88A82] hover:bg-[#D9534A]/20 disabled:opacity-40"
                   >
                     <Ban className="h-3.5 w-3.5" /> Revoke Key
                   </button>
@@ -416,8 +434,13 @@ export function AccountsView({
                   </h4>
                   <button
                     type="button"
-                    onClick={() => setModal('none')}
-                    className="text-[#8F8B82] hover:text-[#F2EFE8]"
+                    aria-label="Close issue license modal"
+                    disabled={submitting}
+                    onClick={() => {
+                      setModalError(null);
+                      setModal('none');
+                    }}
+                    className="text-[#8F8B82] hover:text-[#F2EFE8] disabled:opacity-40"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -460,7 +483,11 @@ export function AccountsView({
                             min={1}
                             max={730}
                             value={issueCustomDays}
-                            onChange={(e) => setIssueCustomDays(Number(e.target.value) || 30)}
+                            onChange={(e) =>
+                              setIssueCustomDays(
+                                Math.max(1, Math.min(730, Math.round(Number(e.target.value) || 30)))
+                              )
+                            }
                             className="w-full rounded-lg border border-[#E8E2D4]/15 bg-[#0B0C0E] px-2.5 py-2 text-[#F2EFE8]"
                           />
                         </label>
@@ -609,7 +636,9 @@ export function AccountsView({
                       min={0}
                       max={365}
                       value={bonusDays}
-                      onChange={(e) => setBonusDays(Number(e.target.value) || 0)}
+                      onChange={(e) =>
+                        setBonusDays(Math.max(0, Math.min(365, Math.round(Number(e.target.value) || 0))))
+                      }
                       className="w-full rounded-lg border border-[#E8E2D4]/15 bg-[#0B0C0E] px-2.5 py-2 text-[#F2EFE8]"
                     />
                   </label>

@@ -202,8 +202,7 @@ export default function PrivacyPolicyPage({ navigate }: { navigate: (r: Route) =
             <strong className="text-white">Razorpay (Payment Gateway):</strong> When you purchase a
             license, payment processing is handled securely by Razorpay Software Private Limited. We
             do not store or process your debit/credit card numbers or UPI PINs. Razorpay's data
-            handling is subject to their privacy policy{' '}
-            <span className="font-mono text-warn-400">[NEEDS LEGAL REVIEW]</span>.
+            handling is subject to their privacy policy.
           </p>
           <p>
             <strong className="text-white">
@@ -232,16 +231,14 @@ export default function PrivacyPolicyPage({ navigate }: { navigate: (r: Route) =
           <p>
             <strong className="text-white">Compliance with Indian Law:</strong> This privacy policy
             is formulated in accordance with the Information Technology Act, 2000, and the Digital
-            Personal Data Protection Act, 2023 (DPDPA){' '}
-            <span className="font-mono text-warn-400">[NEEDS LEGAL REVIEW]</span>.
+            Personal Data Protection Act, 2023 (DPDPA).
           </p>
           <p>
             <strong className="text-white">Grievance Officer:</strong> For any data protection
             inquiries, contact our designated Grievance Officer at{' '}
             <a href={`mailto:${BRAND.supportEmail}`} className="text-proof-400 underline">
               {BRAND.supportEmail}
-            </a>{' '}
-            <span className="font-mono text-warn-400">[NEEDS LEGAL REVIEW]</span>.
+            </a>.
           </p>
         </div>
       </Card>

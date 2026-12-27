@@ -1,5 +1,15 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import { MARKETPLACE_CLAIM_WINDOWS } from '@claimproof/config/claimWindows';
+
+const meesho = MARKETPLACE_CLAIM_WINDOWS.Meesho;
+const flipkart = MARKETPLACE_CLAIM_WINDOWS.Flipkart;
+const amazon = MARKETPLACE_CLAIM_WINDOWS.Amazon;
+const formatWindowLabel = (w: typeof meesho) => {
+  const days = Math.round(w.hours / 24);
+  const status = w.verified ? `verified ${w.lastVerified}` : 'UNVERIFIED';
+  return `${w.displayName} (${days} days / ${w.hours}h, ${status})`;
+};
 
 const title = "Features & Modules — SABOOT Studio";
 const description = "Explore SABOOT features: SmartLabel 4x6 cropper, hands-free AWB video recorder with live IST timestamps, and ClaimRadar return dispute tracker.";
@@ -73,7 +83,7 @@ const modules = [
     points: [
       {
         title: "Marketplace Deadline Timers",
-        desc: "Countdown clocks tuned to marketplace filing windows: Meesho SAFE (72h) [UNVERIFIED], Flipkart SPF (14 days, varies 7–14d) [UNVERIFIED], Amazon SAFE-T (15 days, verified 2026-12-26)."
+        desc: `Countdown clocks tuned to marketplace filing windows: ${formatWindowLabel(meesho)}, ${formatWindowLabel(flipkart)}, ${formatWindowLabel(amazon)}. Confirm active deadlines in your seller panel.`
       },
       {
         title: "Side-by-Side Parcel Matcher",

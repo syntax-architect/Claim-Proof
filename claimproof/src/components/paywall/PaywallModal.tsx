@@ -24,13 +24,25 @@ import {
 } from 'lucide-react';
 import { useEffect, useState, type JSX } from 'react';
 import { usePaywall } from '../../providers/PaywallProvider';
-import { activateDemoPlan, verifyAndActivateToken } from '../../services/licenseService';
+import { useOfflineAction } from '../../providers/OfflineActionProvider';
+import {
+  activateDemoPlan,
+  getLicenseState,
+  useLicense,
+  verifyAndActivateToken
+} from '../../services/licenseService';
 import { cn, formatRupees } from '../../lib/utils';
-import { getPaymentUrl, PLANS } from '../../config/plans';
+import { getPaymentUrl, PLAN_RANK, PLANS } from '../../config/plans';
 import { isSubscriptionsUnlocked } from '../../config/subscriptionConfig';
+import { isFeatureEnabled } from '../../config/featureFlags';
 import { getWhatsAppBuyUrl } from '../../config/support';
 import { trackEvent } from '../../services/telemetry';
+import { useI18n } from '../../lib/i18n';
 import { Badge, Button, Field, Modal, useToast } from '../ui';
+import { AccountPanel } from '../account/AccountPanel';
+import { isAccountAuthConfigured } from '../../services/accountAuthService';
+import { PaymentStatusModal, type PaymentStatusState } from './PaymentStatusModal';
+import type { Session } from '@supabase/supabase-js';
 import type { BillingInterval, PlanId } from '../../types';
 
 const PLAN_ICONS: Record<PlanId, LucideIcon> = {
@@ -41,25 +53,58 @@ const PLAN_ICONS: Record<PlanId, LucideIcon> = {
 
 export function PaywallModal(): JSX.Element {
   const ctx = usePaywall();
+  const license = useLicense();
+  const { guardOnlineAction } = useOfflineAction();
+  const { t } = useI18n();
   const toast = useToast();
 
+  const tierGuardEnabled = isFeatureEnabled('tierUpgradeGuard');
+  const statusModalsEnabled = isFeatureEnabled('paymentStatusModals');
+  const isPaidActive =
+    tierGuardEnabled &&
+    license.plan !== 'free' &&
+    !license.demo &&
+    !(license.expiresAt && Date.now() > license.expiresAt) &&
+    license.subscriptionStatus !== 'expired' &&
+    license.subscriptionStatus !== 'revoked';
+  const activeRank = isPaidActive ? (PLAN_RANK[license.plan] ?? 0) : 0;
+
+  const firstUpgradePlan = PLANS.find((p) => PLAN_RANK[p.id] > activeRank)?.id ?? 'warehouse';
+  const isHighestPlan = isPaidActive && activeRank >= PLAN_RANK.warehouse;
+
+  const resolveSelectablePlan = (requested?: PlanId): PlanId => {
+    if (!isPaidActive) return requested ?? 'claimradar';
+    if (requested && PLAN_RANK[requested] > activeRank) return requested;
+    return firstUpgradePlan;
+  };
+
   const [interval, setInterval] = useState<BillingInterval>('annual');
-  const [selected, setSelected] = useState<PlanId>(() => ctx.request?.plan ?? 'claimradar');
+  const [selected, setSelected] = useState<PlanId>(() => resolveSelectablePlan(ctx.request?.plan));
   const [token, setToken] = useState('');
   const [activating, setActivating] = useState(false);
   const [movePrompt, setMovePrompt] = useState<string | null>(null);
+  const [accountSession, setAccountSession] = useState<Session | null>(null);
+  const [showSignInPrompt, setShowSignInPrompt] = useState(false);
+  const [checkoutBusy, setCheckoutBusy] = useState(false);
+  const [paymentStatus, setPaymentStatus] = useState<PaymentStatusState | null>(null);
+  const authConfigured = isAccountAuthConfigured();
 
-  // A module can request a specific plan when raising the paywall.
+  // A module can request a specific plan when raising the paywall,
+  // but never pre-select a plan already owned or outranked by the active license.
   useEffect(() => {
-    if (ctx.open && ctx.request?.plan) setSelected(ctx.request.plan);
-  }, [ctx.open, ctx.request]);
+    if (ctx.open) {
+      setSelected(resolveSelectablePlan(ctx.request?.plan));
+      setCheckoutBusy(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ctx.open, ctx.request, activeRank, isPaidActive]);
 
   // Track paywall view
   useEffect(() => {
-    if (ctx.open) {
+    if (ctx.open && !isHighestPlan) {
       void trackEvent('paywall_viewed', { plan: selected, interval });
     }
-  }, [ctx.open, selected, interval]);
+  }, [ctx.open, selected, interval, isHighestPlan]);
 
   // Clear sensitive transient state between openings.
   useEffect(() => {
@@ -67,10 +112,14 @@ export function PaywallModal(): JSX.Element {
       setToken('');
       setActivating(false);
       setMovePrompt(null);
+      setShowSignInPrompt(false);
+      setCheckoutBusy(false);
     }
   }, [ctx.open]);
 
   const selectedPlan = PLANS.find((p) => p.id === selected) ?? PLANS[1];
+  const selectedRank = PLAN_RANK[selectedPlan.id] ?? 0;
+  const selectedIsLockedByActive = isPaidActive && selectedRank <= activeRank;
   const payableAmount =
     interval === 'annual' ? selectedPlan.annualPrice : selectedPlan.monthlyPrice;
 
@@ -81,33 +130,101 @@ export function PaywallModal(): JSX.Element {
     ? 'Recurring monthly billing · cancel anytime'
     : '30-day pass · renew anytime';
 
+  const focusLicenseInput = () => {
+    const el = document.querySelector<HTMLInputElement>('input[aria-label="License key"]');
+    el?.focus();
+    el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+
   const handleBuy = () => {
+    if (selectedIsLockedByActive || isHighestPlan || checkoutBusy) return;
     if (!paymentUrl) {
-      window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
+      const openSupport = () => {
+        void trackEvent('purchase_started', { plan: selected, interval, channel: 'whatsapp' });
+        window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
+      };
+      if (whatsappUrl.startsWith('https://')) {
+        guardOnlineAction(
+          {
+            actionLabel: `Open checkout support for ${selectedPlan.name}`,
+            showOfflineKeyHint: true,
+            onOpenOfflineKey: focusLicenseInput
+          },
+          openSupport
+        );
+      } else {
+        openSupport();
+      }
       return;
     }
-    void trackEvent('purchase_started', { plan: selected, interval });
-    window.open(paymentUrl, '_blank', 'noopener,noreferrer');
-    toast.info(
-      'Razorpay checkout opened',
-      'Complete payment in the new tab. You will receive an offline license key to activate below.'
+
+    const startCheckout = () => {
+      if (authConfigured && !accountSession && !showSignInPrompt) {
+        setShowSignInPrompt(true);
+        return;
+      }
+      setCheckoutBusy(true);
+      void trackEvent('purchase_started', { plan: selected, interval });
+      window.open(paymentUrl, '_blank', 'noopener,noreferrer');
+      if (statusModalsEnabled) {
+        setPaymentStatus({
+          kind: 'checkout_opened',
+          plan: selectedPlan.id,
+          amountInr: payableAmount,
+          onPasteKey: focusLicenseInput
+        });
+      }
+      toast.info(
+        'Razorpay checkout opened',
+        'Complete payment in the new tab. Return here to auto-activate or paste your offline license key.'
+      );
+      window.setTimeout(() => setCheckoutBusy(false), 2500);
+    };
+
+    guardOnlineAction(
+      {
+        actionLabel: `${isPaidActive ? 'Upgrade' : 'Purchase'} ${selectedPlan.name} via Razorpay`,
+        customNote:
+          'Online payment requires an active internet connection. Already received a signed license key? Paste it below to activate completely offline.',
+        showOfflineKeyHint: true,
+        onOpenOfflineKey: focusLicenseInput
+      },
+      startCheckout
     );
   };
 
   const activate = async (opts?: { moveDevice?: boolean }) => {
-    const t = token.trim();
-    if (!t) {
+    if (activating) return;
+    const tKey = token.trim();
+    if (!tKey) {
       toast.warn('Enter license key', 'Paste the key you received after completing payment.');
       return;
     }
+    const previousRank = activeRank;
     setActivating(true);
     try {
-      const res = await verifyAndActivateToken(t, opts);
+      const res = await verifyAndActivateToken(tKey, opts);
       if (res.ok) {
+        const updated = await getLicenseState().catch(() => null);
+        const nextPlan = updated?.plan;
+        const nextRank = nextPlan ? (PLAN_RANK[nextPlan] ?? 0) : 0;
+        const kind = opts?.moveDevice
+          ? 'moved'
+          : previousRank > 0 && nextRank > previousRank
+            ? 'upgraded'
+            : 'activated';
         toast.success(
           opts?.moveDevice ? 'License moved to this device' : 'License activated successfully!'
         );
         ctx.closePaywall();
+        if (statusModalsEnabled) {
+          setPaymentStatus({
+            kind,
+            plan: nextPlan && nextPlan !== 'free' ? nextPlan : selected,
+            seats: updated?.seats,
+            expiresAt: updated?.expiresAt ?? undefined
+          });
+        }
       } else {
         if (res.canMove) {
           setMovePrompt(res.error ?? 'Device mismatch');
@@ -152,6 +269,7 @@ export function PaywallModal(): JSX.Element {
   }
 
   return (
+    <>
     <Modal
       open={ctx.open}
       onClose={ctx.closePaywall}
@@ -240,10 +358,30 @@ export function PaywallModal(): JSX.Element {
         )}
       </div>
 
+      {isPaidActive && (
+        <div
+          className="mb-4 flex items-start gap-2.5 rounded-xl border border-proof-500/35 bg-proof-500/10 px-4 py-3 text-xs text-proof-200"
+          data-testid="paywall-no-double-pay-notice"
+        >
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-proof-400" aria-hidden="true" />
+          <span>
+            {isHighestPlan
+              ? t('tier.highestPlanDesc')
+              : t('tier.noDoublePayNotice', {
+                  current: PLANS.find((p) => p.id === license.plan)?.name ?? license.plan
+                })}
+          </span>
+        </div>
+      )}
+
       {/* ── Plan cards ── */}
       <div className="grid gap-4 pt-1 md:grid-cols-3">
         {PLANS.map((plan) => {
-          const isSelected = plan.id === selected;
+          const planRank = PLAN_RANK[plan.id] ?? 0;
+          const isCurrent = isPaidActive && license.plan === plan.id;
+          const isIncluded = isPaidActive && activeRank > planRank;
+          const isDisabled = isCurrent || isIncluded;
+          const isSelected = !isDisabled && plan.id === selected;
           const displayPrice = interval === 'annual' ? plan.annualPrice : plan.monthlyPrice;
           const strikePrice = interval === 'annual' ? plan.annualStrike : undefined;
           const monthlyEquivalent =
@@ -254,25 +392,40 @@ export function PaywallModal(): JSX.Element {
             <button
               key={plan.id}
               type="button"
-              aria-pressed={isSelected}
-              onClick={() => setSelected(plan.id)}
+              disabled={isDisabled}
+              aria-pressed={isDisabled ? undefined : isSelected}
+              aria-disabled={isDisabled || undefined}
+              data-testid={`paywall-plan-card-${plan.id}`}
+              onClick={() => {
+                if (!isDisabled) setSelected(plan.id);
+              }}
               className={cn(
                 'glass group relative flex flex-col p-5 text-left transition-all duration-200',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-proof-500/60',
-                'hover:-translate-y-0.5',
-                plan.best &&
+                isDisabled
+                  ? 'cursor-not-allowed opacity-55 saturate-50 border-line/60 bg-ink-900/60'
+                  : 'hover:-translate-y-0.5',
+                !isDisabled &&
+                  plan.best &&
                   'md:-translate-y-1.5 md:shadow-[0_18px_44px_-22px_color-mix(in_srgb,var(--cp-accentsolid)_55%,transparent)]',
                 isSelected
                   ? 'ring-2 ring-proof-400/80 bg-ink-850/90'
-                  : plan.best
+                  : !isDisabled && plan.best
                     ? 'ring-1 ring-proof-500/50'
                     : ''
               )}
             >
-              {plan.tag && (
+              {(isCurrent || isIncluded || plan.tag) && (
                 <div className="absolute -top-2.5 left-1/2 -translate-x-1/2">
-                  <Badge tone="proof" className="uppercase tracking-[0.14em]">
-                    {plan.tag}
+                  <Badge
+                    tone={isCurrent ? 'proof' : isIncluded ? 'outline' : 'proof'}
+                    className="uppercase tracking-[0.14em]"
+                  >
+                    {isCurrent
+                      ? t('tier.currentBadge')
+                      : isIncluded
+                        ? t('tier.alreadyPurchasedBadge')
+                        : plan.tag}
                   </Badge>
                 </div>
               )}
@@ -336,12 +489,22 @@ export function PaywallModal(): JSX.Element {
               <div
                 className={cn(
                   'mt-5 inline-flex h-9 items-center justify-center rounded-xl border text-[13px] font-semibold transition-colors',
-                  isSelected
-                    ? 'border-proof-400/70 bg-proof-500/20 text-proof-200'
-                    : 'border-line-bright text-slate-300 group-hover:border-proof-500/40 group-hover:text-proof-300'
+                  isDisabled
+                    ? 'border-line bg-ink-900 text-slate-400'
+                    : isSelected
+                      ? 'border-proof-400/70 bg-proof-500/20 text-proof-200'
+                      : 'border-line-bright text-slate-300 group-hover:border-proof-500/40 group-hover:text-proof-300'
                 )}
               >
-                {isSelected ? '✓ Selected' : 'Select plan'}
+                {isCurrent
+                  ? t('tier.currentActive')
+                  : isIncluded
+                    ? t('tier.alreadyIncluded')
+                    : isSelected
+                      ? '✓ Selected'
+                      : isPaidActive
+                        ? t('tier.upgradeTo', { plan: plan.name })
+                        : 'Select plan'}
               </div>
             </button>
           );
@@ -356,10 +519,25 @@ export function PaywallModal(): JSX.Element {
         transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
         className="glass mt-5 p-5"
       >
+        {isHighestPlan ? (
+          <div className="flex flex-col gap-3 border-b border-line pb-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <div className="font-display text-lg font-bold text-white">
+                {t('tier.highestPlanTitle', {
+                  plan: PLANS.find((p) => p.id === license.plan)?.name ?? license.plan
+                })}
+              </div>
+              <p className="mt-1 text-xs text-slate-400">{t('tier.highestPlanDesc')}</p>
+            </div>
+            <Button variant="secondary" size="md" onClick={ctx.closePaywall}>
+              {t('common.close')}
+            </Button>
+          </div>
+        ) : (
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-line pb-4">
           <div>
             <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">
-              Step 1 · Complete Payment
+              {isPaidActive ? 'Step 1 · Upgrade Payment' : 'Step 1 · Complete Payment'}
             </div>
             <div className="mt-1 flex items-baseline gap-2">
               <span className="font-display text-2xl font-bold tracking-tight text-white">
@@ -381,23 +559,63 @@ export function PaywallModal(): JSX.Element {
               size="lg"
               variant="primary"
               icon={ExternalLink}
+              loading={checkoutBusy}
+              disabled={selectedIsLockedByActive || checkoutBusy}
               onClick={handleBuy}
               className="w-full sm:w-auto"
             >
-              Buy {selectedPlan.name} via Razorpay
+              {isPaidActive
+                ? t('tier.upgradeViaRazorpay', { plan: selectedPlan.name })
+                : t('tier.buyViaRazorpay', { plan: selectedPlan.name })}
             </Button>
           ) : (
             <a
               href={whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-proof-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-proof-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-proof-400 w-full sm:w-auto"
+              onClick={(e) => {
+                if (whatsappUrl.startsWith('https://')) {
+                  const allowed = guardOnlineAction(
+                    {
+                      actionLabel: `Open checkout support for ${selectedPlan.name}`,
+                      showOfflineKeyHint: true,
+                      onOpenOfflineKey: focusLicenseInput
+                    },
+                    () => {
+                      void trackEvent('purchase_started', {
+                        plan: selected,
+                        interval,
+                        channel: 'whatsapp'
+                      });
+                      window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
+                    }
+                  );
+                  if (!allowed) {
+                    e.preventDefault();
+                    return;
+                  }
+                }
+                void trackEvent('purchase_started', { plan: selected, interval, channel: 'whatsapp' });
+              }}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-proof-500 px-5 py-2.5 text-sm font-semibold text-on-accent shadow-sm transition-all hover:bg-proof-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-proof-400 w-full sm:w-auto"
             >
               <ExternalLink className="h-4 w-4" />
               <span>Contact support to buy</span>
             </a>
           )}
         </div>
+        )}
+
+        {authConfigured && (showSignInPrompt || accountSession) && (
+          <div className="mt-4">
+            <AccountPanel
+              variant="checkout"
+              compact
+              onSessionChange={setAccountSession}
+              onActivated={() => ctx.closePaywall()}
+            />
+          </div>
+        )}
 
         <div className="mt-4">
           <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">
@@ -455,5 +673,10 @@ export function PaywallModal(): JSX.Element {
         </div>
       </m.div>
     </Modal>
+    <PaymentStatusModal
+      state={paymentStatus}
+      onClose={() => setPaymentStatus(null)}
+    />
+    </>
   );
 }

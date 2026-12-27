@@ -10,6 +10,7 @@ import {
   Grid2x2,
   Layers,
   ListChecks,
+  Lock,
   Printer,
   RefreshCw,
   Ruler,
@@ -29,6 +30,7 @@ import {
   type ProgressFn
 } from '../../services/pdfLabelProcessor';
 import { isFeatureEnabled } from '../../config/featureFlags';
+import { FEATURE_LABELS, PLAN_DISPLAY_NAMES } from '../../config/plans';
 import { useI18n } from '../../lib/i18n';
 import { HandoverCustodyModal } from './HandoverCustodyModal';
 import { saveLabelBatch } from '../../services/labelDataStore';
@@ -58,7 +60,12 @@ import {
   useToast
 } from '../ui';
 import type { CourierPartner, CropPreset, ExtractedLabel, InvoiceMode } from '../../types';
-import { assertPlanFeature, useLicense } from '../../services/licenseService';
+import {
+  FeatureLockedError,
+  assertPlanFeature,
+  planHasFeature,
+  useLicense
+} from '../../services/licenseService';
 
 type Stage = 'drop' | 'parsing' | 'review' | 'exporting' | 'done' | 'error';
 
@@ -132,6 +139,29 @@ export function SmartLabelWorkbench() {
   const [custodyOpen, setCustodyOpen] = useState(false);
   const toast = useToast();
   const license = useLicense();
+  const canUseProPack = proPackEnabled && planHasFeature(license.plan, 'smartLabelProPack');
+  const openProPackPaywall = useCallback(() => {
+    openPaywall({
+      plan: 'starter',
+      reason: t('tier.lockedFeatureReason', {
+        feature: FEATURE_LABELS.smartLabelProPack,
+        plan: PLAN_DISPLAY_NAMES.starter
+      }),
+      scope: 'labels'
+    });
+  }, [openPaywall, t]);
+  const normalizeOptions = useCallback(
+    (opts: CropOptions): CropOptions =>
+      canUseProPack
+        ? opts
+        : {
+            ...opts,
+            preset: opts.preset === 'custom' ? '4x6' : opts.preset,
+            invoiceMode: 'remove',
+            valmoPlusAsValmo: false
+          },
+    [canUseProPack]
+  );
   const usage = useLiveQuery(() => getTodayUsage(), []);
   const memoryCount = useLiveQuery(() => db.orders.count(), []);
 
@@ -185,7 +215,7 @@ export function SmartLabelWorkbench() {
         const isFree = license.plan === 'free';
         const result = await processLabelFiles(
           batch,
-          { ...options, valmoPlusAsValmo: false, isFree },
+          { ...normalizeOptions(options), valmoPlusAsValmo: false, isFree },
           onProgress
         );
         setLabels(result.labels);
@@ -195,20 +225,26 @@ export function SmartLabelWorkbench() {
           `${new Set(result.labels.map((l) => l.courier)).size} couriers · ${batch.length} file${batch.length > 1 ? 's' : ''}`
         );
       } catch (e) {
+        if (e instanceof FeatureLockedError) {
+          openPaywall({ plan: e.requiredPlan, reason: e.message, scope: 'labels' });
+          setStage('drop');
+          return;
+        }
         setError(e instanceof Error ? e.message : String(e));
         setStage('error');
       }
     },
-    [options, toast, license.plan]
+    [options, toast, license.plan, normalizeOptions, openPaywall]
   );
 
   const onDrop = useCallback(
     (e: DragEvent) => {
       e.preventDefault();
       setDragOver(false);
+      if (stage === 'parsing' || stage === 'exporting') return;
       void beginParse(Array.from(e.dataTransfer.files));
     },
-    [beginParse]
+    [beginParse, stage]
   );
 
   const trySampleLabels = useCallback(async () => {
@@ -325,8 +361,8 @@ export function SmartLabelWorkbench() {
 
   const multiQtyCount = useMemo(() => labels.filter((l) => l.qty > 1).length, [labels]);
   const duplicateAwbs = useMemo(
-    () => (proPackEnabled ? findDuplicateAwbs(labels) : []),
-    [labels, proPackEnabled]
+    () => (canUseProPack ? findDuplicateAwbs(labels) : []),
+    [labels, canUseProPack]
   );
 
   const handleDirectPrint = useCallback(() => {
@@ -367,18 +403,21 @@ export function SmartLabelWorkbench() {
     if (!quota.allowed) {
       toast.error(
         'Daily free label limit reached',
-        `${FREE_LABELS_PER_DAY} labels/day on Free. Upgrade for unlimited cropping.`
+        FREE_LABELS_PER_DAY !== null
+          ? `${FREE_LABELS_PER_DAY} labels/day on Free. Upgrade for unlimited cropping.`
+          : 'Upgrade to unlock Pro Pack cropping options.'
       );
-      openPaywall({ scope: 'labels', reason: 'Free plan allows 40 cropped labels per day' });
+      openPaywall({ scope: 'labels', reason: 'Unlock SmartLabel Pro Pack options' });
       return;
     }
     setStage('exporting');
     setProgress({ done: 0, total: files.length, stage: 'Re-reading PDFs…' });
     try {
       const isFree = license.plan === 'free';
+      const effectiveOpts = normalizeOptions(options);
       const result = await processLabelFiles(
         files,
-        { ...options, isFree },
+        { ...effectiveOpts, isFree },
         (done, total, stageText) => setProgress({ done, total, stage: stageText })
       );
       downloadBlob(
@@ -389,8 +428,8 @@ export function SmartLabelWorkbench() {
       await saveLabelBatch(
         result.labels,
         files.map((f) => f.name),
-        options.preset,
-        options.valmoPlusAsValmo
+        effectiveOpts.preset,
+        effectiveOpts.valmoPlusAsValmo
       );
       setDoneInfo({
         count: result.labels.length,
@@ -401,6 +440,11 @@ export function SmartLabelWorkbench() {
       void trackFirstLabelExport();
       toast.success('Cropped PDF downloaded', `${result.labels.length} labels loaded into memory.`);
     } catch (e) {
+      if (e instanceof FeatureLockedError) {
+        openPaywall({ plan: e.requiredPlan, reason: e.message, scope: 'labels' });
+        setStage('review');
+        return;
+      }
       setError(e instanceof Error ? e.message : String(e));
       setStage('error');
     }
@@ -449,7 +493,9 @@ export function SmartLabelWorkbench() {
             )}
             <Badge tone="outline">
               Today {usage?.labelsCropped ?? 0}
-              {license.plan === 'free' ? `/${FREE_LABELS_PER_DAY}` : ' · unlimited'}
+              {license.plan === 'free' && FREE_LABELS_PER_DAY !== null
+                ? `/${FREE_LABELS_PER_DAY}`
+                : ' · unlimited'}
             </Badge>
           </>
         }
@@ -709,26 +755,50 @@ export function SmartLabelWorkbench() {
                 {proPackEnabled && (
                   <div className="space-y-3 border-t border-line pt-3">
                     <div className="space-y-1.5">
-                      <label
-                        htmlFor="invoice-mode-select"
-                        className="block text-xs font-semibold text-slate-200"
-                      >
-                        {t('smartLabel.invoiceMode.label')}
-                      </label>
+                      <div className="flex items-center justify-between gap-2">
+                        <label
+                          htmlFor="invoice-mode-select"
+                          className="block text-xs font-semibold text-slate-200"
+                        >
+                          {t('smartLabel.invoiceMode.label')}
+                        </label>
+                        {!canUseProPack && (
+                          <button
+                            type="button"
+                            onClick={openProPackPaywall}
+                            className="inline-flex items-center gap-1 rounded-md border border-warn-500/40 bg-warn-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-warn-300 hover:bg-warn-500/20"
+                            data-testid="smartlabel-invoice-lock-badge"
+                          >
+                            <Lock className="h-2.5 w-2.5" aria-hidden="true" />
+                            {t('tier.lockedBadge', { plan: PLAN_DISPLAY_NAMES.starter })}
+                          </button>
+                        )}
+                      </div>
                       <select
                         id="invoice-mode-select"
-                        value={options.invoiceMode ?? 'remove'}
-                        onChange={(e) =>
+                        value={canUseProPack ? (options.invoiceMode ?? 'remove') : 'remove'}
+                        onChange={(e) => {
+                          const nextMode = e.target.value as InvoiceMode;
+                          if (nextMode !== 'remove' && !canUseProPack) {
+                            openProPackPaywall();
+                            return;
+                          }
                           setOptions((o) => ({
                             ...o,
-                            invoiceMode: e.target.value as InvoiceMode
-                          }))
-                        }
+                            invoiceMode: nextMode
+                          }));
+                        }}
                         className="w-full rounded-lg border border-line bg-ink-900 px-2.5 py-2 text-xs text-slate-200 focus:border-proof-400 focus:outline-none"
                       >
                         <option value="remove">{t('smartLabel.invoiceMode.remove')}</option>
-                        <option value="keep_after">{t('smartLabel.invoiceMode.keepAfter')}</option>
-                        <option value="group_end">{t('smartLabel.invoiceMode.groupEnd')}</option>
+                        <option value="keep_after">
+                          {t('smartLabel.invoiceMode.keepAfter')}
+                          {!canUseProPack ? ` (${PLAN_DISPLAY_NAMES.starter})` : ''}
+                        </option>
+                        <option value="group_end">
+                          {t('smartLabel.invoiceMode.groupEnd')}
+                          {!canUseProPack ? ` (${PLAN_DISPLAY_NAMES.starter})` : ''}
+                        </option>
                       </select>
                     </div>
 
@@ -739,25 +809,31 @@ export function SmartLabelWorkbench() {
                         </span>
                         <button
                           type="button"
-                          onClick={() =>
+                          onClick={() => {
+                            if (!canUseProPack) {
+                              openProPackPaywall();
+                              return;
+                            }
                             setOptions((o) => ({
                               ...o,
                               preset: o.preset === 'custom' ? '4x6' : 'custom'
-                            }))
-                          }
+                            }));
+                          }}
                           className={cn(
-                            'rounded-md border px-2 py-0.5 text-[10px] font-semibold transition-colors',
-                            options.preset === 'custom'
+                            'inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-semibold transition-colors',
+                            canUseProPack && options.preset === 'custom'
                               ? 'border-proof-400 bg-proof-500/20 text-proof-300'
                               : 'border-line bg-ink-850 text-slate-400 hover:text-slate-200'
                           )}
+                          data-testid="smartlabel-custom-crop-btn"
                         >
-                          {options.preset === 'custom'
+                          {!canUseProPack && <Lock className="h-2.5 w-2.5" aria-hidden="true" />}
+                          {canUseProPack && options.preset === 'custom'
                             ? t('common.active')
                             : t('smartLabel.customCrop.enable')}
                         </button>
                       </div>
-                      {options.preset === 'custom' && (
+                      {canUseProPack && options.preset === 'custom' && (
                         <div className="grid grid-cols-2 gap-2">
                           <label className="text-[10px] text-slate-400">
                             {t('smartLabel.customCrop.widthMm')}

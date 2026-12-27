@@ -1,11 +1,12 @@
 import { test, expect } from '@playwright/test';
-import { skipOnboardingIfOpen, mintTestLicense } from './test-helpers';
+import { skipOnboardingIfOpen, mintTestLicense, setupEphemeralLicenseKey } from './test-helpers';
 
 test.describe('ClaimRadar Urgency Alert Banner E2E', () => {
   test('displays urgency alert banner at 24h and 6h marks across every page in app shell', async ({
     page
   }) => {
-    // 1. Navigate to Overview page
+    // 1. Navigate to Overview page with ephemeral E2E key
+    await setupEphemeralLicenseKey(page);
     await page.goto('/#overview');
     await skipOnboardingIfOpen(page);
 

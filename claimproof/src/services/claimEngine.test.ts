@@ -254,7 +254,7 @@ describe('claimEngine — evidence pairing & dispute generation', () => {
       expect(text).toContain('Return unboxing video: UNCUT video (18s');
       expect(text).toContain('Wrong/Swapped item');
       expect(text).toContain('Customer returned old rags instead of lehenga');
-      expect(text).toContain('Meesho SAFE · 72 hours');
+      expect(text).toContain('Meesho SAFE · 7 days');
     });
 
     it('generates Flipkart SPF format', () => {
@@ -298,7 +298,7 @@ describe('claimEngine — evidence pairing & dispute generation', () => {
       const text = generateDisputeText(claim, mockDispatch, undefined);
       expect(text).toContain('Amazon SAFE-T claim');
       expect(text).toContain('Return unboxing video: not available for this parcel.');
-      expect(text).toContain('Amazon SAFE-T · 30 days');
+      expect(text).toContain('Amazon SAFE-T · 15 days');
     });
 
     it('generates polite, factual dispute message via generateTemplateDisputeMessage in English and Hindi', () => {

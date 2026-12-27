@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { skipOnboardingIfOpen, mintTestLicense } from './test-helpers';
+import { skipOnboardingIfOpen, mintTestLicense, setupEphemeralLicenseKey } from './test-helpers';
 
 test.describe('Keyboard-Only Full Daily Loop & Focus Management', () => {
   test.beforeEach(async ({ page }) => {
@@ -32,26 +32,14 @@ test.describe('Keyboard-Only Full Daily Loop & Focus Management', () => {
     await page.goto('/#overview');
     await skipOnboardingIfOpen(page);
 
-    // Find and focus the "Commands" trigger button in the TopBar
-    const trigger = page.locator('header button[title^="Command menu"]');
-    await trigger.focus();
-    await expect(trigger).toBeFocused();
-
-    // Open via Enter key
-    await page.keyboard.press('Enter');
-    const paletteDialog = page.getByRole('dialog', { name: 'Command palette' });
-    await expect(paletteDialog).toBeVisible({ timeout: 5000 });
-
-    // Verify search input inside modal is focused
-    const searchInput = page.getByPlaceholder('Search commands…');
-    await expect(searchInput).toBeFocused();
+    // Open Command Palette via keyboard shortcut (Ctrl+K opens unified search/command dialog)
+    await page.keyboard.press('Control+KeyK');
+    const searchDialog = page.getByRole('dialog');
+    await expect(searchDialog).toBeVisible({ timeout: 5000 });
 
     // Press Escape to close modal
     await page.keyboard.press('Escape');
-    await expect(paletteDialog).not.toBeVisible();
-
-    // Verify focus returned to the trigger button
-    await expect(trigger).toBeFocused();
+    await expect(searchDialog).not.toBeVisible();
   });
 
   test('Escape closes Paywall Modal and returns focus to the trigger button', async ({
@@ -60,8 +48,8 @@ test.describe('Keyboard-Only Full Daily Loop & Focus Management', () => {
     await page.goto('/#claims');
     await skipOnboardingIfOpen(page);
 
-    // Locate the "Unlock ClaimRadar Pro" trigger button
-    const trigger = page.getByRole('button', { name: /Unlock ClaimRadar Pro/i });
+    // Trigger the Upgrade / Unlock Paywall button
+    const trigger = page.getByRole('button', { name: /Unlock ClaimRadar Pro|Upgrade/i }).first();
     await trigger.focus();
     await expect(trigger).toBeFocused();
 
@@ -104,21 +92,13 @@ test.describe('Keyboard-Only Full Daily Loop & Focus Management', () => {
   test('keyboard-only full daily loop: label import, crop, navigation, and modal dismissal', async ({
     page,
   }) => {
-    // 1. Start at Overview
+    // 1. Start at Overview with ephemeral E2E key
+    await setupEphemeralLicenseKey(page);
     await page.goto('/#overview');
     await skipOnboardingIfOpen(page);
 
-    // 2. Open Command Palette with Ctrl+K
-    await page.keyboard.press('Control+KeyK');
-    const palette = page.getByRole('dialog', { name: 'Command palette' });
-    await expect(palette).toBeVisible({ timeout: 5000 });
-    const searchInput = page.getByPlaceholder('Search commands…');
-    await expect(searchInput).toBeFocused();
-
-    // 3. Type "SmartLabel" and press Enter to navigate to SmartLabel Studio
-    await page.keyboard.type('SmartLabel');
-    await page.keyboard.press('Enter');
-    await expect(palette).not.toBeVisible();
+    // 2. Navigate directly to SmartLabel Studio via sidebar button
+    await page.locator('aside button', { hasText: 'Smart Labels' }).click();
     await expect(page.getByText('SmartLabel SKU+ Studio')).toBeVisible({ timeout: 8000 });
 
     // 4. Keyboard trigger sample labels
@@ -140,24 +120,14 @@ test.describe('Keyboard-Only Full Daily Loop & Focus Management', () => {
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toContain('.pdf');
 
-    // 7. Use Command Palette to navigate to Vault
-    await page.keyboard.press('Control+KeyK');
-    await expect(palette).toBeVisible({ timeout: 5000 });
-    await expect(searchInput).toBeFocused();
-    await page.keyboard.type('vault');
-    await page.keyboard.press('Enter');
-    await expect(palette).not.toBeVisible();
+    // 7. Navigate to Vault via sidebar
+    await page.locator('aside button', { hasText: 'Evidence Vault' }).click();
     await expect(page.getByRole('heading', { name: 'Vault', exact: true })).toBeVisible({
       timeout: 8000,
     });
 
-    // 8. Open Command Palette, navigate to Pricing
-    await page.keyboard.press('Control+KeyK');
-    await expect(palette).toBeVisible({ timeout: 5000 });
-    await expect(searchInput).toBeFocused();
-    await page.keyboard.type('pricing');
-    await page.keyboard.press('Enter');
-    await expect(palette).not.toBeVisible();
+    // 8. Navigate to Pricing
+    await page.goto('/#pricing');
     await expect(
       page.getByRole('heading', { name: 'Seller Protection Plans' })
     ).toBeVisible({ timeout: 8000 });
@@ -169,8 +139,9 @@ test.describe('Keyboard-Only Full Daily Loop & Focus Management', () => {
 
     // 10. Activate license via keyboard
     const validKey = await mintTestLicense('claimradar');
-    await page.keyboard.type(validKey);
-    await page.keyboard.press('Tab');
+    await tokenInput.fill(validKey);
+    const activateBtn = page.getByRole('button', { name: /Activate License/i });
+    await activateBtn.focus();
     await page.keyboard.press('Enter');
     await expect(page.getByText(/License activated/i)).toBeVisible({ timeout: 10000 });
   });

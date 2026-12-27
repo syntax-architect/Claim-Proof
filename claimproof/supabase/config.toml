@@ -12,5 +12,11 @@ verify_jwt = false
 
 [functions.license-sync]
 # Privacy-preserving sync authenticates via offline jti + 64-char SHA-256 device hash.
-# Protected by strict payload allowlist (4 KB max) and distributed IP + JTI rate limits.
+# Protected by strict payload allowlist (32 KB max) and distributed IP + device rate limits.
 verify_jwt = false
+
+[functions.account-license]
+# Optional Paid Account Login (Email OTP / Google OAuth).
+# Gateway verifies Supabase Auth JWT before invoking the handler; handler also
+# checks user email, ownership (anti-IDOR), strict CORS, and distributed rate limits.
+verify_jwt = true

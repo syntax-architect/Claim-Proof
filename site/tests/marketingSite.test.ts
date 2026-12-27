@@ -99,12 +99,21 @@ describe('SABOOT Marketing Site Verification', () => {
   });
 
   describe('JSON-LD Structured Data', () => {
-    it('contains Organization and SoftwareApplication schemas on all pages', () => {
+    it('contains Organization and SoftwareApplication schemas with individual Offers on all pages', () => {
       const html = readFileSync(join(distDir, 'index.html'), 'utf-8');
       expect(html).toContain('"@type":"Organization"');
       expect(html).toContain('"name":"SABOOT"');
       expect(html).toContain('"@type":"SoftwareApplication"');
       expect(html).toContain('"name":"SABOOT Suite"');
+      expect(html).toContain('"url":"https://saboot.in"');
+      expect(html).toContain('"@type":"Offer"');
+      expect(html).toContain('"name":"Free Forever"');
+      for (const plan of PLANS) {
+        expect(html).toContain(`"name":"${plan.name}"`);
+        expect(html).toContain(`"price":"${plan.annualPrice}"`);
+      }
+      expect(html).toContain('rel="alternate" type="text/plain" href="https://saboot.in/llms.txt"');
+      expect(html).toContain('rel="alternate" type="text/markdown" href="https://saboot.in/pricing.md"');
     });
 
     it('contains FAQPage schema on the FAQ page', () => {
@@ -114,24 +123,29 @@ describe('SABOOT Marketing Site Verification', () => {
       expect(html).toContain('"acceptedAnswer"');
     });
 
-    it('contains Article schema on guide article templates', () => {
+    it('contains Article and BreadcrumbList schemas on guide article templates', () => {
       const html = readFileSync(join(distDir, 'guides/meesho-safe-claim-guide/index.html'), 'utf-8');
       expect(html).toContain('"@type":"Article"');
       expect(html).toContain('"headline"');
       expect(html).toContain('"datePublished"');
+      expect(html).toContain('"image":"https://saboot.in/images/og-image.webp"');
+      expect(html).toContain('"@type":"BreadcrumbList"');
+      expect(html).toContain('"itemListElement"');
     });
   });
 
   describe('Pricing Data Fidelity', () => {
-    it('matches prices from src/config/plans.ts in the pricing page', () => {
+    it('matches Indian-grouped prices from src/config/plans.ts in the pricing page', () => {
       const html = readFileSync(join(distDir, 'pricing/index.html'), 'utf-8');
+      const fmt = (n: number) => new Intl.NumberFormat('en-IN').format(n);
 
       for (const plan of PLANS) {
         expect(html).toContain(plan.name);
-        expect(html).toContain(`₹${plan.annualPrice}`);
-        expect(html).toContain(`₹${plan.monthlyPrice}`);
-        expect(html).toContain(`₹${plan.dailyAnnualCost}/day`);
+        expect(html).toContain(`₹${fmt(plan.annualPrice)}`);
+        expect(html).toContain(`₹${fmt(plan.monthlyPrice)}`);
+        expect(html).toContain(`₹${fmt(plan.dailyAnnualCost)}/day`);
       }
+      expect(html).toContain('https://app.saboot.in/#/pricing');
     });
   });
 
@@ -167,11 +181,63 @@ describe('SABOOT Marketing Site Verification', () => {
       expect(headers).toContain('Cache-Control:');
     });
 
-    it('verifies robots.txt references sitemap.xml', () => {
+    it('verifies robots.txt references sitemap.xml and allows AI search crawlers', () => {
       const robots = readFileSync(join(distDir, 'robots.txt'), 'utf-8');
       expect(robots).toContain('User-agent: *');
       expect(robots).toContain('Allow: /');
       expect(robots).toContain('Sitemap:');
+      expect(robots).toContain('User-agent: OAI-SearchBot');
+      expect(robots).toContain('User-agent: PerplexityBot');
+      expect(robots).toContain('https://saboot.in/llms.txt');
+      expect(robots).toContain('https://saboot.in/pricing.md');
+    });
+
+    it('verifies AI discovery files exist in dist/ with accurate prices, claim statuses, and headers', () => {
+      const fmt = (n: number) => new Intl.NumberFormat('en-IN').format(n);
+      const discoveryFiles = ['llms.txt', 'llms-full.txt', 'pricing.md'];
+      const headers = readFileSync(join(distDir, '_headers'), 'utf-8');
+
+      for (const file of discoveryFiles) {
+        const filePath = join(distDir, file);
+        expect(existsSync(filePath), `dist/${file} should exist`).toBe(true);
+        const content = readFileSync(filePath, 'utf-8');
+
+        // Exact plan names & en-IN INR prices
+        expect(content, `${file} should include Free Forever`).toContain('Free Forever');
+        expect(content, `${file} should include ₹0`).toContain('₹0');
+        for (const plan of PLANS) {
+          expect(content, `${file} should include ${plan.name}`).toContain(plan.name);
+          expect(content, `${file} should include ₹${fmt(plan.annualPrice)}`).toContain(`₹${fmt(plan.annualPrice)}`);
+          expect(content, `${file} should include ₹${fmt(plan.monthlyPrice)}`).toContain(`₹${fmt(plan.monthlyPrice)}`);
+        }
+
+        // Forbidden placeholders / leaks
+        expect(content, `${file} should not contain [TODO real copy`).not.toContain('[TODO real copy');
+        expect(content, `${file} should not contain [needs verification]`).not.toContain('[needs verification]');
+        expect(content, `${file} should not contain placeholder phone`).not.toContain('9876543210');
+        expect(content, `${file} should not leak admin-api`).not.toContain('admin-api');
+        expect(content, `${file} should not leak super_admin`).not.toContain('super_admin');
+        expect(content, `${file} should not leak admin.saboot.in`).not.toContain('admin.saboot.in');
+
+        // Cache-Control & Content-Type header entries
+        expect(headers, `_headers should configure /${file}`).toContain(`/${file}`);
+      }
+
+      // Claim window verification accuracy
+      for (const file of ['llms.txt', 'llms-full.txt']) {
+        const content = readFileSync(join(distDir, file), 'utf-8');
+        expect(content, `${file} should mark Amazon SAFE-T verified 2026-12-26`).toContain('2026-12-26');
+        expect(content, `${file} should mark Meesho SAFE UNVERIFIED`).toMatch(/Meesho SAFE.*UNVERIFIED/);
+        expect(content, `${file} should mark Flipkart SPF UNVERIFIED`).toMatch(/Flipkart SPF.*UNVERIFIED/);
+        expect(content, `${file} should mark AJIO UNVERIFIED`).toMatch(/AJIO.*UNVERIFIED/);
+        expect(content, `${file} should mark Snapdeal UNVERIFIED`).toMatch(/Snapdeal.*UNVERIFIED/);
+        expect(content, `${file} should mark Myntra UNVERIFIED`).toMatch(/Myntra.*UNVERIFIED/);
+        expect(content, `${file} should mark GlowRoad UNVERIFIED`).toMatch(/GlowRoad.*UNVERIFIED/);
+      }
+
+      expect(headers).toContain('Content-Type: text/plain; charset=utf-8');
+      expect(headers).toContain('Content-Type: text/markdown; charset=utf-8');
+      expect(headers).toContain('Cache-Control: public, max-age=3600');
     });
 
     it('verifies sitemap-0.xml or sitemap-index.xml lists all static pages', () => {
@@ -191,15 +257,45 @@ describe('SABOOT Marketing Site Verification', () => {
   });
 
   describe('Copy Safety & Compliance', () => {
-    it('verifies placeholder copy is marked [TODO real copy]', () => {
-      const meeshoGuide = readFileSync(join(distDir, 'guides/meesho-safe-claim-guide/index.html'), 'utf-8');
-      expect(meeshoGuide).toContain('[TODO real copy]');
+    it('verifies no [TODO real copy] or [needs verification] placeholders remain in built pages', () => {
+      const pagesToCheck = [
+        'guides/meesho-safe-claim-guide/index.html',
+        'guides/flipkart-spf-claim-guide/index.html',
+        'guides/thermal-printer-setup-guide/index.html',
+        'about/index.html',
+        'contact/index.html',
+        'privacy/index.html',
+        'refund/index.html',
+        'terms/index.html',
+        'faq/index.html',
+        'index.html',
+        'pricing/index.html'
+      ];
+      for (const rel of pagesToCheck) {
+        const html = readFileSync(join(distDir, rel), 'utf-8');
+        expect(html, `${rel} should not contain [TODO real copy]`).not.toContain('[TODO real copy');
+        expect(html, `${rel} should not contain [needs verification]`).not.toContain('[needs verification]');
+        expect(html, `${rel} should not contain placeholder phone`).not.toContain('9876543210');
+        expect(html, `${rel} should not leak admin-api`).not.toContain('admin-api');
+        expect(html, `${rel} should not leak super_admin`).not.toContain('super_admin');
+        expect(html, `${rel} should not leak admin.saboot.in`).not.toContain('admin.saboot.in');
+      }
+    });
 
-      const flipkartGuide = readFileSync(join(distDir, 'guides/flipkart-spf-claim-guide/index.html'), 'utf-8');
-      expect(flipkartGuide).toContain('[TODO real copy]');
+    it('keeps features claim windows aligned with claimWindows.ts and avoids non-JSON-LD inline scripts', () => {
+      const featuresHtml = readFileSync(join(distDir, 'features/index.html'), 'utf-8');
+      expect(featuresHtml).toContain('Meesho SAFE (7 days / 168h, UNVERIFIED)');
+      expect(featuresHtml).not.toContain('Meesho SAFE (72h)');
 
-      const aboutHtml = readFileSync(join(distDir, 'about/index.html'), 'utf-8');
-      expect(aboutHtml).toContain('[TODO real copy');
+      for (const { file } of requiredPages) {
+        const html = readFileSync(join(distDir, file), 'utf-8');
+        const scriptTags = html.match(/<script\b[^>]*>/gi) ?? [];
+        for (const tag of scriptTags) {
+          const isJsonLd = /type=["']application\/ld\+json["']/i.test(tag);
+          const hasSrc = /\bsrc=/i.test(tag);
+          expect(isJsonLd || hasSrc, `${file} contains unexpected inline script tag: ${tag}`).toBe(true);
+        }
+      }
     });
   });
 });

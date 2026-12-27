@@ -1,4 +1,6 @@
 ---
+import { PLANS } from '@claimproof/config/plans';
+
 export interface Props {
   title: string;
   description: string;
@@ -43,26 +45,48 @@ const orgSchema = {
   }
 };
 
+const fmtInr = (amount: number) => new Intl.NumberFormat('en-IN').format(amount);
+
 // Structured Data: SoftwareApplication
 const softwareSchema = {
   '@context': 'https://schema.org',
   '@type': 'SoftwareApplication',
   name: 'SABOOT Suite',
+  url: siteUrl,
+  description:
+    'Local-first desktop proof studio and vector 4x6 thermal shipping label cropper for Indian e-commerce sellers on Meesho, Flipkart, Amazon India, Myntra, AJIO, Snapdeal, and GlowRoad.',
   applicationCategory: 'BusinessApplication',
   operatingSystem: 'Windows 10, Windows 11, macOS, Linux (via Chromium browser / PWA)',
-  offers: {
-    '@type': 'AggregateOffer',
-    priceCurrency: 'INR',
-    lowPrice: '0',
-    highPrice: '8999'
-  },
+  offers: [
+    {
+      '@type': 'Offer',
+      name: 'Free Forever',
+      price: '0',
+      priceCurrency: 'INR',
+      availability: 'https://schema.org/InStock',
+      url: `${siteUrl}/pricing`,
+      description: '1 PC, no login needed. Unlimited basic label cropping (SABOOT footer seal), 5 watermarked proof videos/day, 1 sample ClaimRadar preview, 1 trial Claim Kit.'
+    },
+    ...PLANS.map((plan) => ({
+      '@type': 'Offer',
+      name: plan.name,
+      price: String(plan.annualPrice),
+      priceCurrency: 'INR',
+      availability: 'https://schema.org/InStock',
+      url: `${siteUrl}/pricing`,
+      description: `${plan.tagline}. ₹${fmtInr(plan.annualPrice)}/year (₹${fmtInr(plan.dailyAnnualCost)}/day) or ₹${fmtInr(plan.monthlyPrice)} one-time 30-day pass (no auto-debit). ${plan.seats} PC seat${plan.seats > 1 ? 's' : ''}.`
+    }))
+  ],
   featureList: [
-    'Vector 4x6 / 4x4 shipping label cropper',
-    'Barcode scanner gun & webcam recording trigger',
-    'Indelible burnt-in IST timestamp watermark banner',
+    'Vector 4x6 / 4x4 thermal shipping label cropper (SmartLabel Studio)',
+    'Barcode scanner gun & webcam recording trigger with sub-100ms chaining',
+    'Indelible burnt-in IST timestamp watermark banner with milliseconds',
     'Automated 4-photo forensic collage (T+0.5, 3, 6, 9s)',
-    'Meesho SAFE, Flipkart SPF, Amazon SAFE-T claim deadline radar',
-    '100% offline local file system vault storage'
+    'Return unboxing checklist and side-by-side dispatch-to-return matcher',
+    'Configurable marketplace claim deadline radar (Amazon SAFE-T 15 days verified 2026-12-26)',
+    '1-click Claim Kits, SHA-256 hash chain, and BSA Section 63 draft PDF',
+    'Money & Claims Ledger, settlement CSV reconciliation, and SKU COGS P&L',
+    '100% offline local file system vault storage (zero cloud uploads)'
   ]
 };
 
@@ -85,6 +109,8 @@ const schemas = [
   <link rel="alternate" hreflang="en-IN" href={cleanCanonical} />
   <link rel="alternate" hreflang="hi-IN" href={cleanCanonical} />
   <link rel="alternate" hreflang="x-default" href={cleanCanonical} />
+  <link rel="alternate" type="text/plain" href={`${siteUrl}/llms.txt`} title="LLMs.txt" />
+  <link rel="alternate" type="text/markdown" href={`${siteUrl}/pricing.md`} title="Pricing (Markdown)" />
 
   <!-- Icons & Theme -->
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />

@@ -7,6 +7,21 @@
 // Compatible with both Deno (Supabase Edge Functions) and Node.js / Vitest.
 // ═══════════════════════════════════════════════════════════════════════
 
+import {
+  buildInternalAdminAlertEmail,
+  buildLicenseDeliveryEmail,
+  buildLicenseRevokedEmail,
+  buildPaymentFailedGraceEmail,
+  buildRefundProcessedEmail,
+  buildSubscriptionCancelledEmail,
+  buildSubscriptionRenewalEmail,
+  formatIstTimestamp,
+  sendEmailViaResend,
+  type EmailTemplateOutput
+} from '../_shared/emailTemplates.ts';
+
+export { formatIstTimestamp };
+
 export const LICENSE_ISSUER = 'https://saboot.in';
 export const VALID_PLANS = new Set(['starter', 'claimradar', 'warehouse']);
 export const LICENSE_DAYS = 365;
@@ -69,6 +84,130 @@ export function canTransitionStatus(
     return false;
   }
   return nextRank >= currentRank;
+}
+
+/**
+ * Infers canonical plan and billing interval strictly from an exact integer-paise
+ * Razorpay payment amount + INR currency (for standard Payment Links that omit notes.plan).
+ */
+export function inferPlanFromAmount(
+  amountPaise: unknown,
+  currency: unknown
+):
+  | { ok: true; plan: 'starter' | 'claimradar' | 'warehouse'; interval: 'monthly' | 'annual'; amountPaise: number }
+  | { ok: false; reason: string } {
+  const normalizedCurrency = String(currency ?? '').trim().toUpperCase();
+  if (normalizedCurrency !== 'INR') {
+    return {
+      ok: false,
+      reason: `Unsupported payment currency: ${normalizedCurrency || 'MISSING'} (expected INR)`
+    };
+  }
+  if (
+    typeof amountPaise !== 'number' ||
+    !Number.isInteger(amountPaise) ||
+    !Number.isFinite(amountPaise) ||
+    amountPaise <= 0
+  ) {
+    return { ok: false, reason: `Invalid integer paise amount: ${String(amountPaise)}` };
+  }
+  for (const [plan, pricing] of Object.entries(CANONICAL_PLAN_PRICES_PAISE) as Array<
+    ['starter' | 'claimradar' | 'warehouse', { monthly: number; annual: number }]
+  >) {
+    if (amountPaise === pricing.monthly) {
+      return { ok: true, plan, interval: 'monthly', amountPaise };
+    }
+    if (amountPaise === pricing.annual) {
+      return { ok: true, plan, interval: 'annual', amountPaise };
+    }
+  }
+  return {
+    ok: false,
+    reason: `Unrecognized payment amount: ${amountPaise} paise does not match any canonical SABOOT plan price`
+  };
+}
+
+export function defaultSeatsForPlan(plan: string): number {
+  return plan === 'warehouse' ? 3 : 1;
+}
+
+export interface LicenseEmailPayload {
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+  plan: string;
+  seats: number;
+  expiresAtIso: string;
+  jti: string;
+  token: string;
+  paymentId?: string;
+  amountPaise?: number;
+  interval?: 'monthly' | 'annual' | string;
+  purchasedAt?: string | number;
+}
+
+export interface TransactionalEmailPayload extends EmailTemplateOutput {
+  to: string;
+  redactValues?: string[];
+}
+
+export type LicenseEmailSender = (
+  payload: LicenseEmailPayload
+) => Promise<{ ok: boolean; id?: string; error?: string }>;
+
+export type TransactionalEmailSender = (
+  payload: TransactionalEmailPayload
+) => Promise<{ ok: boolean; id?: string; error?: string }>;
+
+export function buildLicenseEmailContent(params: {
+  to: string;
+  plan: string;
+  seats: number;
+  expiresAtIso: string;
+  jti: string;
+  token: string;
+  paymentId?: string;
+  amountPaise?: number;
+  interval?: 'monthly' | 'annual' | string;
+  purchasedAt?: string | number;
+}): LicenseEmailPayload {
+  const rendered = buildLicenseDeliveryEmail({
+    plan: params.plan,
+    seats: params.seats,
+    expiresAtIso: params.expiresAtIso,
+    jti: params.jti,
+    token: params.token,
+    paymentId: params.paymentId,
+    amountPaise: params.amountPaise,
+    interval: params.interval,
+    purchasedAt: params.purchasedAt
+  });
+
+  return {
+    ...params,
+    subject: rendered.subject,
+    html: rendered.html,
+    text: rendered.text
+  };
+}
+
+export async function sendLicenseEmailViaResend(params: {
+  apiKey: string;
+  fromEmail: string;
+  payload: LicenseEmailPayload;
+  fetchImpl?: typeof fetch;
+}): Promise<{ ok: boolean; id?: string; error?: string }> {
+  return sendEmailViaResend({
+    apiKey: params.apiKey,
+    fromEmail: params.fromEmail,
+    to: params.payload.to,
+    subject: params.payload.subject,
+    html: params.payload.html,
+    text: params.payload.text,
+    redactValues: [params.payload.token],
+    fetchImpl: params.fetchImpl
+  });
 }
 
 /**
@@ -162,7 +301,8 @@ export interface LicenseJwtPayloadParams {
   licenseId: string;
   plan: string;
   seats: number;
-  fingerprint: string;
+  maxDevices?: number;
+  fingerprint?: string;
   licenseeName?: string;
   iat: number;
   exp: number;
@@ -282,12 +422,17 @@ export function buildLicenseJwtParts(
     cid: customerId,
     plan: params.plan,
     seats: params.seats,
-    fp: params.fingerprint,
     iat: params.iat,
     exp: params.exp,
     jti: params.jti
   };
 
+  if (typeof params.maxDevices === 'number' && params.maxDevices >= 1) {
+    payload.maxDevices = Math.floor(params.maxDevices);
+  }
+  if (params.fingerprint && params.fingerprint.trim().length > 0) {
+    payload.fp = params.fingerprint.trim();
+  }
   if (params.subscriptionId) payload.subscriptionId = params.subscriptionId;
   if (params.subscriptionStatus) payload.subscriptionStatus = params.subscriptionStatus;
   if (params.renewsAt) payload.renewsAt = params.renewsAt;
@@ -333,8 +478,12 @@ export interface StoredLicenseRow {
   plan: string;
   seats: number;
   status: string;
+  customer_id?: string | null;
   fingerprint_sha?: string;
   jti?: string;
+  expires_at?: string | null;
+  renews_at?: string | null;
+  razorpay_payment_id?: string | null;
   last_event_at?: number | null;
   abuse_flagged?: boolean | null;
   abuse_reason?: string | null;
@@ -348,16 +497,29 @@ export interface WebhookDatabaseAdapter {
     eventType: string,
     payload: unknown,
     meta?: { alertReason?: string; eventCreatedAt?: number }
-  ): Promise<void>;
+  ): Promise<boolean | void>;
+  /**
+   * Releases an event idempotency claim when processing fails transiently
+   * BEFORE any license state is mutated, or when blocked by a recoverable gate.
+   */
+  releaseEvent?(eventId: string): Promise<void>;
   flagEventAlert?(eventId: string, alertReason: string): Promise<void>;
   getManualSalesCount?(): Promise<number>;
   upsertDevice?(fingerprint: string, label?: string): Promise<{ id: string } | null>;
+  upsertCustomer?(customer: {
+    email: string;
+    phone?: string | null;
+    business_name?: string | null;
+  }): Promise<{ id: string; auth_user_id?: string | null } | null>;
   upsertLicense(license: {
     id?: string;
+    customer_id?: string | null;
+    owner?: string | null;
     plan: string;
     seats: number;
+    max_seats?: number;
     status: string;
-    fingerprint_sha?: string;
+    fingerprint_sha?: string | null;
     device_id?: string | null;
     subscription_id?: string;
     expires_at: string;
@@ -422,6 +584,142 @@ export interface ProcessWebhookResult {
   disputeStatus?: 'created' | 'won' | 'lost' | 'closed';
   abuseFlagged?: boolean;
   milestoneBlocked?: boolean;
+  emailSent?: boolean;
+}
+
+function normalizeBuyerEmail(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const email = raw.trim().toLowerCase();
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null;
+}
+
+function normalizeBuyerPhone(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const phone = raw.trim();
+  return phone.length >= 6 && phone.length <= 24 ? phone : null;
+}
+
+async function deliverLicenseEmailBestEffort(params: {
+  sendLicenseEmail?: LicenseEmailSender;
+  dbAdapter: WebhookDatabaseAdapter;
+  to: string | null;
+  plan: string;
+  seats: number;
+  expiresAtIso: string;
+  jti: string;
+  token?: string;
+  licenseId: string;
+  paymentId?: string;
+  amountPaise?: number;
+  interval?: 'monthly' | 'annual' | string;
+  purchasedAt?: string | number;
+  eventId: string;
+  eventType: string;
+}): Promise<boolean> {
+  if (!params.sendLicenseEmail || !params.to || !params.token) return false;
+  const emailPayload = buildLicenseEmailContent({
+    to: params.to,
+    plan: params.plan,
+    seats: params.seats,
+    expiresAtIso: params.expiresAtIso,
+    jti: params.jti,
+    token: params.token,
+    paymentId: params.paymentId,
+    amountPaise: params.amountPaise,
+    interval: params.interval,
+    purchasedAt: params.purchasedAt
+  });
+
+  let sendRes: { ok: boolean; id?: string; error?: string };
+  try {
+    sendRes = await params.sendLicenseEmail(emailPayload);
+  } catch (err) {
+    sendRes = {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Unexpected email delivery error'
+    };
+  }
+
+  await params.dbAdapter.recordAudit?.({
+    license_id: params.licenseId,
+    jti: params.jti,
+    razorpay_payment_id: params.paymentId,
+    event_id: params.eventId,
+    event_type: params.eventType,
+    action: sendRes.ok ? 'email_sent' : 'email_failed',
+    details: {
+      to: params.to,
+      plan: params.plan,
+      seats: params.seats,
+      ...(sendRes.ok ? { resendId: sendRes.id } : { error: sendRes.error ?? 'delivery_failed' })
+    }
+  });
+
+  return sendRes.ok;
+}
+
+async function resolveCustomerEmailBestEffort(
+  directEmail: string | null,
+  licenseId: string | undefined,
+  lookupCustomerEmail?: (licenseId: string) => Promise<string | null>
+): Promise<string | null> {
+  if (directEmail) return directEmail;
+  if (!licenseId || !lookupCustomerEmail) return null;
+  try {
+    return normalizeBuyerEmail(await lookupCustomerEmail(licenseId));
+  } catch {
+    return null;
+  }
+}
+
+async function deliverTransactionalEmailBestEffort(params: {
+  sendTransactionalEmail?: TransactionalEmailSender;
+  dbAdapter: WebhookDatabaseAdapter;
+  to: string | null;
+  template: EmailTemplateOutput;
+  templateName: string;
+  redactValues?: string[];
+  licenseId?: string;
+  jti?: string;
+  paymentId?: string;
+  eventId: string;
+  eventType: string;
+}): Promise<boolean> {
+  if (!params.sendTransactionalEmail || !params.to) return false;
+
+  let sendRes: { ok: boolean; id?: string; error?: string };
+  try {
+    sendRes = await params.sendTransactionalEmail({
+      to: params.to,
+      ...params.template,
+      redactValues: params.redactValues
+    });
+  } catch (err) {
+    sendRes = {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Unexpected email delivery error'
+    };
+  }
+
+  try {
+    await params.dbAdapter.recordAudit?.({
+      license_id: params.licenseId,
+      jti: params.jti,
+      razorpay_payment_id: params.paymentId,
+      event_id: params.eventId,
+      event_type: params.eventType,
+      action: sendRes.ok ? 'email_sent' : 'email_failed',
+      details: {
+        to: params.to,
+        template: params.templateName,
+        ...(sendRes.ok ? { resendId: sendRes.id } : { error: sendRes.error ?? 'delivery_failed' })
+      }
+    });
+  } catch {
+    // Best-effort audit logging must never break webhook acknowledgement
+  }
+
+  return sendRes.ok;
 }
 
 async function logAlert(
@@ -454,6 +752,12 @@ export async function processRazorpayWebhook(
     kid?: string;
     eventIdHeader?: string;
     manualSalesCount?: number;
+    sendLicenseEmail?: LicenseEmailSender;
+    sendTransactionalEmail?: TransactionalEmailSender;
+    adminAlertEmail?: string;
+    lookupCustomerEmail?: (licenseId: string) => Promise<string | null>;
+    /** Fail closed with HTTP 500 if signingKey is missing on license-issuing events. */
+    requireSigningKey?: boolean;
   }
 ): Promise<ProcessWebhookResult> {
   // 0. Payload size guard (256 KB raw UTF-8 byte ceiling)
@@ -490,13 +794,18 @@ export async function processRazorpayWebhook(
     (typeof event.id === 'string' ? event.id : null) ||
     `${eventType}-${eventCreatedAt}`;
 
-  // 3. Idempotency check (fast 200 OK on duplicates)
+  // 3. Atomic idempotency check (fast 200 OK on duplicates)
   const alreadyProcessed = await dbAdapter.isEventProcessed(eventId);
   if (alreadyProcessed) {
     return { ok: true, status: 200, deduped: true, event: eventType };
   }
-  await dbAdapter.recordEvent(eventId, eventType, event, { eventCreatedAt });
+  const claimed = await dbAdapter.recordEvent(eventId, eventType, event, { eventCreatedAt });
+  if (claimed === false) {
+    return { ok: true, status: 200, deduped: true, event: eventType };
+  }
 
+  let licenseMutated = false;
+  try {
   const isSubscriptionEvent = eventType.startsWith('subscription.');
 
   // 4. Milestone check: recurring subscriptions require >= 20 manual sales
@@ -506,6 +815,8 @@ export async function processRazorpayWebhook(
       salesCount = await dbAdapter.getManualSalesCount();
     }
     if (salesCount !== undefined && salesCount < MIN_MANUAL_SALES_FOR_SUBSCRIPTIONS) {
+      // Release claim so retries succeed once the 20-sale milestone is reached
+      await dbAdapter.releaseEvent?.(eventId);
       return {
         ok: false,
         status: 403,
@@ -516,7 +827,26 @@ export async function processRazorpayWebhook(
     }
   }
 
-  const kid = options?.kid ?? 'cp-dev-1';
+  const kid = (options?.kid ?? '').trim() || 'cp-dev-1';
+  const needsSigningKey =
+    eventType === 'payment.captured' ||
+    eventType === 'subscription.activated' ||
+    eventType === 'subscription.charged';
+  if (needsSigningKey && options?.requireSigningKey && !options?.signingKey) {
+    await dbAdapter.releaseEvent?.(eventId);
+    await dbAdapter.recordAudit?.({
+      event_id: eventId,
+      event_type: eventType,
+      action: 'signing_key_missing',
+      details: { reason: 'LICENSE_SIGNING_KEY_JWK_B64 is missing or invalid' }
+    });
+    return {
+      ok: false,
+      status: 500,
+      error: 'license signing key unavailable',
+      event: eventType
+    };
+  }
 
   // 5. Subscription Activated
   if (eventType === 'subscription.activated') {
@@ -525,13 +855,57 @@ export async function processRazorpayWebhook(
       unknown
     >;
     const subId = String(subEntity.id ?? '');
+    const paymentEntity = ((payloadObj.payment as Record<string, unknown>)?.entity ?? {}) as Record<
+      string,
+      unknown
+    >;
     const currentEnd =
       Number(subEntity.current_end) || Math.floor(Date.now() / 1000) + 30 * 24 * 3600;
-    const notes = ((subEntity.notes ?? {}) as Record<string, string>) || {};
-    const plan = String(notes.plan || 'claimradar');
-    const fingerprint = String(notes.fingerprint || 'fp_subscription_default');
-    const seats = Number(notes.seats) || (plan === 'warehouse' ? 3 : 1);
-    const customerId = String(subEntity.customer_id || notes.customerId || subId);
+    const rawSubNotes = subEntity.notes;
+    const notes =
+      rawSubNotes && typeof rawSubNotes === 'object' && !Array.isArray(rawSubNotes)
+        ? (rawSubNotes as Record<string, unknown>)
+        : {};
+    const plan = String(notes.plan ?? 'claimradar').trim().toLowerCase();
+    if (!VALID_PLANS.has(plan)) {
+      await logAlert(dbAdapter, eventId, eventType, `Unknown plan in subscription notes: ${plan}`, {
+        subId,
+        plan
+      });
+      return {
+        ok: false,
+        status: 422,
+        error: 'unknown plan',
+        alert: `Unknown plan in subscription notes: ${plan}`,
+        event: eventType
+      };
+    }
+    const rawFp = String(notes.fingerprint ?? '').trim();
+    const fingerprint = rawFp || undefined;
+    const parsedSubSeats = notes.seats !== undefined ? parseInt(String(notes.seats), 10) : NaN;
+    const seats =
+      Number.isFinite(parsedSubSeats) && parsedSubSeats >= 1
+        ? Math.min(25, parsedSubSeats)
+        : defaultSeatsForPlan(plan);
+    const buyerEmail = normalizeBuyerEmail(paymentEntity.email ?? notes.email ?? subEntity.email);
+    const buyerPhone = normalizeBuyerPhone(paymentEntity.contact ?? notes.phone ?? notes.contact);
+    const licenseeName =
+      typeof (notes.licensee_name ?? notes.name) === 'string'
+        ? String(notes.licensee_name ?? notes.name)
+        : undefined;
+
+    let linkedCustomerId: string | null = null;
+    let linkedOwnerId: string | null = null;
+    if (buyerEmail && dbAdapter.upsertCustomer) {
+      const cust = await dbAdapter.upsertCustomer({
+        email: buyerEmail,
+        phone: buyerPhone,
+        business_name: licenseeName ?? null
+      });
+      linkedCustomerId = cust?.id ?? null;
+      linkedOwnerId = cust?.auth_user_id ?? null;
+    }
+    const customerId = String(linkedCustomerId || subEntity.customer_id || notes.customerId || subId);
 
     const existingSub = subId ? await dbAdapter.getLicenseBySubscriptionId(subId) : null;
     if (
@@ -554,12 +928,16 @@ export async function processRazorpayWebhook(
     );
     const jti = randomJti('jti');
 
+    licenseMutated = true;
     const lic = await dbAdapter.upsertLicense({
+      customer_id: linkedCustomerId,
+      owner: linkedOwnerId,
       subscription_id: subId,
       plan,
       seats,
+      max_seats: seats,
       status: 'active',
-      fingerprint_sha: fingerprint,
+      fingerprint_sha: fingerprint ?? null,
       expires_at: expiresAtIso,
       renews_at: renewsAtIso,
       jti,
@@ -576,7 +954,9 @@ export async function processRazorpayWebhook(
           subscriptionStatus: 'active',
           plan,
           seats,
+          maxDevices: seats,
           fingerprint,
+          licenseeName,
           current_end: currentEnd,
           renewsAt: currentEnd,
           iat: Math.floor(Date.now() / 1000),
@@ -597,7 +977,38 @@ export async function processRazorpayWebhook(
       action: 'license_activated',
       previous_status: existingSub?.status,
       new_status: 'active',
-      details: { plan, subscriptionId: subId }
+      details: { plan, seats, subscriptionId: subId, customerId: linkedCustomerId }
+    });
+
+    const subPaymentId =
+      typeof paymentEntity.id === 'string' && paymentEntity.id.trim()
+        ? paymentEntity.id.trim()
+        : undefined;
+    const subAmountPaise =
+      typeof paymentEntity.amount === 'number' && Number.isInteger(paymentEntity.amount)
+        ? paymentEntity.amount
+        : undefined;
+    const subInterval =
+      typeof (notes.interval ?? notes.billing_interval) === 'string'
+        ? String(notes.interval ?? notes.billing_interval)
+        : undefined;
+
+    const emailSent = await deliverLicenseEmailBestEffort({
+      sendLicenseEmail: options?.sendLicenseEmail,
+      dbAdapter,
+      to: buyerEmail,
+      plan,
+      seats,
+      expiresAtIso,
+      jti,
+      token,
+      licenseId: lic.id,
+      paymentId: subPaymentId,
+      amountPaise: subAmountPaise,
+      interval: subInterval,
+      purchasedAt: eventCreatedAt,
+      eventId,
+      eventType
     });
 
     return {
@@ -608,7 +1019,8 @@ export async function processRazorpayWebhook(
       licenseStatus: 'active',
       expiresAt: expiresAtIso,
       renewsAt: renewsAtIso,
-      token
+      token,
+      emailSent
     };
   }
 
@@ -678,13 +1090,35 @@ export async function processRazorpayWebhook(
 
     let lic = existingSub;
     const jti = randomJti('jti');
+    const buyerEmail = normalizeBuyerEmail(paymentEntity.email ?? notes.email ?? subEntity.email);
+    const buyerPhone = normalizeBuyerPhone(paymentEntity.contact ?? notes.phone ?? notes.contact);
+    let linkedCustomerId: string | null = null;
+    let linkedOwnerId: string | null = null;
+    licenseMutated = true;
     if (!lic) {
-      const seats = Number(notes.seats) || (plan === 'warehouse' ? 3 : 1);
+      if (buyerEmail && dbAdapter.upsertCustomer) {
+        const cust = await dbAdapter.upsertCustomer({
+          email: buyerEmail,
+          phone: buyerPhone,
+          business_name: notes.licensee_name ?? notes.name ?? null
+        });
+        linkedCustomerId = cust?.id ?? null;
+        linkedOwnerId = cust?.auth_user_id ?? null;
+      }
+      const parsedSeats = notes.seats !== undefined ? parseInt(String(notes.seats), 10) : NaN;
+      const seats =
+        Number.isFinite(parsedSeats) && parsedSeats >= 1
+          ? Math.min(25, parsedSeats)
+          : defaultSeatsForPlan(plan);
       const inserted = await dbAdapter.upsertLicense({
+        customer_id: linkedCustomerId,
+        owner: linkedOwnerId,
         subscription_id: subId,
         plan,
         seats,
+        max_seats: seats,
         status: 'active',
+        fingerprint_sha: String(notes.fingerprint ?? '').trim() || null,
         expires_at: expiresAtIso,
         renews_at: renewsAtIso,
         razorpay_payment_id: paymentId,
@@ -704,7 +1138,7 @@ export async function processRazorpayWebhook(
 
     let token: string | undefined;
     if (options?.signingKey) {
-      const customerId = String(subEntity.customer_id || lic.id);
+      const customerId = String(linkedCustomerId || subEntity.customer_id || lic.id);
       token = await buildAndSignLicenseJwt(
         {
           licenseId: lic.id,
@@ -713,6 +1147,7 @@ export async function processRazorpayWebhook(
           subscriptionStatus: 'active',
           plan: lic.plan,
           seats: lic.seats,
+          maxDevices: lic.seats,
           fingerprint: lic.fingerprint_sha ?? '',
           current_end: currentEnd,
           renewsAt: currentEnd,
@@ -738,6 +1173,52 @@ export async function processRazorpayWebhook(
       details: { amountPaise: priceCheck.amountPaise, currency: 'INR', plan }
     });
 
+    const emailSent = !existingSub
+      ? await deliverLicenseEmailBestEffort({
+          sendLicenseEmail: options?.sendLicenseEmail,
+          dbAdapter,
+          to: buyerEmail,
+          plan: lic.plan,
+          seats: lic.seats,
+          expiresAtIso,
+          jti,
+          token,
+          licenseId: lic.id,
+          paymentId,
+          amountPaise: priceCheck.amountPaise,
+          interval: priceCheck.interval,
+          purchasedAt: eventCreatedAt,
+          eventId,
+          eventType
+        })
+      : await deliverTransactionalEmailBestEffort({
+          sendTransactionalEmail: options?.sendTransactionalEmail,
+          dbAdapter,
+          to: await resolveCustomerEmailBestEffort(
+            buyerEmail,
+            lic.id,
+            options?.lookupCustomerEmail
+          ),
+          template: buildSubscriptionRenewalEmail({
+            plan: lic.plan,
+            seats: lic.seats,
+            validUntilIso: expiresAtIso,
+            jti,
+            token,
+            paymentId,
+            amountPaise: priceCheck.amountPaise,
+            interval: priceCheck.interval,
+            chargedAt: eventCreatedAt
+          }),
+          templateName: 'subscription_renewal',
+          redactValues: token ? [token] : undefined,
+          licenseId: lic.id,
+          jti,
+          paymentId,
+          eventId,
+          eventType
+        });
+
     return {
       ok: true,
       status: 200,
@@ -746,7 +1227,8 @@ export async function processRazorpayWebhook(
       licenseStatus: 'active',
       expiresAt: expiresAtIso,
       renewsAt: renewsAtIso,
-      token
+      token,
+      emailSent
     };
   }
 
@@ -780,12 +1262,38 @@ export async function processRazorpayWebhook(
         new_status: 'halted'
       });
     }
+    const haltedNotes =
+      subEntity.notes && typeof subEntity.notes === 'object' && !Array.isArray(subEntity.notes)
+        ? (subEntity.notes as Record<string, unknown>)
+        : {};
+    const haltedDirectEmail = normalizeBuyerEmail(subEntity.email ?? haltedNotes.email);
+    const haltedRecipient = await resolveCustomerEmailBestEffort(
+      haltedDirectEmail,
+      lic?.id,
+      options?.lookupCustomerEmail
+    );
+    const haltedEmailSent = await deliverTransactionalEmailBestEffort({
+      sendTransactionalEmail: options?.sendTransactionalEmail,
+      dbAdapter,
+      to: haltedRecipient,
+      template: buildPaymentFailedGraceEmail({
+        plan: lic?.plan ?? String(haltedNotes.plan ?? 'claimradar'),
+        graceDays: SUBSCRIPTION_GRACE_PERIOD_DAYS,
+        graceEndsAtIso: lic?.expires_at ?? undefined
+      }),
+      templateName: 'payment_failed_grace',
+      licenseId: lic?.id,
+      jti: lic?.jti,
+      eventId,
+      eventType
+    });
     return {
       ok: true,
       status: 200,
       event: eventType,
       licenseId: lic?.id,
-      licenseStatus: 'halted'
+      licenseStatus: 'halted',
+      ...(options?.sendTransactionalEmail ? { emailSent: haltedEmailSent } : {})
     };
   }
 
@@ -823,12 +1331,44 @@ export async function processRazorpayWebhook(
         new_status: 'cancelled'
       });
     }
+    const cancelNotes =
+      subEntity.notes && typeof subEntity.notes === 'object' && !Array.isArray(subEntity.notes)
+        ? (subEntity.notes as Record<string, unknown>)
+        : {};
+    const cancelDirectEmail = normalizeBuyerEmail(subEntity.email ?? cancelNotes.email);
+    const cancelRecipient = await resolveCustomerEmailBestEffort(
+      cancelDirectEmail,
+      lic?.id,
+      options?.lookupCustomerEmail
+    );
+    const endedAtSec = Number(subEntity.ended_at);
+    const accessUntilIso =
+      lic?.expires_at ??
+      (Number.isFinite(endedAtSec) && endedAtSec > 0
+        ? new Date(endedAtSec * 1000).toISOString()
+        : undefined);
+    const cancelEmailSent = await deliverTransactionalEmailBestEffort({
+      sendTransactionalEmail: options?.sendTransactionalEmail,
+      dbAdapter,
+      to: cancelRecipient,
+      template: buildSubscriptionCancelledEmail({
+        plan: lic?.plan ?? String(cancelNotes.plan ?? 'claimradar'),
+        accessUntilIso,
+        cancelledAt: eventCreatedAt
+      }),
+      templateName: 'subscription_cancelled',
+      licenseId: lic?.id,
+      jti: lic?.jti,
+      eventId,
+      eventType
+    });
     return {
       ok: true,
       status: 200,
       event: eventType,
       licenseId: lic?.id,
-      licenseStatus: 'cancelled'
+      licenseStatus: 'cancelled',
+      ...(options?.sendTransactionalEmail ? { emailSent: cancelEmailSent } : {})
     };
   }
 
@@ -853,11 +1393,13 @@ export async function processRazorpayWebhook(
     });
 
     let updatedLicenseId: string | undefined;
+    let updatedLicenseRow: StoredLicenseRow | null = null;
     let finalStatus = 'payment_failed';
     if (subId) {
       const lic = await dbAdapter.getLicenseBySubscriptionId(subId);
       if (lic) {
         updatedLicenseId = lic.id;
+        updatedLicenseRow = lic;
         if (!canTransitionStatus(lic.status, 'payment_failed', lic.last_event_at, eventCreatedAt)) {
           return {
             ok: true,
@@ -886,12 +1428,40 @@ export async function processRazorpayWebhook(
       }
     }
 
+    const failedDirectEmail = normalizeBuyerEmail(paymentEntity.email ?? notes.email);
+    const failedRecipient = await resolveCustomerEmailBestEffort(
+      failedDirectEmail,
+      updatedLicenseId,
+      options?.lookupCustomerEmail
+    );
+    const failedEmailSent = await deliverTransactionalEmailBestEffort({
+      sendTransactionalEmail: options?.sendTransactionalEmail,
+      dbAdapter,
+      to: failedRecipient,
+      template: buildPaymentFailedGraceEmail({
+        plan: updatedLicenseRow?.plan ?? String(notes.plan ?? 'claimradar'),
+        graceDays: SUBSCRIPTION_GRACE_PERIOD_DAYS,
+        graceEndsAtIso: updatedLicenseRow?.expires_at ?? undefined,
+        paymentId: paymentId || undefined,
+        failureReason: paymentEntity.error_description
+          ? String(paymentEntity.error_description)
+          : undefined
+      }),
+      templateName: 'payment_failed_grace',
+      licenseId: updatedLicenseId,
+      jti: updatedLicenseRow?.jti,
+      paymentId: paymentId || undefined,
+      eventId,
+      eventType
+    });
+
     return {
       ok: true,
       status: 200,
       event: eventType,
       licenseId: updatedLicenseId,
-      licenseStatus: finalStatus
+      licenseStatus: finalStatus,
+      ...(options?.sendTransactionalEmail ? { emailSent: failedEmailSent } : {})
     };
   }
 
@@ -912,13 +1482,14 @@ export async function processRazorpayWebhook(
     let lic: StoredLicenseRow | null = null;
     if (paymentId) {
       lic = await dbAdapter.getLicenseByPaymentId(paymentId);
+      licenseMutated = true;
       await dbAdapter.revokeLicenseByPaymentId(paymentId, reason);
       if (lic) {
         await dbAdapter.updateLicense(lic.id, {
           status: 'revoked',
           revoked_at: new Date().toISOString(),
           revocation_reason: reason,
-          last_event_at: eventCreatedAt
+          last_event_at: Math.max(lic.last_event_at ?? 0, eventCreatedAt)
         });
       }
       if (lic?.jti && dbAdapter.recordRevocation) {
@@ -943,13 +1514,50 @@ export async function processRazorpayWebhook(
       });
     }
 
+    const refundDirectEmail = normalizeBuyerEmail(
+      paymentEntity.email ?? refundEntity.email
+    );
+    const refundRecipient = await resolveCustomerEmailBestEffort(
+      refundDirectEmail,
+      lic?.id,
+      options?.lookupCustomerEmail
+    );
+    const refundAmountRaw = refundEntity.amount ?? paymentEntity.amount_refunded ?? paymentEntity.amount;
+    const refundAmountPaise =
+      typeof refundAmountRaw === 'number' && Number.isInteger(refundAmountRaw)
+        ? refundAmountRaw
+        : undefined;
+    const refundId =
+      typeof refundEntity.id === 'string' && refundEntity.id.trim()
+        ? refundEntity.id.trim()
+        : undefined;
+    const refundEmailSent = await deliverTransactionalEmailBestEffort({
+      sendTransactionalEmail: options?.sendTransactionalEmail,
+      dbAdapter,
+      to: refundRecipient,
+      template: buildRefundProcessedEmail({
+        plan: lic?.plan ?? 'claimradar',
+        amountPaise: refundAmountPaise,
+        paymentId: paymentId || undefined,
+        refundId,
+        processedAt: eventCreatedAt
+      }),
+      templateName: 'refund_processed',
+      licenseId: lic?.id,
+      jti: lic?.jti,
+      paymentId: paymentId || undefined,
+      eventId,
+      eventType
+    });
+
     return {
       ok: true,
       status: 200,
       event: eventType,
       licenseId: lic?.id,
       licenseStatus: 'revoked',
-      revoked: true
+      revoked: true,
+      ...(options?.sendTransactionalEmail ? { emailSent: refundEmailSent } : {})
     };
   }
 
@@ -975,11 +1583,14 @@ export async function processRazorpayWebhook(
     });
 
     if (lic) {
+      licenseMutated = true;
       await dbAdapter.updateLicense(lic.id, {
         abuse_flagged: true,
         abuse_reason: reason,
         abuse_flagged_at: new Date().toISOString(),
-        last_event_at: isProtectedTerminalStatus(lic.status) ? lic.last_event_at : eventCreatedAt
+        last_event_at: isProtectedTerminalStatus(lic.status)
+          ? lic.last_event_at
+          : Math.max(lic.last_event_at ?? 0, eventCreatedAt)
       });
       await dbAdapter.recordAudit?.({
         license_id: lic.id,
@@ -994,6 +1605,33 @@ export async function processRazorpayWebhook(
       });
     }
 
+    const adminRecipient = normalizeBuyerEmail(options?.adminAlertEmail);
+    const alertEmailSent = await deliverTransactionalEmailBestEffort({
+      sendTransactionalEmail: options?.sendTransactionalEmail,
+      dbAdapter,
+      to: adminRecipient,
+      template: buildInternalAdminAlertEmail({
+        alertType: 'dispute_opened',
+        severity: 'high',
+        summary: `Payment dispute opened${paymentId ? ` for ${paymentId}` : ''}`,
+        eventId,
+        paymentId: paymentId || undefined,
+        licenseId: lic?.id,
+        details: {
+          disputeId: disputeEntity.id ? String(disputeEntity.id) : undefined,
+          jti: lic?.jti,
+          licenseStatus: lic?.status
+        },
+        occurredAt: eventCreatedAt
+      }),
+      templateName: 'admin_alert_dispute_opened',
+      licenseId: lic?.id,
+      jti: lic?.jti,
+      paymentId: paymentId || undefined,
+      eventId,
+      eventType
+    });
+
     return {
       ok: true,
       status: 200,
@@ -1002,7 +1640,8 @@ export async function processRazorpayWebhook(
       licenseStatus: lic?.status,
       disputeStatus: 'created',
       abuseFlagged: true,
-      revoked: false
+      revoked: false,
+      ...(options?.sendTransactionalEmail && adminRecipient ? { emailSent: alertEmailSent } : {})
     };
   }
 
@@ -1021,6 +1660,7 @@ export async function processRazorpayWebhook(
     let lic: StoredLicenseRow | null = null;
     if (paymentId) {
       lic = await dbAdapter.getLicenseByPaymentId(paymentId);
+      licenseMutated = true;
       await dbAdapter.revokeLicenseByPaymentId(paymentId, reason);
       if (lic) {
         await dbAdapter.updateLicense(lic.id, {
@@ -1029,7 +1669,7 @@ export async function processRazorpayWebhook(
           revocation_reason: reason,
           abuse_flagged: true,
           abuse_reason: reason,
-          last_event_at: eventCreatedAt
+          last_event_at: Math.max(lic.last_event_at ?? 0, eventCreatedAt)
         });
       }
       if (lic?.jti && dbAdapter.recordRevocation) {
@@ -1054,6 +1694,31 @@ export async function processRazorpayWebhook(
       });
     }
 
+    const lostDirectEmail = normalizeBuyerEmail(paymentEntity.email);
+    const lostRecipient = await resolveCustomerEmailBestEffort(
+      lostDirectEmail,
+      lic?.id,
+      options?.lookupCustomerEmail
+    );
+    const lostEmailSent = await deliverTransactionalEmailBestEffort({
+      sendTransactionalEmail: options?.sendTransactionalEmail,
+      dbAdapter,
+      to: lostRecipient,
+      template: buildLicenseRevokedEmail({
+        plan: lic?.plan ?? 'claimradar',
+        jti: lic?.jti,
+        paymentId: paymentId || undefined,
+        reason,
+        revokedAt: eventCreatedAt
+      }),
+      templateName: 'license_revoked',
+      licenseId: lic?.id,
+      jti: lic?.jti,
+      paymentId: paymentId || undefined,
+      eventId,
+      eventType
+    });
+
     return {
       ok: true,
       status: 200,
@@ -1061,7 +1726,8 @@ export async function processRazorpayWebhook(
       licenseId: lic?.id,
       licenseStatus: 'revoked',
       disputeStatus: 'lost',
-      revoked: true
+      revoked: true,
+      ...(options?.sendTransactionalEmail ? { emailSent: lostEmailSent } : {})
     };
   }
 
@@ -1077,15 +1743,18 @@ export async function processRazorpayWebhook(
     const paymentId = String(disputeEntity.payment_id || paymentEntity.id || '');
     const lic = paymentId ? await dbAdapter.getLicenseByPaymentId(paymentId) : null;
 
+    let preservedAbuseFlag = false;
     if (lic) {
       const terminal = isProtectedTerminalStatus(lic.status);
+      preservedAbuseFlag = terminal ? Boolean(lic.abuse_flagged) : false;
       // Clear dispute hold/flag while NEVER reviving a refunded or manually revoked license
       if (!terminal) {
+        licenseMutated = true;
         await dbAdapter.updateLicense(lic.id, {
           abuse_flagged: false,
           abuse_reason: null,
           abuse_flagged_at: null,
-          last_event_at: eventCreatedAt
+          last_event_at: Math.max(lic.last_event_at ?? 0, eventCreatedAt)
         });
       }
       await dbAdapter.recordAudit?.({
@@ -1116,7 +1785,7 @@ export async function processRazorpayWebhook(
       licenseId: lic?.id,
       licenseStatus: lic?.status,
       disputeStatus: 'won',
-      abuseFlagged: false,
+      abuseFlagged: preservedAbuseFlag,
       revoked: false
     };
   }
@@ -1157,32 +1826,106 @@ export async function processRazorpayWebhook(
     };
   }
 
-  // 11. One-off payment captured (strict price/currency + out-of-order checks)
+  // 11. One-off payment captured (supports standard Razorpay Payment Links with no notes.plan/fingerprint)
   if (eventType === 'payment.captured') {
     const payment = ((payloadObj.payment as Record<string, unknown>)?.entity ?? {}) as Record<
       string,
       unknown
     >;
-    const paymentId = String(payment.id ?? '');
-    const notes = ((payment.notes ?? {}) as Record<string, string>) || {};
-    const plan = String(notes.plan ?? '');
-    const fingerprint = String(notes.fingerprint ?? '');
-    const seats = Math.max(1, Math.min(25, parseInt(String(notes.seats ?? '1'), 10) || 1));
+    const paymentId = String(payment.id ?? '').trim();
+    const rawNotesObj = payment.notes;
+    const notes =
+      rawNotesObj && typeof rawNotesObj === 'object' && !Array.isArray(rawNotesObj)
+        ? (rawNotesObj as Record<string, string>)
+        : {};
+    const rawNotePlan = String(notes.plan ?? '').trim().toLowerCase();
+    const rawFingerprint = String(notes.fingerprint ?? '').trim();
+    const fingerprint = rawFingerprint || undefined;
     const licenseeName = notes.licensee_name ?? notes.name ?? undefined;
     const deviceLabel = notes.device_label ?? undefined;
+    const buyerEmail = normalizeBuyerEmail(payment.email ?? notes.email);
+    const buyerPhone = normalizeBuyerPhone(payment.contact ?? notes.phone ?? notes.contact);
 
-    if (!VALID_PLANS.has(plan) || !fingerprint || !paymentId) {
-      await logAlert(dbAdapter, eventId, eventType, 'missing plan/fingerprint/payment id in notes', {
+    if (!paymentId) {
+      await logAlert(dbAdapter, eventId, eventType, 'missing payment id in payload', {
         paymentId,
-        plan
+        plan: rawNotePlan
       });
       return {
         ok: false,
         status: 422,
-        error: 'missing plan/fingerprint/payment id in notes',
+        error: 'missing payment id in payload',
         event: eventType
       };
     }
+
+    // Resolve plan & validate exact canonical integer-paise amount / INR currency
+    let plan: string;
+    let interval: 'monthly' | 'annual';
+    let amountPaise: number;
+    if (rawNotePlan) {
+      if (!VALID_PLANS.has(rawNotePlan)) {
+        await logAlert(dbAdapter, eventId, eventType, `Unknown plan in notes: ${rawNotePlan}`, {
+          paymentId,
+          plan: rawNotePlan
+        });
+        return {
+          ok: false,
+          status: 422,
+          error: 'unknown plan',
+          alert: `Unknown plan in notes: ${rawNotePlan}`,
+          event: eventType
+        };
+      }
+      const priceCheck = validatePlanPayment(
+        rawNotePlan,
+        payment.amount,
+        payment.currency,
+        notes.interval ?? notes.billing_interval
+      );
+      if (!priceCheck.ok) {
+        await logAlert(dbAdapter, eventId, eventType, priceCheck.reason, {
+          paymentId,
+          plan: rawNotePlan,
+          amount: payment.amount,
+          currency: payment.currency
+        });
+        return {
+          ok: false,
+          status: 422,
+          error: 'payment validation failed',
+          alert: priceCheck.reason,
+          event: eventType
+        };
+      }
+      plan = rawNotePlan;
+      interval = priceCheck.interval;
+      amountPaise = priceCheck.amountPaise;
+    } else {
+      const inferred = inferPlanFromAmount(payment.amount, payment.currency);
+      if (!inferred.ok) {
+        await logAlert(dbAdapter, eventId, eventType, inferred.reason, {
+          paymentId,
+          amount: payment.amount,
+          currency: payment.currency
+        });
+        return {
+          ok: false,
+          status: 422,
+          error: 'payment validation failed',
+          alert: inferred.reason,
+          event: eventType
+        };
+      }
+      plan = inferred.plan;
+      interval = inferred.interval;
+      amountPaise = inferred.amountPaise;
+    }
+
+    const parsedSeats = notes.seats !== undefined ? parseInt(String(notes.seats), 10) : NaN;
+    const seats = Number.isFinite(parsedSeats) && parsedSeats >= 1
+      ? Math.min(25, parsedSeats)
+      : defaultSeatsForPlan(plan);
 
     // Out-of-order protection: NEVER reactivate a refunded or revoked payment
     const existingByPayment = await dbAdapter.getLicenseByPaymentId(paymentId);
@@ -1233,11 +1976,19 @@ export async function processRazorpayWebhook(
     }
 
     // Fake payment / duplicate UPI UTR guard
-    const acquirerData = ((payment.acquirer_data ?? {}) as Record<string, unknown>) || {};
+    const acquirerData =
+      payment.acquirer_data && typeof payment.acquirer_data === 'object' && !Array.isArray(payment.acquirer_data)
+        ? (payment.acquirer_data as Record<string, unknown>)
+        : {};
     const rawUtr =
       acquirerData.rrn ?? acquirerData.upi_transaction_id ?? notes.utr_reference ?? notes.utr;
-    const utrReference =
-      typeof rawUtr === 'string' && rawUtr.trim().length > 0 ? rawUtr.trim().toUpperCase() : null;
+    const utrStr =
+      typeof rawUtr === 'string'
+        ? rawUtr.trim()
+        : typeof rawUtr === 'number' && Number.isFinite(rawUtr)
+          ? String(rawUtr)
+          : '';
+    const utrReference = utrStr.length > 0 ? utrStr.toUpperCase() : null;
     if (utrReference && dbAdapter.isUtrProcessed) {
       const utrExists = await dbAdapter.isUtrProcessed(utrReference);
       if (utrExists) {
@@ -1258,59 +2009,78 @@ export async function processRazorpayWebhook(
       }
     }
 
-    // Server-side INR + canonical integer-paise amount check
-    const priceCheck = validatePlanPayment(
-      plan,
-      payment.amount,
-      payment.currency,
-      notes.interval ?? notes.billing_interval
-    );
-    if (!priceCheck.ok) {
-      await logAlert(dbAdapter, eventId, eventType, priceCheck.reason, {
-        paymentId,
-        plan,
-        amount: payment.amount,
-        currency: payment.currency
+    let linkedCustomerId: string | null = null;
+    let linkedOwnerId: string | null = null;
+    if (buyerEmail && dbAdapter.upsertCustomer) {
+      const customer = await dbAdapter.upsertCustomer({
+        email: buyerEmail,
+        phone: buyerPhone,
+        business_name: licenseeName ?? null
       });
-      return {
-        ok: false,
-        status: 422,
-        error: 'payment validation failed',
-        alert: priceCheck.reason,
-        event: eventType
-      };
+      linkedCustomerId = customer?.id ?? null;
+      linkedOwnerId = customer?.auth_user_id ?? null;
     }
 
-    if (dbAdapter.upsertDevice) {
-      await dbAdapter.upsertDevice(fingerprint, deviceLabel);
+    let deviceId: string | null = null;
+    if (fingerprint && dbAdapter.upsertDevice) {
+      const dev = await dbAdapter.upsertDevice(fingerprint, deviceLabel);
+      deviceId = dev?.id ?? null;
     }
 
     const nowMs = Date.now();
-    const durationDays = priceCheck.interval === 'monthly' ? 30 : LICENSE_DAYS;
+    const durationDays = interval === 'monthly' ? 30 : LICENSE_DAYS;
     const { expiresAt, exp } = calculateLicenseExpiry(nowMs, durationDays);
     const jti = randomJti('cp');
 
-    const lic = await dbAdapter.upsertLicense({
-      plan,
-      seats,
-      status: 'active',
-      fingerprint_sha: fingerprint,
-      expires_at: expiresAt,
-      razorpay_payment_id: paymentId,
-      jti,
-      last_event_at: eventCreatedAt
-    });
+    licenseMutated = true;
+    let lic: { id: string; jti?: string; status?: string };
+    try {
+      lic = await dbAdapter.upsertLicense({
+        customer_id: linkedCustomerId,
+        owner: linkedOwnerId,
+        plan,
+        seats,
+        max_seats: seats,
+        status: 'active',
+        fingerprint_sha: fingerprint ?? null,
+        device_id: deviceId,
+        expires_at: expiresAt,
+        razorpay_payment_id: paymentId,
+        jti,
+        last_event_at: eventCreatedAt
+      });
+    } catch (upsertErr) {
+      const msg = upsertErr instanceof Error ? upsertErr.message : String(upsertErr);
+      const code = (upsertErr as { code?: string })?.code;
+      if (code === '23505' || msg.includes('duplicate key')) {
+        await logAlert(
+          dbAdapter,
+          eventId,
+          eventType,
+          `Duplicate razorpay_payment_id rejected: ${paymentId}`,
+          { paymentId }
+        );
+        return {
+          ok: false,
+          status: 409,
+          error: 'duplicate payment',
+          alert: `Duplicate razorpay_payment_id rejected: ${paymentId}`,
+          event: eventType
+        };
+      }
+      throw upsertErr;
+    }
 
     await dbAdapter.recordPayment({
       razorpay_payment_id: paymentId,
       razorpay_order_id: payment.order_id ? String(payment.order_id) : null,
-      amount: priceCheck.amountPaise,
+      amount: amountPaise,
       currency: 'INR',
       status: String(payment.status ?? 'captured'),
       plan,
       license_id: lic.id,
       utr_reference: utrReference,
-      notes: (payment.notes as Record<string, unknown>) ?? {}
+      notes
     });
 
     let token: string | undefined;
@@ -1318,9 +2088,10 @@ export async function processRazorpayWebhook(
       token = await buildAndSignLicenseJwt(
         {
           licenseId: lic.id,
-          customerId: lic.id,
+          customerId: linkedCustomerId ?? lic.id,
           plan,
           seats,
+          maxDevices: seats,
           fingerprint,
           licenseeName,
           iat: Math.floor(nowMs / 1000),
@@ -1342,7 +2113,33 @@ export async function processRazorpayWebhook(
       event_type: eventType,
       action: 'license_issued',
       new_status: 'active',
-      details: { plan, interval: priceCheck.interval, amountPaise: priceCheck.amountPaise }
+      details: {
+        plan,
+        seats,
+        interval,
+        amountPaise,
+        inferredFromAmount: !rawNotePlan,
+        unbound: !fingerprint,
+        customerId: linkedCustomerId
+      }
+    });
+
+    const emailSent = await deliverLicenseEmailBestEffort({
+      sendLicenseEmail: options?.sendLicenseEmail,
+      dbAdapter,
+      to: buyerEmail,
+      plan,
+      seats,
+      expiresAtIso: expiresAt,
+      jti,
+      token,
+      licenseId: lic.id,
+      paymentId,
+      amountPaise,
+      interval,
+      purchasedAt: nowMs,
+      eventId,
+      eventType
     });
 
     return {
@@ -1351,9 +2148,17 @@ export async function processRazorpayWebhook(
       event: eventType,
       token,
       licenseId: lic.id,
-      licenseStatus: 'active'
+      licenseStatus: 'active',
+      expiresAt,
+      emailSent
     };
   }
 
   return { ok: true, status: 200, event: eventType };
+  } catch (err) {
+    if (!licenseMutated && dbAdapter.releaseEvent) {
+      await dbAdapter.releaseEvent(eventId).catch(() => undefined);
+    }
+    throw err;
+  }
 }

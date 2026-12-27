@@ -11,6 +11,7 @@ import { BRAND } from '../config/brand';
 import { Card, PageHeader, Button, Badge } from '../components/ui';
 import type { Route } from '../lib/router';
 import { SUPPORT_CONFIG } from '../config/support';
+import { FREE_TIER_LIMITS } from '../config/plans';
 
 export default function RefundPolicyPage({ navigate }: { navigate: (r: Route) => void }) {
   return (
@@ -35,10 +36,13 @@ export default function RefundPolicyPage({ navigate }: { navigate: (r: Route) =>
           <ShieldCheck className="h-5 w-5 shrink-0 text-proof-400 mt-0.5" />
           <div className="text-xs leading-relaxed text-slate-300">
             <strong className="text-white">Try Before You Buy with Our Perpetual Free Tier:</strong>{' '}
-            {BRAND.name} includes a generous Free Tier (15 label crops/day and 5 AWB
-            recordings/day) with no credit card required. We encourage all sellers to test their
-            barcode scanner gun, thermal printer, and webcam compatibility thoroughly before
-            upgrading to a paid plan.
+            {BRAND.name} includes a generous Free Tier (
+            {FREE_TIER_LIMITS.labelsPerDay === null
+              ? 'unlimited standard label crops'
+              : `${FREE_TIER_LIMITS.labelsPerDay} label crops/day`}{' '}
+            and {FREE_TIER_LIMITS.videosPerDay} AWB recordings/day) with no credit card required. We
+            encourage all sellers to test their barcode scanner gun, thermal printer, and webcam
+            compatibility thoroughly before upgrading to a paid plan.
           </div>
         </div>
       </Card>
@@ -54,8 +58,7 @@ export default function RefundPolicyPage({ navigate }: { navigate: (r: Route) =>
           the software does not fit your warehouse packing workflow or workstation setup, you are
           entitled to request a{' '}
           <strong className="text-white">full refund within 7 calendar days</strong> from the
-          initial date of purchase{' '}
-          <span className="font-mono text-warn-400">[NEEDS LEGAL REVIEW]</span>.
+          initial date of purchase.
         </p>
         <p className="text-xs leading-relaxed text-slate-400">
           To qualify for the 7-day refund, simply contact our support team with your payment
@@ -71,8 +74,7 @@ export default function RefundPolicyPage({ navigate }: { navigate: (r: Route) =>
         </div>
         <p className="text-xs leading-relaxed text-slate-300">
           You may cancel an ongoing monthly or annual subscription at any time prior to your next
-          renewal billing date <span className="font-mono text-warn-400">[NEEDS LEGAL REVIEW]</span>
-          :
+          renewal billing date:
         </p>
         <ul className="list-disc list-inside text-xs text-slate-300 space-y-1.5 pl-2">
           <li>
@@ -109,8 +111,7 @@ export default function RefundPolicyPage({ navigate }: { navigate: (r: Route) =>
             Funds are credited back to the original source payment method (UPI account, Debit/Credit
             Card, or Netbanking) typically within{' '}
             <strong className="text-white">5 to 7 business days</strong>, depending on your banking
-            provider's processing timeline{' '}
-            <span className="font-mono text-warn-400">[NEEDS LEGAL REVIEW]</span>.
+            provider's processing timeline.
           </li>
           <li>
             Upon issuance of a refund, the associated cryptographic license key is permanently
@@ -123,8 +124,7 @@ export default function RefundPolicyPage({ navigate }: { navigate: (r: Route) =>
       <Card className="p-6 space-y-3">
         <div className="text-base font-bold text-white">4. Exclusions &amp; Abuse Prevention</div>
         <p className="text-xs leading-relaxed text-slate-300">
-          Refund requests may be declined in circumstances involving{' '}
-          <span className="font-mono text-warn-400">[NEEDS LEGAL REVIEW]</span>:
+          Refund requests may be declined in circumstances involving:
         </p>
         <ul className="list-disc list-inside text-xs text-slate-300 space-y-1 pl-2">
           <li>Requests submitted after the 7-day initial purchase satisfaction window.</li>

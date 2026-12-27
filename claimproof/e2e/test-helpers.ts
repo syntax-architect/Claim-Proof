@@ -1,17 +1,27 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import type { Page } from '@playwright/test';
 
-interface DevKeys {
-  priv: JsonWebKey;
-  pub: JsonWebKey;
+interface EphemeralKeyState {
+  kid: string;
+  priv: CryptoKey;
+  pubJwk: JsonWebKey;
 }
 
-function loadDevKeys(): DevKeys {
-  const rootPath = resolve(process.cwd(), 'scripts', '.license-dev-keys.json');
-  const claimproofPath = resolve(process.cwd(), 'claimproof', 'scripts', '.license-dev-keys.json');
-  const targetPath = existsSync(claimproofPath) ? claimproofPath : rootPath;
-  return JSON.parse(readFileSync(targetPath, 'utf8')) as DevKeys;
+const EPHEMERAL_KID = 'ephemeral-e2e-1';
+let cachedKeyState: Promise<EphemeralKeyState> | null = null;
+
+async function getEphemeralKeyState(): Promise<EphemeralKeyState> {
+  if (!cachedKeyState) {
+    cachedKeyState = (async () => {
+      const pair = await crypto.subtle.generateKey(
+        { name: 'ECDSA', namedCurve: 'P-256' },
+        true,
+        ['sign', 'verify']
+      );
+      const pubJwk = await crypto.subtle.exportKey('jwk', pair.publicKey);
+      return { kid: EPHEMERAL_KID, priv: pair.privateKey, pubJwk };
+    })();
+  }
+  return cachedKeyState;
 }
 
 function b64url(bytes: Uint8Array | string): string {
@@ -24,40 +34,82 @@ function b64url(bytes: Uint8Array | string): string {
 }
 
 /**
- * Mint a genuine offline ES256 license key for Playwright E2E testing.
+ * Intercepts `src/lib/licenseKeys.ts` in the Vite dev server so Playwright tests
+ * verify ES256 tokens against an ephemeral in-memory P-256 keypair generated
+ * inside the test run (zero dependency on `scripts/.license-dev-keys.json`).
+ */
+export async function setupEphemeralLicenseKey(page: Page): Promise<void> {
+  const { kid, pubJwk } = await getEphemeralKeyState();
+  await page.route('**/src/lib/licenseKeys.ts*', async (route) => {
+    const body = `
+export const ACTIVE_LICENSE_JWT_KID = ${JSON.stringify(kid)};
+export const LICENSE_PUBLIC_KEYS = Object.freeze({
+  ${JSON.stringify(kid)}: Object.freeze(${JSON.stringify(pubJwk)})
+});
+export const LICENSE_JWT_KID = ACTIVE_LICENSE_JWT_KID;
+export const LICENSE_JWT_PUBLIC_JWK = LICENSE_PUBLIC_KEYS[ACTIVE_LICENSE_JWT_KID];
+export const LICENSE_ISSUER = 'https://saboot.in';
+export function getLicensePublicKey(k, keyring = LICENSE_PUBLIC_KEYS) {
+  if (typeof k !== 'string' || !k) return null;
+  if (!Object.prototype.hasOwnProperty.call(keyring, k)) return null;
+  return keyring[k] ?? null;
+}
+`;
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/javascript; charset=utf-8',
+      body
+    });
+  });
+}
+
+/**
+ * Mint a genuine offline ES256 license key signed with the ephemeral test-only
+ * P-256 keypair. Call `await setupEphemeralLicenseKey(page)` before `page.goto`.
  */
 export async function mintTestLicense(plan = 'claimradar', days = 365): Promise<string> {
-  const devKeys = loadDevKeys();
-  const header = { alg: 'ES256', typ: 'JWT', kid: 'cp-dev-1' };
+  const { kid, priv } = await getEphemeralKeyState();
+  const header = { alg: 'ES256', typ: 'JWT', kid };
   const now = Math.floor(Date.now() / 1000);
   const payload = {
     iss: 'https://saboot.in',
     sub: 'cust_playwright_e2e',
     cid: 'cust_playwright_e2e',
     plan,
-    seats: 1,
+    seats: plan === 'warehouse' ? 3 : 1,
     iat: now,
     exp: now + days * 86400,
-    jti: `cp_e2e_${Date.now()}`
+    jti: `cp_e2e_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`
   };
 
   const signingInput = `${b64url(JSON.stringify(header))}.${b64url(JSON.stringify(payload))}`;
-
-  const privateKey = await crypto.subtle.importKey(
-    'jwk',
-    devKeys.priv,
-    { name: 'ECDSA', namedCurve: 'P-256' },
-    false,
-    ['sign']
-  );
-
   const sig = await crypto.subtle.sign(
     { name: 'ECDSA', hash: 'SHA-256' },
-    privateKey,
+    priv,
     new TextEncoder().encode(signingInput)
   );
 
   return `${signingInput}.${b64url(new Uint8Array(sig))}`;
+}
+
+/**
+ * Convenience helper: registers the ephemeral key route, opens `#pricing`,
+ * activates a valid ES256 test license for `plan`, and waits for activation toast.
+ */
+export async function activateTestLicense(
+  page: Page,
+  plan: 'starter' | 'claimradar' | 'warehouse' = 'claimradar',
+  days = 365
+): Promise<string> {
+  await setupEphemeralLicenseKey(page);
+  const token = await mintTestLicense(plan, days);
+  await page.goto('/#pricing');
+  await skipOnboardingIfOpen(page);
+  const input = page.getByPlaceholder('eyJhbGciOiJFUzI1NiIs…');
+  await input.fill(token);
+  await page.getByRole('button', { name: /Activate License/i }).click();
+  await page.getByText(/License activated/i).waitFor({ state: 'visible', timeout: 10000 });
+  return token;
 }
 
 export const INVALID_TEST_LICENSE =
@@ -71,7 +123,6 @@ export async function skipOnboardingIfOpen(page: Page): Promise<void> {
   const skipBtn = page.locator('[data-testid="onboarding-bottom-skip-button"]');
 
   try {
-    // If modal is visible or appears within 1200ms, click skip and wait for dismissal
     await modal.waitFor({ state: 'visible', timeout: 1200 });
     await skipBtn.click({ timeout: 2000 });
     await modal.waitFor({ state: 'hidden', timeout: 5000 });
@@ -103,4 +154,3 @@ export async function simulateBarcodeScan(page: Page, code: string): Promise<voi
     );
   }, code);
 }
-

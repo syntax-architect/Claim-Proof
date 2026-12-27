@@ -1,0 +1,225 @@
+# SABOOT Suite — Complete Knowledge Base
+
+> Last updated: 2026-12-27 | Website: https://saboot.in | Desktop PWA: https://app.saboot.in | Tagline: "Every parcel, proven."
+
+SABOOT (SABOOT Suite) is a local-first desktop Progressive Web App (PWA) built for Indian e-commerce marketplace sellers operating on Meesho, Flipkart, Amazon India, Myntra, AJIO, Snapdeal, and GlowRoad. It combines vector 4×6 thermal shipping label cropping, hands-free barcode-triggered packing and return unboxing video recording with burnt-in IST timestamps, and dispute evidence preparation — all running offline on the seller's own computer with zero cloud uploads.
+
+**Independence Notice:** SABOOT is an independent software tool. It is not affiliated with, endorsed by, or integrated with Meesho, Flipkart, Amazon India, Myntra, AJIO, Snapdeal, or GlowRoad. Marketplace claim approval decisions remain strictly at each marketplace's discretion.
+
+---
+
+## 1. Architecture & Privacy Guarantees
+
+- **100% Local-First / Zero-Cloud Data:** Shipping label PDFs, packing and unboxing videos, photo collages, AWBs, order IDs, SKUs, customer names, delivery addresses, and phone numbers never leave the seller's computer.
+- **Browser Storage Engine:** Runs inside Chromium browsers (Google Chrome, Microsoft Edge, Brave) using:
+  - `IndexedDB` (via Dexie) for local records, SKU data, and indexes.
+  - **Chromium File System Access API** to write videos and collages directly to a user-selected local directory (for example, `SABOOT_Vault` on a PC hard drive or shared LAN/NAS folder on Warehouse plans, where each PC maintains its own local index).
+  - `pdfjs-dist` and `pdf-lib` for client-side vector PDF cropping and extraction.
+  - `MediaRecorder` for direct continuous video capture.
+- **Local Vault Folder Layout:**
+  ```text
+  <Vault_Root>/
+    └── <YYYY-MM-DD>/
+          ├── Dispatch/<AWB>/
+          │     ├── <AWB>_Video.mp4
+          │     └── <AWB>_Photo_Collage.jpg
+          └── Return/<AWB>/
+  ```
+- **Offline Operation:** Once the PWA is loaded or installed, core workflows (vector label cropping, barcode gun scanning, forensic IST timestamp burning, and local video saving) run completely offline without internet connectivity.
+- **Evidence Protection:** Automated cleanup routines never delete user video files; video deletion is strictly a manual user action inside the seller's local vault.
+- **Optional Opt-In Telemetry:** Error reporting is strictly opt-in and off by default. Local paths, order IDs, AWBs, and customer PII are redacted before transmission if a user enables it.
+- **Payments & Licensing:** Checkout is processed by Razorpay Software Private Limited (UPI, Netbanking, Debit/Credit Cards). SABOOT receives only billing contact details, Razorpay payment/order reference ID, purchased plan tier, and activation status — never card numbers, CVVs, or UPI PINs. Paid tiers use hardware-bound offline **ES256** cryptographic license tokens verified locally against the workstation fingerprint.
+
+---
+
+## 2. Module Breakdown
+
+### Module A: SmartLabel Studio (Vector Shipping Label Processor)
+- Batch drag-and-drop for up to **15 marketplace shipping-label PDFs** simultaneously.
+- Direct vector layer extraction (`pdfjs-dist` / `pdf-lib`) preserving crisp 203 DPI or 300 DPI barcode lines without raster screenshot blur.
+- Instant **4×6 inch (100×150 mm)**, **4×4 inch**, and **4-per-A4** label presets.
+- Automatic bottom-margin SKU footer stamping (`SKU | Size | Color | Qty`) so pickers pack accurately without separate picklist sheets.
+- **Multi-Quantity Guard:** Detects `Qty > 1` orders and applies a prominent red border and `MULTI-QTY: X UNITS` banner to prevent partial shipments.
+- Generates **warehouse picklists** and **courier handover manifests** grouped by carrier (Delhivery, Ekart, Shadowfax, Xpressbees, Ecom Express, DTDC, Valmo, ValmoPlus).
+- **Starter Station additions (SmartLabel Pro Pack):** Custom thermal sizes, invoice retention, duplicate guard, batch sorting, clean white-label manifests, Printable Command Barcodes Sheet, Hands-free Voice Callouts, and Post-print Cancellation Watchlist.
+
+### Module B: SABOOT AWB Video Recorder Station
+- Hands-free video recording triggered by a standard USB/Bluetooth HID barcode scanner gun (`<80ms` burst detection) or native camera barcode detector.
+- **Burnt-in Live IST Timestamp Banner:** Composites an indelible banner directly into video frames: `VERIFIED UNCUT PROOF | AWB | ORDER ID | LIVE IST TIMESTAMP (DD-MMM-YYYY HH:mm:ss.SSS)`.
+- **Automated 4-Photo Evidence Collage:** Captures 4 timed high-resolution still frames (`T+0.5s`, `T+3s`, `T+6s`, `T+9s`) and stitches them into a `2×2` collage.
+- **Sub-100ms Parcel Chaining:** Scanning the next AWB automatically finalizes the current video and starts the next clip with zero mouse or keyboard clicks.
+- **Dual Modes:** Outbound Dispatch packing and Inbound Return Unboxing inspection (`F2` flags defective, swapped, or empty returns).
+- **ClaimRadar Pro additions:** Guided Return Unboxing Checklist, 6-Angle Photo Capture, Order Packed Deterrent Card.
+- **Warehouse 3-Table Pack additions:** Dual-Camera PiP Recording, Web Serial Weighing Scale integration, Item/IMEI & Security Seal Pairing, and WebRTC Phone Companion wireless scanner (online Wi-Fi pairing).
+
+### Module C: ClaimRadar (Dispute Radar & Recovery Studio)
+- Configurable marketplace claim deadline countdowns (Amazon SAFE-T 15 days verified `2026-12-26`; other marketplaces marked `UNVERIFIED` and editable in Settings).
+- **Side-by-Side Evidence Matcher:** Pairs outbound dispatch video/stills with inbound return unboxing video/stills using the AWB.
+- **1-Click Dispute Text & Claim Kits:** Formats auditor-ready dispute descriptions and packages claim dossiers for marketplace seller portals.
+- **Defect & Fraud Tagging:** Categorizes returns as Damaged in Transit, Used/Worn, Wrong/Swapped Item, Missing Contents, or Empty Package.
+- **Integrity Tools (ClaimRadar Pro+):** SHA-256 hash chain, BSA Section 63 draft PDF certificate, side-by-side comparison exporter, grievance escalation templates.
+
+### Module D: Money & Claims Ledger (ClaimRadar Pro+)
+- Local Money & Claims Ledger tracking claim amounts and statuses (stored as integer paise, displayed in ₹ with `en-IN` grouping).
+- Settlement CSV reconciliation.
+- SKU COGS & Net Profit P&L.
+- SKU & Courier Risk Analytics.
+- Volumetric Weight Overcharge Guard.
+
+### Module E: Warehouse Operations & Multi-Table Controls (Warehouse 3-Table Pack)
+- 3 simultaneous PC workstation seats with offline licenses.
+- Operator Profiles & Shift KPIs.
+- Courier Handover Custody PDF.
+- SKU Rack/Bin Map.
+- High-RTO Pincode Watchlist.
+- Return Restock Queue.
+- Daily Session Audit CSV.
+- WebRTC Phone Companion wireless scanner (online Wi-Fi pairing).
+- Shared LAN/NAS vault folder saving (each PC maintains an independent local index).
+
+### Module F: Evidence Vault & Offline ES256 Licensing
+- Direct local filesystem storage under `<Vault_Root>` organized by IST date and AWB.
+- ES256 asymmetric cryptographic offline licenses bound to workstation hardware; transferable when upgrading a PC or reinstalling Windows by pasting the license key and confirming transfer in the app.
+
+---
+
+## 3. Complete Pricing & Tier Comparison (INR)
+
+All prices are in Indian Rupees (₹) with Indian numbering grouping (`en-IN`). Monthly plans are **one-time 30-day passes with no auto-debit**. Annual plans are billed upfront for 365 days.
+
+| Capability / Limit | Free Forever | Starter Station | ClaimRadar Pro (Most Popular) | Warehouse 3-Table Pack |
+|---|---|---|---|---|
+| **30-Day Pass (No Auto-Debit)** | ₹0 | ₹349 | ₹599 | ₹1,199 |
+| **Annual Price** | ₹0 | ₹2,499 / year (₹7/day, save 40%) | ₹4,499 / year (₹12/day, save 37%) | ₹8,999 / year (₹25/day, save 37%) |
+| **12× Monthly Comparison** | — | ₹4,188 | ₹7,188 | ₹14,388 |
+| **Simultaneous PC Seats** | 1 PC (no login needed) | 1 PC | 1 PC | 3 simultaneous PCs |
+| **Basic Label Cropping** | Unlimited (with SABOOT footer seal) | Unlimited | Unlimited | Unlimited |
+| **SmartLabel Pro Pack** (custom thermal size, invoice retention, duplicate guard, batch sorting) | — | Included | Included | Included |
+| **Picklists & Handover Manifests** | With SABOOT seal | Clean white-label | Clean white-label | Clean white-label |
+| **AWB Proof Videos / Day** | 5 / day (watermarked) | Unlimited HD | Unlimited HD | Unlimited HD |
+| **Forensic IST Timestamp Overlay** | Standard | Burnt-in HD | Burnt-in HD | Burnt-in HD |
+| **Command Barcodes Sheet** | — | Included | Included | Included |
+| **Hands-Free Voice Callouts** | — | Included | Included | Included |
+| **Post-Print Cancellation Watchlist** | — | Included | Included | Included |
+| **Guided Return Unboxing Checklist** | — | — | Included | Included |
+| **Auto 4-Photo Collage (T+0.5, 3, 6, 9s)** | — | — | Included | Included |
+| **ClaimRadar Deadline Tracker** | 1 sample preview | 1 sample preview | Unlimited (configurable) | Unlimited (configurable) |
+| **Side-by-Side Evidence Matcher** | — | — | Included | Included |
+| **1-Click Claim Kits** | 1 trial Claim Kit | 1 trial Claim Kit | Unlimited | Unlimited |
+| **Side-by-Side Comparison Exporter** | — | — | Included | Included |
+| **SHA-256 Hash Chain** | — | — | Included | Included |
+| **BSA Section 63 Draft PDF** | — | — | Included | Included |
+| **6-Angle Photo Capture** | — | — | Included | Included |
+| **Money & Claims Ledger** | — | — | Included | Included |
+| **Settlement CSV Reconciliation** | — | — | Included | Included |
+| **SKU & Courier Risk Analytics** | — | — | Included | Included |
+| **SKU COGS & Net Profit P&L** | — | — | Included | Included |
+| **Volumetric Weight Overcharge Guard** | — | — | Included | Included |
+| **Grievance Escalation Templates** | — | — | Included | Included |
+| **Order Packed Deterrent Card** | — | — | Included | Included |
+| **Dual-Camera PiP Recording** | — | — | — | Included |
+| **Web Serial Weighing Scale** | — | — | — | Included |
+| **Item/IMEI & Security Seal Pairing** | — | — | — | Included |
+| **Operator Profiles & Shift KPIs** | — | — | — | Included |
+| **Courier Handover Custody PDF** | — | — | — | Included |
+| **SKU Rack/Bin Map** | — | — | — | Included |
+| **High-RTO Pincode Watchlist** | — | — | — | Included |
+| **Return Restock Queue** | — | — | — | Included |
+| **Daily Session Audit CSV** | — | — | — | Included |
+| **WebRTC Phone Companion Scanner** | — | — | — | Included (Wi-Fi pairing) |
+| **Shared LAN/NAS Vault Saving** | — | — | — | Supported (independent local PC indexes) |
+| **Support Channel** | Community Docs | Email (`support@saboot.in`) | Priority Email (`support@saboot.in`) | Priority 1-on-1 WhatsApp dispute support (reach via `support@saboot.in`) |
+
+---
+
+## 4. Marketplace Claim Windows (Source URLs & Verification Status)
+
+All claim windows are stored centrally and can be overridden per seller in SABOOT Settings. Because marketplace policies change and some policies sit behind seller login portals, unverified defaults are explicitly labeled `UNVERIFIED`.
+
+| Marketplace | Program Name | Default Window | Status | Official Source URL | Notes |
+|---|---|---|---|---|---|
+| **Amazon** | Amazon SAFE-T | 15 calendar days (360 hours) | **Verified `2026-12-26`** | https://sellercentral.amazon.in/help/hub/reference/external/GQG3WU8KETHHJN25 | 15 calendar days for damaged/wrong/missing returns. Lost-in-transit non-returned orders have a separate 50–75 day Seller Central window. |
+| **Meesho** | Meesho SAFE | 7 days (168 hours) | `UNVERIFIED` | https://supplier.meesho.com/support | Public seller guides report 7 days from physical return delivery (official policy sits behind Supplier Panel login). Never refuse a return at the door. |
+| **Flipkart** | Flipkart SPF | 14 days (336 hours) | `UNVERIFIED` | https://seller.flipkart.com/help/protection-fund | 14 days from return delivery for damaged/wrong/missing returns (60–120 days for lost/undelivered returns; 7-day appeal window). Confirm category exceptions in Seller Hub. |
+| **AJIO** | AJIO | 72 hours (3 calendar days) | `UNVERIFIED` | https://supplier.ajio.com/ | 72 hours from return delivery; weekends count. Separate 24–48h CCTV reply window, 7d delivery disputes, 60d lost returns (varies Dropship vs JIT). |
+| **Snapdeal** | Snapdeal | 72 hours default reminder | `UNVERIFIED` | https://sellers.snapdeal.com/ | Snapdeal uses a dynamic countdown shown inside the Seller Panel per return. 72h is kept as a conservative default reminder. |
+| **Myntra** | Myntra | 14 days (336 hours) | `UNVERIFIED` | https://partner.myntra.com/ | Public seller guides report 14 days from RTS delivery (official policy sits behind Partner Portal login). VMS & security tag-loop compliance required. |
+| **GlowRoad** | GlowRoad | 48 hours (2 days) | `UNVERIFIED` | https://glowroad.com/ | Public seller docs report 48 hours from receiving return (official policy sits behind Supplier Panel login). 360° uncut unboxing video required. |
+
+---
+
+## 5. Frequently Asked Questions (Q&A)
+
+### Q: What is SABOOT and who is it built for?
+SABOOT is a local-first desktop PWA built for Indian e-commerce marketplace sellers (Meesho, Flipkart, Amazon India, Myntra, AJIO, Snapdeal, GlowRoad). It helps sellers crop 4×6 thermal shipping labels from PDFs, record uncut barcode-triggered packing and return unboxing videos with burnt-in IST timestamps, and compile evidence dossiers for return disputes.
+
+### Q: Is my shipping label, buyer PII, or video data uploaded to any cloud server?
+No. SABOOT processes shipping labels via `pdfjs-dist` and `pdf-lib` inside your browser and writes recorded videos and photo collages directly to a local folder on your computer using the Chromium File System Access API. Buyer names, phone numbers, delivery addresses, order IDs, AWBs, and video recordings never leave your device.
+
+### Q: How do I record packing videos for fake returns without slowing down my packing table?
+Connect a standard USB or Bluetooth HID barcode scanner gun to a PC running Google Chrome, Microsoft Edge, or Brave. Open SABOOT AWB Video Recorder, scan the parcel's AWB barcode to start recording immediately, pack the item in view of the webcam, and scan the next parcel's AWB to automatically finalize the previous clip and start the next one (sub-100ms chaining, zero mouse or keyboard clicks).
+
+### Q: Why do marketplaces often reject ordinary smartphone videos?
+Audit teams routinely reject smartphone clips due to alleged pauses or edits, missing visible timestamps, or unreadable tracking barcodes. SABOOT burns a continuous Indian Standard Time (IST) timestamp banner (down to milliseconds) along with the AWB and Order ID directly into the video stream, and automatically captures a 4-photo collage (`T+0.5s`, `3s`, `6s`, `9s`).
+
+### Q: Does SABOOT guarantee that a marketplace will approve my claim?
+No. Claim decisions for Amazon SAFE-T, Meesho SAFE, Flipkart SPF, and other marketplaces are at the sole discretion of each respective marketplace. SABOOT gives you tools to capture uncut evidence, match outbound and return clips, and organize dispute dossiers quickly.
+
+### Q: Which web browsers and operating systems are supported?
+SABOOT runs on Windows 10, Windows 11, macOS, and Linux via Chromium-based browsers that support the File System Access API — Google Chrome, Microsoft Edge, and Brave.
+
+### Q: Does SABOOT work offline without internet?
+Yes. After loading or installing the Desktop PWA at `https://app.saboot.in`, core workflows — vector label cropping, barcode scanning, IST timestamp burning, and local video saving — work completely offline. Paid licenses use ES256 cryptographic tokens verified locally without contacting a server on every launch.
+
+### Q: Which marketplaces and Indian courier partners are supported?
+Marketplaces: Meesho, Flipkart, Amazon India, Myntra, AJIO, Snapdeal, and GlowRoad. Courier partners include Delhivery, Ekart, Shadowfax, Xpressbees, Ecom Express, DTDC, Valmo, and ValmoPlus.
+
+### Q: How do I verify a marketplace's return claim deadline?
+Only Amazon SAFE-T (15 calendar days / 360 hours) is verified as of `2026-12-26` against official Seller Central documentation. All other marketplace defaults (Meesho 7d, Flipkart 14d, AJIO 72h, Snapdeal 72h reminder, Myntra 14d, GlowRoad 48h) are labeled `UNVERIFIED` because policies sit behind seller login portals or change by category. Always confirm the active deadline inside your seller panel and adjust it in SABOOT Settings if needed.
+
+### Q: What is the difference between a 30-day pass and an annual plan?
+Monthly plans (₹349 / ₹599 / ₹1,199) are sold as one-time 30-day passes with **no auto-debit** — you renew manually before expiry if you want to continue. Annual plans (₹2,499 / ₹4,499 / ₹8,999) give 365 days of access at a lower daily rate (₹7/day, ₹12/day, ₹25/day) and include a 7-day unconditional money-back guarantee on first-time annual orders.
+
+### Q: What happens if I upgrade my PC or reinstall Windows?
+Your offline ES256 license is bound to your workstation hardware. When changing PCs or reinstalling your operating system, paste your license key on the new computer and confirm the device transfer inside the app.
+
+### Q: Does SABOOT automatically delete old videos when disk space is low?
+No. Packing and unboxing videos are your evidence for marketplace disputes. SABOOT never automatically deletes user videos; you control retention and deletion manually inside your local vault folder.
+
+### Q: How do I request a refund?
+First-time annual license orders (Starter Station, ClaimRadar Pro, Warehouse 3-Table Pack) qualify for a 100% money-back guarantee within 7 calendar days of purchase. Email `support@saboot.in` from the email address used for payment with your Razorpay Payment ID or Order Reference number. Refunds are processed via Razorpay to the original payment method within 5–7 business days, and the associated license token is revoked.
+
+### Q: Can I use SABOOT for free before paying?
+Yes. The Free Forever tier (₹0) requires no login or credit card and includes unlimited basic shipping label cropping (with the SABOOT footer seal), 5 watermarked proof videos per day, 1 sample ClaimRadar preview, and 1 trial Claim Kit on 1 PC.
+
+---
+
+## 6. Thermal Printer 4×6 Setup Summary
+
+Marketplaces often export multi-label PDFs or sheets with wide margins and invoice headers that produce blurry barcodes or clipped tracking numbers when printed via screenshots.
+
+1. **Use vector cropping, not screenshots:** Drop PDFs into SABOOT SmartLabel Studio (`pdfjs-dist` / `pdf-lib`) to keep true 203 DPI or 300 DPI barcode sharpness.
+2. **Printer driver settings:** On TSC, Xprinter, Zebra, or TVS direct thermal printers, select paper size **4×6 in (100×150 mm)**, scale **Actual size (1:1)**, and margins **None**.
+3. **Pack directly from the label:** Enable the SKU footer strip (`SKU | Size | Color | Qty`) and the `Qty > 1` multi-quantity alert banner to avoid partial shipments.
+
+Full guide: https://saboot.in/guides/thermal-printer-setup-guide
+
+---
+
+## 7. Support, Policies & Contact
+
+- **Support Email:** `support@saboot.in` (response window: within 1 business day)
+- **Operating Hours:** Monday – Saturday, 9:30 AM – 7:30 PM IST
+- **Operating Location:** West Bengal, India
+- **Governing Law:** Laws of India (courts in West Bengal, India)
+- **Refund Policy:** 7-day unconditional money-back guarantee on first-time annual license orders; refunds processed via Razorpay in 5–7 business days. Monthly plans are one-time 30-day passes (no auto-debit).
+- **Links:**
+  - Website: https://saboot.in
+  - Desktop App: https://app.saboot.in
+  - Pricing (Markdown): https://saboot.in/pricing.md
+  - Privacy Policy: https://saboot.in/privacy
+  - Terms of Service: https://saboot.in/terms
+  - Refund Policy: https://saboot.in/refund
+  - Meesho SAFE Guide: https://saboot.in/guides/meesho-safe-claim-guide
+  - Flipkart SPF Guide: https://saboot.in/guides/flipkart-spf-claim-guide
+  - Thermal Printer Guide: https://saboot.in/guides/thermal-printer-setup-guide

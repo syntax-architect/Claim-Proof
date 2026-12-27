@@ -37,12 +37,15 @@ import { CommandCenterPanel } from '../components/money/CommandCenterPanel';
 import { SkuPnlPanel } from '../components/money/SkuPnlPanel';
 import { SectionGroup } from '../components/ui/SectionGroup';
 import { FeatureGate } from '../components/ui/FeatureGate';
+import { planHasFeature, useLicense } from '../services/licenseService';
 
 const USER_PLAN_COST_KEY = 'userPlanCostPaise';
 const STORAGE_PLAN_COST_KEY = 'saboot_user_plan_cost_paise';
 
 export default function MoneyPage({ navigate: _navigate }: { navigate?: (route: Route) => void }) {
   const toast = useToast();
+  const license = useLicense();
+  const canUseLedger = planHasFeature(license.plan, 'moneyLedger');
   const [dateFilter, setDateFilter] = useState<LedgerDateFilter>('all');
   const [userPlanCostPaise, setUserPlanCostPaise] = useState<number | null>(null);
   const [isPlanCostModalOpen, setIsPlanCostModalOpen] = useState(false);
@@ -123,32 +126,34 @@ export default function MoneyPage({ navigate: _navigate }: { navigate?: (route: 
         title="Money & Claims Ledger"
         subtitle="Track marketplace return disputes, rupee recoveries, and software ROI, computed exclusively from your own data."
         actions={
-          <div className="flex items-center gap-2">
-            <Button
-              variant="secondary"
-              size="sm"
-              icon={IndianRupee}
-              onClick={() => {
-                setPlanCostInputRupees(
-                  userPlanCostPaise ? String(paiseToRupees(userPlanCostPaise)) : ''
-                );
-                setPlanCostError(null);
-                setIsPlanCostModalOpen(true);
-              }}
-              aria-label="Set or update plan cost"
-            >
-              {userPlanCostPaise && userPlanCostPaise > 0 ? 'Edit Plan Cost' : 'Enter Plan Cost'}
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              icon={Plus}
-              onClick={() => setIsNewClaimOpen(true)}
-              aria-label="Log new dispute claim"
-            >
-              Log Claim
-            </Button>
-          </div>
+          canUseLedger ? (
+            <div className="flex items-center gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={IndianRupee}
+                onClick={() => {
+                  setPlanCostInputRupees(
+                    userPlanCostPaise ? String(paiseToRupees(userPlanCostPaise)) : ''
+                  );
+                  setPlanCostError(null);
+                  setIsPlanCostModalOpen(true);
+                }}
+                aria-label="Set or update plan cost"
+              >
+                {userPlanCostPaise && userPlanCostPaise > 0 ? 'Edit Plan Cost' : 'Enter Plan Cost'}
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                icon={Plus}
+                onClick={() => setIsNewClaimOpen(true)}
+                aria-label="Log new dispute claim"
+              >
+                Log Claim
+              </Button>
+            </div>
+          ) : undefined
         }
       />
 
@@ -175,29 +180,28 @@ export default function MoneyPage({ navigate: _navigate }: { navigate?: (route: 
         ))}
       </nav>
 
-      {/* Date Filter Tabs */}
-      <div
-        id="money-ledger-section"
-        className="scroll-mt-24 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-ink-900/60 p-3 backdrop-blur-xl"
-      >
-        <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-          Filter by Date (IST):
-        </div>
-        <Segmented<LedgerDateFilter>
-          value={dateFilter}
-          onChange={setDateFilter}
-          options={[
-            { value: 'all', label: 'All Time' },
-            { value: 'today', label: 'Today' },
-            { value: 'last7', label: 'Last 7 Days' },
-            { value: 'last30', label: 'Last 30 Days' },
-            { value: 'thisMonth', label: 'This Month' }
-          ]}
-        />
-      </div>
+      <div id="money-ledger-section" className="scroll-mt-24 space-y-6">
+        <FeatureGate feature="moneyLedger" requiredPlan="claimradar">
+          {/* Date Filter Tabs */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-ink-900/60 p-3 backdrop-blur-xl">
+            <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+              Filter by Date (IST):
+            </div>
+            <Segmented<LedgerDateFilter>
+              value={dateFilter}
+              onChange={setDateFilter}
+              options={[
+                { value: 'all', label: 'All Time' },
+                { value: 'today', label: 'Today' },
+                { value: 'last7', label: 'Last 7 Days' },
+                { value: 'last30', label: 'Last 30 Days' },
+                { value: 'thisMonth', label: 'This Month' }
+              ]}
+            />
+          </div>
 
-      {/* "Plan has paid for itself" Meter (Hidden if no data / no cost entered) */}
-      {planRoi && (
+          {/* "Plan has paid for itself" Meter (Hidden if no data / no cost entered) */}
+          {planRoi && (
         <Card
           className={`p-5 border transition-all ${
             planRoi.paidForItself
@@ -395,8 +399,10 @@ export default function MoneyPage({ navigate: _navigate }: { navigate?: (route: 
         )}
       </Card>
 
-      {/* Ledger Table Component */}
-      <ClaimsLedgerTable claims={filteredClaims} />
+          {/* Ledger Table Component */}
+          <ClaimsLedgerTable claims={filteredClaims} />
+        </FeatureGate>
+      </div>
 
       {/* Phase 3 Command Center: Settlement CSV Audit, Risk Analytics, D2C Import */}
       <SectionGroup

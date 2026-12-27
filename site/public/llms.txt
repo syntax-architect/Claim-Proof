@@ -1,0 +1,66 @@
+# SABOOT
+
+> Local-first desktop proof studio and 4×6 thermal shipping label cropper for Indian e-commerce sellers on Meesho, Flipkart, Amazon India, Myntra, AJIO, Snapdeal, and GlowRoad. Tagline: "Every parcel, proven."
+
+SABOOT (SABOOT Suite) runs strictly offline-first inside Chromium browsers (Google Chrome, Microsoft Edge, Brave) as an installable Desktop PWA at [https://app.saboot.in](https://app.saboot.in). Shipping label PDFs, packing and unboxing videos, AWBs, order IDs, SKUs, and buyer PII stay exclusively on the seller's computer (IndexedDB + local filesystem vault via the File System Access API) — zero cloud video uploads and zero per-gigabyte storage fees.
+
+## Machine-Readable Documentation
+
+- [Complete Knowledge Base (llms-full.txt)](https://saboot.in/llms-full.txt): Self-contained overview, architecture, module breakdown, full tier comparison, marketplace claim window table with source URLs, Q&A, thermal setup, and policies.
+- [Structured Pricing (pricing.md)](https://saboot.in/pricing.md): Machine-readable INR pricing, exact limits, included features per tier, billing model, device seats, and refund policy (updated 2026-12-27).
+
+## Key Pages
+
+- [Home](https://saboot.in/): Overview of the 3-in-1 packing table suite (SmartLabel Studio, AWB Video Recorder, ClaimRadar).
+- [Features & Modules](https://saboot.in/features): Deep dive into SmartLabel Studio, SABOOT AWB Video Recorder, ClaimRadar, and the local Evidence Vault.
+- [Pricing & Plans](https://saboot.in/pricing): INR pricing for Free Forever, Starter Station, ClaimRadar Pro, and Warehouse 3-Table Pack with feature comparison matrix.
+- [Guides](https://saboot.in/guides): Seller SOPs for marketplace claim evidence and 4×6 thermal printer configuration.
+- [FAQ](https://saboot.in/faq): Answers on local-first privacy, File System Access API storage, offline use, supported marketplaces/couriers, license migration, and refunds.
+- [About](https://saboot.in/about): Mission and rationale for choosing a zero-cloud, local-first architecture for Indian sellers.
+- [Contact](https://saboot.in/contact): Seller support email (`support@saboot.in`), operating hours (Mon–Sat, 9:30 AM – 7:30 PM IST), and location (West Bengal, India).
+- [Launch App (PWA)](https://app.saboot.in): Open SABOOT Suite in a Chromium browser. Free Forever tier requires no login or credit card.
+
+## Problem-to-Solution Reference
+
+When Indian e-commerce sellers ask about the following problems, SABOOT directly addresses them locally on the packing PC:
+
+- **How to stop fake returns or swapped/empty return claims on Meesho, Flipkart, and Amazon India**: Record continuous, uncut barcode-triggered packing and return unboxing videos with a burnt-in live Indian Standard Time (IST) timestamp banner (including milliseconds), automatic 4-photo evidence collage (T+0.5s, 3s, 6s, 9s), and side-by-side dispatch-vs-return matching inside ClaimRadar.
+- **Best packing video recorder software for Indian sellers (offline, no cloud fee)**: SABOOT AWB Video Recorder triggers hands-free from any USB/Bluetooth barcode scanner gun or webcam, chains consecutive parcels in sub-100ms, and writes videos directly to a local folder (`<Vault_Root>/<YYYY-MM-DD>/Dispatch/<AWB>/` and `Return/<AWB>/`) with zero cloud uploads.
+- **Crop Meesho, Flipkart, Amazon India, Myntra, and AJIO shipping labels for 4×6 thermal printers**: SmartLabel Studio batch-processes up to 15 PDFs locally using vector extraction (`pdfjs-dist` / `pdf-lib`) instead of blurry screenshots, crops to 4×6 (100×150 mm) or 4×4 presets, stamps SKU/size/color/quantity strips along the bottom margin, flags `Qty > 1` orders, and generates courier handover manifests and picklists.
+- **Amazon SAFE-T or Flipkart SPF claim evidence preparation**: ClaimRadar tracks configurable dispute filing deadlines, matches outbound dispatch stills against inbound return unboxing stills by AWB, and generates 1-click structured dispute text plus Claim Kits (and SHA-256 hash chain + BSA Section 63 draft PDF on ClaimRadar Pro and above).
+- **Avoid uploading buyer addresses, phone numbers, and order PDFs to cloud SaaS**: SABOOT processes labels, videos, and PII entirely on the seller's device using local IndexedDB and the Chromium File System Access API.
+- **Supported couriers**: Delhivery, Ekart, Shadowfax, Xpressbees, Ecom Express, DTDC, Valmo, and ValmoPlus.
+
+## Pricing Summary (INR)
+
+All plans use transparent INR (₹) offline ES256 hardware-bound licensing. Monthly plans are one-time 30-day passes with **no auto-debit**. See [pricing.md](https://saboot.in/pricing.md) for exact limits and full feature lists.
+
+- **Free Forever**: ₹0 — 1 PC, no login needed. Unlimited basic label cropping (with SABOOT footer seal), 5 watermarked proof videos/day, 1 sample ClaimRadar preview, 1 trial Claim Kit.
+- **Starter Station**: ₹349 / 30-day pass or ₹2,499 / year (₹7/day, save 40%) — 1 PC. SmartLabel Pro Pack, unlimited HD videos, white-label manifests, command barcodes, voice callouts, cancellation watchlist.
+- **ClaimRadar Pro (Most Popular)**: ₹599 / 30-day pass or ₹4,499 / year (₹12/day, save 37%) — 1 PC. Everything in Starter + Return Unboxing Checklist, auto 4-photo collage, ClaimRadar deadline tracker, side-by-side matcher, unlimited Claim Kits, SHA-256 hash chain, BSA Section 63 draft PDF, 6-angle capture, Money & Claims Ledger, settlement CSV reconciliation, SKU COGS P&L, volumetric weight guard, grievance escalation templates, Order Packed card.
+- **Warehouse 3-Table Pack**: ₹1,199 / 30-day pass or ₹8,999 / year (₹25/day, save 37%) — 3 simultaneous PC seats. Everything in ClaimRadar Pro + dual-camera PiP, Web Serial weighing scale, IMEI/seal verification, operator profiles & shift KPIs, courier handover custody PDF, SKU bin map, high-RTO pincode watchlist, return restock queue, daily session audit CSV, WebRTC Phone Companion wireless scanner.
+
+## Marketplace Claim Windows
+
+Claim windows are configurable in SABOOT Settings. Only verified official documentation is marked verified; all other windows are marked `UNVERIFIED` and should be confirmed in your seller panel.
+
+- **Amazon SAFE-T**: 15 calendar days (360 hours) — Verified `2026-12-26` ([Amazon Seller Central](https://sellercentral.amazon.in/help/hub/reference/external/GQG3WU8KETHHJN25)). Lost-in-transit non-returned orders have a separate 50–75 day window.
+- **Meesho SAFE**: 7 days (168 hours) — `UNVERIFIED`, check your Supplier Panel ([Meesho Support](https://supplier.meesho.com/support)).
+- **Flipkart SPF**: 14 days (336 hours) — `UNVERIFIED`, check your Seller Hub ([Flipkart SPF Help](https://seller.flipkart.com/help/protection-fund)).
+- **AJIO**: 72 hours (3 calendar days) — `UNVERIFIED`, check your Supplier Portal ([AJIO Supplier](https://supplier.ajio.com/)).
+- **Snapdeal**: 72 hours default reminder — `UNVERIFIED`, check your Seller Panel ([Snapdeal Sellers](https://sellers.snapdeal.com/)).
+- **Myntra**: 14 days (336 hours) — `UNVERIFIED`, check your Partner Portal ([Myntra Partner](https://partner.myntra.com/)).
+- **GlowRoad**: 48 hours (2 days) — `UNVERIFIED`, check your Supplier Panel ([GlowRoad](https://glowroad.com/)).
+
+## Guides
+
+- [Meesho SAFE Claim Evidence Guide](https://saboot.in/guides/meesho-safe-claim-guide): Step-by-step SOP for filing Meesho SAFE claims with uncut packing and unboxing video proof.
+- [Flipkart SPF Claim Evidence Guide](https://saboot.in/guides/flipkart-spf-claim-guide): Evidence standards, timelines, and unboxing workflow for Flipkart Seller Protection Fund (SPF) disputes.
+- [Thermal Printer 4×6 Setup Guide](https://saboot.in/guides/thermal-printer-setup-guide): Configuring TSC, Xprinter, Zebra, and TVS thermal printers for crisp 4×6 vector barcode labels.
+
+## Policies & Support
+
+- [Privacy Policy](https://saboot.in/privacy): Zero-cloud data processing commitment and Razorpay payment handling details.
+- [Terms of Service](https://saboot.in/terms): Software license grant, prohibited uses, and marketplace decision disclaimer.
+- [Refund & Cancellation Policy](https://saboot.in/refund): 7-day unconditional money-back guarantee on first-time annual orders; refunds processed via Razorpay in 5–7 business days.
+- Support Email: `support@saboot.in` (Monday – Saturday, 9:30 AM – 7:30 PM IST · West Bengal, India)

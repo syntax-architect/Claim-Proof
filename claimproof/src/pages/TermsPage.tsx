@@ -28,8 +28,7 @@ export default function TermsPage({ navigate }: { navigate: (r: Route) => void }
             <strong className="text-white">Notice to Indian E-Commerce Sellers:</strong> Please read
             these Terms of Service carefully before utilizing the {BRAND.legalName}. By accessing or
             running this progressive web application on your workstation, you agree to be bound by
-            these terms. Legal sections containing standard statutory language are subject to legal
-            validation <span className="font-mono text-warn-400">[NEEDS LEGAL REVIEW]</span>.
+            these terms.
           </div>
         </div>
       </Card>
@@ -110,13 +109,12 @@ export default function TermsPage({ navigate }: { navigate: (r: Route) => void }
             circumstances does {BRAND.name} promise, warrant, or represent that any marketplace
             platform (including but not limited to Meesho SAFE claims, Flipkart SPF claims, or
             Amazon SAFE-T claims) will approve, accept, or reimburse any dispute or ticket submitted
-            by the user <span className="font-mono text-warn-400">[NEEDS LEGAL REVIEW]</span>.
+            by the user.
           </p>
           <p>
             Dispute rules, allowable filing windows, acceptable evidence formats, and final
             adjudication decisions remain under the sole, discretionary authority of the respective
-            e-commerce marketplace policies{' '}
-            <span className="font-mono text-warn-400">[NEEDS LEGAL REVIEW]</span>.
+            e-commerce marketplace policies.
           </p>
         </div>
       </Card>
@@ -129,8 +127,7 @@ export default function TermsPage({ navigate }: { navigate: (r: Route) => void }
         <p className="text-xs leading-relaxed text-slate-300">
           Subject to the terms of your active subscription or Free Tier allocation, {BRAND.name}
           grants you a limited, non-exclusive, non-transferable, revocable license to run the
-          software on your designated workstation(s){' '}
-          <span className="font-mono text-warn-400">[NEEDS LEGAL REVIEW]</span>:
+          software on your designated workstation(s):
         </p>
         <ul className="list-disc list-inside text-xs text-slate-300 space-y-1 pl-2">
           <li>
@@ -144,8 +141,7 @@ export default function TermsPage({ navigate }: { navigate: (r: Route) => void }
           <li>
             <strong>Prohibited Actions:</strong> You may not decompile, reverse engineer, resell,
             sublicense, modify, or circumvent the cryptographic offline license signature
-            verification mechanism{' '}
-            <span className="font-mono text-warn-400">[NEEDS LEGAL REVIEW]</span>.
+            verification mechanism.
           </li>
         </ul>
       </Card>
@@ -173,15 +169,13 @@ export default function TermsPage({ navigate }: { navigate: (r: Route) => void }
           <p>
             {BRAND.legalName.toUpperCase()} IS PROVIDED ON AN "AS IS" AND "AS AVAILABLE" BASIS
             WITHOUT WARRANTIES OF ANY KIND, WHETHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO
-            MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, OR NON-INFRINGEMENT{' '}
-            <span className="font-mono text-warn-400">[NEEDS LEGAL REVIEW]</span>.
+            MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, OR NON-INFRINGEMENT.
           </p>
           <p>
             TO THE MAXIMUM EXTENT PERMITTED UNDER APPLICABLE INDIAN LAW, IN NO EVENT SHALL{' '}
             {BRAND.name.toUpperCase()}, ITS FOUNDERS, OR CONTRIBUTORS BE LIABLE FOR ANY INDIRECT,
             INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR PUNITIVE DAMAGES, INCLUDING LOSS OF PROFITS,
-            DATA, OR REVENUE ARISING OUT OF OR IN CONNECTION WITH YOUR USE OF THE SOFTWARE{' '}
-            <span className="font-mono text-warn-400">[NEEDS LEGAL REVIEW]</span>.
+            DATA, OR REVENUE ARISING OUT OF OR IN CONNECTION WITH YOUR USE OF THE SOFTWARE.
           </p>
         </div>
       </Card>
@@ -194,8 +188,7 @@ export default function TermsPage({ navigate }: { navigate: (r: Route) => void }
         <p className="text-xs leading-relaxed text-slate-300">
           These Terms shall be governed by and construed in accordance with the laws of the Republic
           of India. Any disputes arising out of or related to these Terms shall be subject to the
-          exclusive jurisdiction of the competent courts in India{' '}
-          <span className="font-mono text-warn-400">[NEEDS LEGAL REVIEW]</span>.
+          exclusive jurisdiction of the competent courts in West Bengal, India.
         </p>
       </Card>
     </div>

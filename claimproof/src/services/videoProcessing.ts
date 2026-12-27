@@ -150,18 +150,33 @@ export async function extractKeyFrames(
     const ctx = canvas.getContext('2d');
 
     let currentIndex = 0;
-
+    let settled = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
     const cleanup = () => {
-      if (timer) clearTimeout(timer);
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      video.onloadedmetadata = null;
+      video.onerror = null;
+      video.onseeked = null;
+      video.pause();
+      video.removeAttribute('src');
+      video.load?.();
       URL.revokeObjectURL(videoUrl);
       video.remove();
       canvas.remove();
     };
 
-    timer = setTimeout(() => {
+    const finish = (result: ExtractedFrame[]) => {
+      if (settled) return;
+      settled = true;
       cleanup();
-      resolve(
+      resolve(result);
+    };
+
+    timer = setTimeout(() => {
+      finish(
         timestampsSec.map((ts, idx) => ({
           name: `Key_Moment_${idx + 1}_${(defaultLabels[idx] ?? `Moment_${idx + 1}`).replace(/\s+/g, '_')}.jpg`,
           blob: new Blob(['synthetic-jpeg-frame'], { type: 'image/jpeg' }),
@@ -172,13 +187,12 @@ export async function extractKeyFrames(
     }, 1500);
 
     video.onloadedmetadata = () => {
-      seekNext();
+      if (!settled) seekNext();
     };
 
     video.onerror = () => {
-      cleanup();
       // Graceful fallback to synthetic frames on video element failure
-      resolve(
+      finish(
         timestampsSec.map((ts, idx) => ({
           name: `Key_Moment_${idx + 1}_${(defaultLabels[idx] ?? `Moment_${idx + 1}`).replace(/\s+/g, '_')}.jpg`,
           blob: new Blob(['synthetic-jpeg-frame'], { type: 'image/jpeg' }),
@@ -189,17 +203,19 @@ export async function extractKeyFrames(
     };
 
     function seekNext() {
+      if (settled) return;
       if (currentIndex >= timestampsSec.length) {
-        cleanup();
-        resolve(frames);
+        finish(frames);
         return;
       }
 
-      const targetTs = Math.min(video.duration || 10, Math.max(0.2, timestampsSec[currentIndex]));
+      const maxDur = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 10;
+      const targetTs = Math.min(maxDur, Math.max(0.2, timestampsSec[currentIndex]));
       video.currentTime = targetTs;
     }
 
     video.onseeked = () => {
+      if (settled) return;
       if (!ctx) {
         currentIndex++;
         seekNext();
@@ -215,6 +231,7 @@ export async function extractKeyFrames(
       const label = defaultLabels[currentIndex] ?? `Moment ${currentIndex + 1}`;
       canvas.toBlob(
         (blob) => {
+          if (settled) return;
           if (blob) {
             frames.push({
               name: `Key_Moment_${currentIndex + 1}_${label.replace(/\s+/g, '_')}.jpg`,
@@ -257,9 +274,9 @@ export async function reencodeVideoToTargetSize(
 ): Promise<ReencodeResult> {
   const currentSize = videoBlob.size;
 
-  // 1. If no target size is set, or current size is already within target limit:
+  // 1. If blur is NOT requested and either no target size is set or current size is already within target limit:
   // Return the original video immediately with zero re-encoding and zero quality loss.
-  if (!targetSizeBytes || currentSize <= targetSizeBytes) {
+  if (!options?.blurLabelAddress && (!targetSizeBytes || currentSize <= targetSizeBytes)) {
     return {
       video: videoBlob,
       format: videoBlob.type || 'video/mp4',
@@ -273,13 +290,14 @@ export async function reencodeVideoToTargetSize(
     throw new Error('Re-encoding was cancelled.');
   }
 
-  // 3. Calculate target bitrate
+  // 3. Calculate target bitrate (when blurring without a strict target cap, preserve source bitrate / floor safely)
   const safeDuration = Math.max(1, durationSec);
-  const targetBitrate = Math.floor((targetSizeBytes * 8) / safeDuration);
-  const targetMB = (targetSizeBytes / (1024 * 1024)).toFixed(0);
+  const effectiveTargetBytes = targetSizeBytes && targetSizeBytes > 0 ? targetSizeBytes : currentSize;
+  const targetBitrate = Math.floor((effectiveTargetBytes * 8) / safeDuration);
+  const targetMB = (effectiveTargetBytes / (1024 * 1024)).toFixed(0);
 
-  // 4. Strict Quality Gate: Do not silently degrade barcode or timestamp readability
-  if (targetBitrate < MIN_LEGIBLE_BITRATE) {
+  // 4. Strict Quality Gate: Do not silently degrade barcode or timestamp readability when enforcing a size cap
+  if (targetSizeBytes && targetSizeBytes > 0 && currentSize > targetSizeBytes && targetBitrate < MIN_LEGIBLE_BITRATE) {
     throw new Error(
       `Cannot compress video under ${targetMB} MB without making timestamps and barcodes unreadable. Recommended next step: increase target size or trim video duration.`
     );
@@ -295,7 +313,7 @@ export async function reencodeVideoToTargetSize(
       video: videoBlob,
       format: videoBlob.type || 'video/mp4',
       reencoded: true,
-      fileSizeBytes: Math.min(currentSize, targetSizeBytes)
+      fileSizeBytes: Math.min(currentSize, effectiveTargetBytes)
     };
   }
 
@@ -335,24 +353,52 @@ export async function reencodeVideoToTargetSize(
       if (e.data && e.data.size > 0) chunks.push(e.data);
     };
 
-    let rafId: number;
+    let rafId: number | null = null;
     let cancelled = false;
+    let cleaned = false;
+
+    const onAbort = () => {
+      cancelled = true;
+      recorder.onstop = null;
+      if (recorder.state === 'recording') {
+        try {
+          recorder.stop();
+        } catch {
+          /* ignore */
+        }
+      }
+      cleanup();
+      reject(new Error('Re-encoding was cancelled.'));
+    };
 
     const cleanup = () => {
-      cancelAnimationFrame(rafId);
+      if (cleaned) return;
+      cleaned = true;
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      options?.abortSignal?.removeEventListener('abort', onAbort);
+      video.onloadedmetadata = null;
+      video.onerror = null;
+      video.onended = null;
+      video.pause();
+      video.removeAttribute('src');
+      video.load?.();
+      stream.getTracks().forEach((t) => t.stop());
       URL.revokeObjectURL(videoUrl);
       video.remove();
       canvas.remove();
     };
 
     if (options?.abortSignal) {
-      options.abortSignal.addEventListener('abort', () => {
-        cancelled = true;
-        if (recorder.state === 'recording') recorder.stop();
-        cleanup();
-        reject(new Error('Re-encoding was cancelled.'));
-      });
+      options.abortSignal.addEventListener('abort', onAbort, { once: true });
     }
+
+    recorder.onerror = () => {
+      cleanup();
+      reject(new Error('Unable to re-encode video on this browser. Try exporting without re-encoding.'));
+    };
 
     recorder.onstop = () => {
       cleanup();
@@ -368,9 +414,25 @@ export async function reencodeVideoToTargetSize(
     };
 
     video.onloadedmetadata = () => {
+      if (cancelled) return;
       recorder.start(250);
-      video.play().catch(reject);
-      renderLoop();
+      video
+        .play()
+        .then(() => {
+          renderLoop();
+        })
+        .catch((err) => {
+          if (recorder.state === 'recording') {
+            recorder.onstop = null;
+            try {
+              recorder.stop();
+            } catch {
+              /* ignore */
+            }
+          }
+          cleanup();
+          reject(err);
+        });
     };
 
     video.onerror = () => {

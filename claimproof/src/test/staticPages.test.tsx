@@ -57,9 +57,8 @@ describe('Static Pages & Legal Verification', () => {
       expect(screen.getByText(/No packing or unboxing videos/i)).toBeDefined();
       expect(screen.getByText(/No shipping labels or PDFs/i)).toBeDefined();
 
-      // Contains [NEEDS LEGAL REVIEW] placeholders
-      const legalPlaceholders = screen.getAllByText(/\[NEEDS LEGAL REVIEW\]/i);
-      expect(legalPlaceholders.length).toBeGreaterThanOrEqual(1);
+      // No visible [NEEDS LEGAL REVIEW] placeholders remain
+      expect(screen.queryByText(/\[NEEDS LEGAL REVIEW\]/i)).toBeNull();
 
       // Back button works
       fireEvent.click(screen.getByRole('button', { name: /Back to Settings/i }));
@@ -98,9 +97,8 @@ describe('Static Pages & Legal Verification', () => {
       ).toBeDefined();
       expect(screen.getByText(/NO ASSURANCE OF CLAIM APPROVAL/i)).toBeDefined();
 
-      // Contains [NEEDS LEGAL REVIEW] placeholders
-      const legalPlaceholders = screen.getAllByText(/\[NEEDS LEGAL REVIEW\]/i);
-      expect(legalPlaceholders.length).toBeGreaterThanOrEqual(3);
+      // No visible [NEEDS LEGAL REVIEW] placeholders remain
+      expect(screen.queryByText(/\[NEEDS LEGAL REVIEW\]/i)).toBeNull();
 
       // Accessibility audit
       const results = await axe(container, axeOptions);
@@ -131,9 +129,8 @@ describe('Static Pages & Legal Verification', () => {
       expect(screen.getByText(/Refund Processing Timeline/i)).toBeDefined();
       expect(screen.getByText(/5 to 7 business days/i)).toBeDefined();
 
-      // Contains [NEEDS LEGAL REVIEW] placeholders
-      const legalPlaceholders = screen.getAllByText(/\[NEEDS LEGAL REVIEW\]/i);
-      expect(legalPlaceholders.length).toBeGreaterThanOrEqual(2);
+      // No visible [NEEDS LEGAL REVIEW] placeholders remain
+      expect(screen.queryByText(/\[NEEDS LEGAL REVIEW\]/i)).toBeNull();
 
       // Accessibility audit
       const results = await axe(container, axeOptions);
@@ -151,6 +148,7 @@ describe('Static Pages & Legal Verification', () => {
         }
       });
 
+      vi.stubEnv('VITE_SUPPORT_WHATSAPP_NUMBER', '919900112233');
       const { container } = render(
         <ToastProvider>
           <SupportPage navigate={navigate} />
@@ -159,17 +157,15 @@ describe('Static Pages & Legal Verification', () => {
 
       // WhatsApp link
       expect(screen.getByText(/WhatsApp Support/i)).toBeDefined();
-      const whatsappBtn = screen.getByRole('button', { name: /Chat on WhatsApp/i });
-      expect(whatsappBtn).toBeDefined();
-      const whatsappAnchor = whatsappBtn.closest('a');
-      expect(whatsappAnchor?.href).toContain('wa.me');
+      const whatsappAnchor = screen.getByRole('link', { name: /Chat on WhatsApp/i });
+      expect(whatsappAnchor).toBeDefined();
+      expect(whatsappAnchor.getAttribute('href')).toContain('wa.me');
 
       // Email link
       expect(screen.getByText(/Email Helpdesk/i)).toBeDefined();
-      const emailBtn = screen.getByRole('button', { name: /Send Support Email/i });
-      expect(emailBtn).toBeDefined();
-      const emailAnchor = emailBtn.closest('a');
-      expect(emailAnchor?.href).toContain(`mailto:${BRAND.supportEmail}`);
+      const emailAnchor = screen.getByRole('link', { name: /Send Support Email/i });
+      expect(emailAnchor).toBeDefined();
+      expect(emailAnchor.getAttribute('href')).toContain(`mailto:${BRAND.supportEmail}`);
 
       // Copy diagnostic info
       const copyBtn = screen.getByRole('button', { name: /Copy diagnostic info/i });
@@ -190,8 +186,8 @@ describe('Static Pages & Legal Verification', () => {
       expect(screen.getByText(/Webcam Not Detected \/ Black Screen/i)).toBeDefined();
       expect(screen.getByText(/Barcode Scanner Gun Not Triggering Recording/i)).toBeDefined();
 
-      // Contains [NEEDS LEGAL REVIEW] placeholder
-      expect(screen.getAllByText(/\[NEEDS LEGAL REVIEW\]/i).length).toBeGreaterThan(0);
+      // No visible [NEEDS LEGAL REVIEW] placeholders remain
+      expect(screen.queryByText(/\[NEEDS LEGAL REVIEW\]/i)).toBeNull();
 
       // Accessibility audit
       const results = await axe(container, axeOptions);

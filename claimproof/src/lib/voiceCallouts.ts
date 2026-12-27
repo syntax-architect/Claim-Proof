@@ -29,6 +29,7 @@ export function formatParcelCallout(
     size?: string;
     isReturn?: boolean;
     duplicateCount?: number;
+    matched?: boolean;
   },
   lang: 'en' | 'hi' = 'en'
 ): string {
@@ -39,6 +40,12 @@ export function formatParcelCallout(
   }
   if (params.duplicateCount && params.duplicateCount > 0) {
     parts.push(lang === 'hi' ? 'सावधान, डुप्लीकेट AWB' : 'Warning, duplicate AWB');
+  }
+  if (params.matched === false) {
+    parts.push(
+      lang === 'hi' ? 'अनमैच्ड पार्सल, रिकॉर्डिंग शुरू' : 'Unmatched parcel, recording started'
+    );
+    return parts.join(', ');
   }
   if (params.qty > 1) {
     parts.push(lang === 'hi' ? `ध्यान दें, ${params.qty} पीस` : `Multi quantity, ${params.qty} units`);

@@ -38,20 +38,22 @@ export function formatIST(epochMs: number): string {
   return `${map.day}-${map.month}-${map.year} ${map.hour}:${map.minute}:${map.second} IST`;
 }
 
+const istShortParts = new Intl.DateTimeFormat('en-IN', {
+  timeZone: 'Asia/Kolkata',
+  day: '2-digit',
+  month: 'short',
+  hour: 'numeric',
+  minute: '2-digit',
+  hour12: true
+});
+
 export function formatISTShort(epochMs: number): string {
   if (!epochMs || !Number.isFinite(epochMs)) return '—';
-  const parts = new Intl.DateTimeFormat('en-IN', {
-    timeZone: 'Asia/Kolkata',
-    day: '2-digit',
-    month: 'short',
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true
-  }).format(new Date(epochMs));
-  return `${parts} IST`;
+  return `${istShortParts.format(new Date(epochMs))} IST`;
 }
 
 export function formatRelativeDays(expiresAt: number, now: number = Date.now()): string {
+  if (!expiresAt || !Number.isFinite(expiresAt)) return '—';
   const diffDays = Math.ceil((expiresAt - now) / 86_400_000);
   if (diffDays < 0) return `Expired ${Math.abs(diffDays)}d ago`;
   if (diffDays === 0) return 'Expires today';

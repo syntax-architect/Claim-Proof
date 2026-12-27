@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { activateTestLicense } from './test-helpers';
 
 test.describe('Phase 2 Competitive Upgrades', () => {
   test('Recorder shows Evidence Capture Details panel (weight, security seal, item/IMEI scan)', async ({
@@ -15,6 +16,7 @@ test.describe('Phase 2 Competitive Upgrades', () => {
   test('Vault shows Operators & Shift KPIs panel and lets seller add a local operator', async ({
     page
   }) => {
+    await activateTestLicense(page, 'warehouse');
     await page.goto('/#/vault');
     await expect(page.getByTestId('operator-kpi-panel')).toBeVisible();
     await page.getByPlaceholder('Packer / Supervisor name').fill('Anita');

@@ -36,12 +36,12 @@ describe('Tier enforcement & rebalanced Free quotas', () => {
 
   it('rebalances Free Forever quotas from a single source of truth', () => {
     expect(FREE_TIER_LIMITS).toEqual({
-      labelsPerDay: 15,
+      labelsPerDay: null,
       videosPerDay: 5,
       sampleClaimPreviews: 1,
       trialClaimKits: 1
     });
-    expect(FREE_LABELS_PER_DAY).toBe(15);
+    expect(FREE_LABELS_PER_DAY).toBeNull();
     expect(FREE_AWBS_PER_DAY).toBe(5);
     expect(FREE_ACTIVE_CLAIMS_LIMIT).toBe(1);
     expect(FREE_CLAIM_KIT_TRIAL_LIMIT).toBe(1);

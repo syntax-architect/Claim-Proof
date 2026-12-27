@@ -8,18 +8,16 @@ readTime: "5 min read"
 tags: ["Meesho", "SAFE Claims", "Dispute Proof", "Video Recording"]
 ---
 
-[TODO real copy]
-
 ## Overview of Meesho SAFE Claims
 
-Meesho sellers facing fraudulent returns, swapped items, or missing merchandise can submit claims under the Supplier Assistance for Fulfillment and Errors (SAFE) policy. To qualify for reimbursement, marketplaces typically require irrefutable, continuous video evidence demonstrating that the item was packaged correctly during outbound dispatch or received defective during return unboxing.
+Meesho sellers facing fraudulent returns, swapped items, or missing merchandise can submit claims under Meesho's Supplier Panel claim policy (commonly referred to as SAFE). To qualify for reimbursement, marketplaces typically require irrefutable, continuous video evidence demonstrating that the item was packaged correctly during outbound dispatch or received defective during return unboxing.
 
-> **Important Notice:** Marketplace dispute policies and filing windows are subject to platform updates. Marketplace rules and filing timelines cited below require verification [needs verification].
+> **Important Notice:** Marketplace dispute policies and filing windows are subject to platform updates. Please confirm your active filing deadline in the Meesho Supplier Panel.
 
 ## Standard Operating Procedure (SOP)
 
-### 1. The 72-Hour Filing Window [needs verification]
-Under prevailing Meesho marketplace guidelines, dispute claims must be submitted within **72 hours** of receiving the return parcel. Missing this cutoff often results in automated claim rejection.
+### 1. Return Claim Filing Window
+Public seller guides report **7 days (168 hours)** from physical return delivery (official policy sits behind Supplier Panel login). Please confirm your active deadline in the Meesho Supplier Panel, and never refuse a return at the door.
 
 ### 2. Required Video Evidence Standards
 To prevent claim rejections based on allegations of edited footage:
@@ -37,4 +35,4 @@ When submitting your dispute on the Meesho Supplier Panel:
 2. Attach the side-by-side photo collage capturing the 4 critical moments (AWB scan, product placement, sealing, and final package).
 3. Provide the local link or upload the uncut MP4 video file recorded at your SABOOT packing station.
 
-[TODO real copy - add detailed screenshot walkthrough and claim text templates based on latest supplier panel revision]
+*Marketplace decisions are at the sole discretion of Meesho; always check your Supplier Panel for the latest policy revision.*

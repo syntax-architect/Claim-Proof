@@ -41,7 +41,14 @@ export function PaymentsView({
             </tr>
           </thead>
           <tbody className="divide-y divide-[#E8E2D4]/10">
-            {webhooks.map((w) => (
+            {webhooks.length === 0 ? (
+              <tr>
+                <td colSpan={7} className="px-4 py-8 text-center text-xs text-[#8F8B82]">
+                  No webhook events recorded yet.
+                </td>
+              </tr>
+            ) : (
+              webhooks.map((w) => (
               <tr key={w.eventId} className="hover:bg-[#181A1F]/70">
                 <td className="px-4 py-3 font-mono">
                   <div className="font-semibold text-[#F2EFE8]">{w.razorpayPaymentId}</div>
@@ -102,7 +109,8 @@ export function PaymentsView({
                   )}
                 </td>
               </tr>
-            ))}
+              ))
+            )}
           </tbody>
         </table>
       </div>

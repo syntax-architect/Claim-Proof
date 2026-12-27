@@ -39,6 +39,7 @@ import {
   BASE_SECURITY_HEADERS,
   BoundedSlidingWindowRateLimiter,
   buildRateLimitHeaders,
+  extractClientIp,
   type RateLimitResult
 } from '../_shared/security.ts';
 
@@ -61,8 +62,37 @@ export interface AuthGuardConfig {
   /** Optional Cloudflare Access zero-trust dual gate. */
   requireCfAccess?: boolean;
   cfAccessAud?: string;
+  cfAccessTeamDomain?: string;
 }
 
+const VALID_BILLING_CYCLES = new Set<string>(['monthly', 'annual', 'custom']);
+const VALID_ADMIN_LICENSE_STATUSES = new Set<string>([
+  'active',
+  'expired',
+  'revoked',
+  'halted',
+  'payment_failed',
+  'cancelled',
+  'refunded'
+]);
+
+function safeDecodeParam(raw: string): string | null {
+  try {
+    const decoded = decodeURIComponent(raw).trim();
+    return decoded.length > 0 && decoded.length <= 256 ? decoded : null;
+  } catch {
+    return null;
+  }
+}
+
+function stripRawTokenForList(lic: LicenseRow): LicenseRow {
+  const { token, ...rest } = lic;
+  if (!token) return lic;
+  return {
+    ...rest,
+    signed_token_hash: rest.signed_token_hash ?? null
+  };
+}
 const FORBIDDEN_PROTO_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const UTR_REGEX = /^[A-Za-z0-9_-]{6,64}$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -111,15 +141,103 @@ export function isValidPhone(value: string): boolean {
   return PHONE_REGEX.test(value.trim());
 }
 
+const CF_ACCESS_JWKS_TTL_MS = 10 * 60 * 1000;
+const CF_DOMAIN_REGEX = /^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i;
+
+interface CfJwksKey extends JsonWebKey {
+  kid?: string;
+  alg?: string;
+  use?: string;
+}
+
+interface CfJwksCacheEntry {
+  keys: CfJwksKey[];
+  fetchedAtMs: number;
+}
+
+const cfJwksCache = new Map<string, CfJwksCacheEntry>();
+
+export function clearCfAccessJwksCache(): void {
+  cfJwksCache.clear();
+}
+
+function normalizeCfTeamDomain(raw: string | undefined): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim().replace(/^https:\/\//i, '').replace(/\/+$/, '');
+  if (!trimmed || !CF_DOMAIN_REGEX.test(trimmed)) return null;
+  return trimmed.toLowerCase();
+}
+
+function base64UrlToUint8Array(b64url: string): Uint8Array | null {
+  try {
+    const b64 = b64url.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = b64 + '='.repeat((4 - (b64.length % 4)) % 4);
+    const bin = atob(padded);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes;
+  } catch {
+    return null;
+  }
+}
+
+function decodeJwtHeader(token: string): Record<string, unknown> | null {
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+  const bytes = base64UrlToUint8Array(parts[0]);
+  if (!bytes) return null;
+  try {
+    const parsed = JSON.parse(new TextDecoder().decode(bytes));
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchCfAccessJwks(
+  teamDomain: string,
+  nowMs: number,
+  fetchImpl: typeof fetch,
+  forceRefresh = false
+): Promise<CfJwksKey[] | null> {
+  const cached = cfJwksCache.get(teamDomain);
+  if (!forceRefresh && cached && nowMs - cached.fetchedAtMs < CF_ACCESS_JWKS_TTL_MS) {
+    return cached.keys;
+  }
+  try {
+    const res = await fetchImpl(`https://${teamDomain}/cdn-cgi/access/certs`, {
+      method: 'GET',
+      headers: { Accept: 'application/json' }
+    });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { keys?: unknown };
+    if (!Array.isArray(body?.keys)) return null;
+    const keys = body.keys.filter(
+      (k): k is CfJwksKey => Boolean(k && typeof k === 'object' && (k as CfJwksKey).kty === 'RSA')
+    );
+    cfJwksCache.set(teamDomain, { keys, fetchedAtMs: nowMs });
+    return keys;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Optional Cloudflare Access Zero-Trust dual-gate verifier.
  * Active only when `REQUIRE_CF_ACCESS=true`.
+ * Verifies the RS256 cryptographic signature against Cloudflare Access JWKS
+ * (`https://${CF_ACCESS_TEAM_DOMAIN}/cdn-cgi/access/certs`, cached in memory).
  */
-export function verifyCfAccessHeader(
+export async function verifyCfAccessHeader(
   req: Request,
-  config: { requireCfAccess?: boolean; cfAccessAud?: string },
+  config: {
+    requireCfAccess?: boolean;
+    cfAccessAud?: string;
+    cfAccessTeamDomain?: string;
+    fetchImpl?: typeof fetch;
+  },
   nowMs: number = Date.now()
-): { ok: true } | { ok: false; status: 403; error: string } {
+): Promise<{ ok: true } | { ok: false; status: 403; error: string }> {
   if (!config.requireCfAccess) return { ok: true };
 
   const assertion = req.headers.get('cf-access-jwt-assertion')?.trim() ?? '';
@@ -131,12 +249,92 @@ export function verifyCfAccessHeader(
     };
   }
 
-  const payload = decodeJwtPayload(assertion);
-  if (!payload) {
+  const parts = assertion.split('.');
+  if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) {
     return {
       ok: false,
       status: 403,
       error: 'Forbidden: malformed Cloudflare Access assertion JWT.'
+    };
+  }
+
+  const header = decodeJwtHeader(assertion);
+  const payload = decodeJwtPayload(assertion);
+  if (!header || !payload) {
+    return {
+      ok: false,
+      status: 403,
+      error: 'Forbidden: malformed Cloudflare Access assertion JWT.'
+    };
+  }
+
+  if (header.alg !== 'RS256' || typeof header.kid !== 'string' || !header.kid.trim()) {
+    return {
+      ok: false,
+      status: 403,
+      error: 'Forbidden: Cloudflare Access assertion must use RS256 with a valid kid.'
+    };
+  }
+  const kid = header.kid.trim();
+
+  const teamDomain = normalizeCfTeamDomain(config.cfAccessTeamDomain);
+  if (!teamDomain) {
+    return {
+      ok: false,
+      status: 403,
+      error: 'Forbidden: Cloudflare Access team domain is not configured.'
+    };
+  }
+
+  const fetchImpl = config.fetchImpl ?? globalThis.fetch;
+  let keys = await fetchCfAccessJwks(teamDomain, nowMs, fetchImpl, false);
+  let jwk = keys?.find((k) => k.kid === kid);
+  if (!jwk) {
+    // Key may have rotated — force one refresh before rejecting
+    keys = await fetchCfAccessJwks(teamDomain, nowMs, fetchImpl, true);
+    jwk = keys?.find((k) => k.kid === kid);
+  }
+  if (!jwk) {
+    return {
+      ok: false,
+      status: 403,
+      error: 'Forbidden: Cloudflare Access signing key not found in JWKS.'
+    };
+  }
+
+  const sigBytes = base64UrlToUint8Array(parts[2]);
+  if (!sigBytes) {
+    return {
+      ok: false,
+      status: 403,
+      error: 'Forbidden: invalid Cloudflare Access signature encoding.'
+    };
+  }
+
+  let signatureValid = false;
+  try {
+    const verifyKey = await crypto.subtle.importKey(
+      'jwk',
+      jwk,
+      { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+      false,
+      ['verify']
+    );
+    signatureValid = await crypto.subtle.verify(
+      'RSASSA-PKCS1-v1_5',
+      verifyKey,
+      sigBytes as BufferSource,
+      new TextEncoder().encode(`${parts[0]}.${parts[1]}`)
+    );
+  } catch {
+    signatureValid = false;
+  }
+
+  if (!signatureValid) {
+    return {
+      ok: false,
+      status: 403,
+      error: 'Forbidden: invalid Cloudflare Access assertion signature.'
     };
   }
 
@@ -148,18 +346,31 @@ export function verifyCfAccessHeader(
     };
   }
 
-  if (config.cfAccessAud && config.cfAccessAud.trim()) {
-    const expectedAud = config.cfAccessAud.trim();
-    const aud = payload.aud;
-    const matches =
-      aud === expectedAud || (Array.isArray(aud) && aud.some((a) => a === expectedAud));
-    if (!matches) {
-      return {
-        ok: false,
-        status: 403,
-        error: 'Forbidden: Cloudflare Access audience mismatch.'
-      };
-    }
+  if (typeof payload.nbf === 'number' && payload.nbf * 1000 > nowMs) {
+    return {
+      ok: false,
+      status: 403,
+      error: 'Forbidden: Cloudflare Access assertion is not yet valid.'
+    };
+  }
+
+  const expectedAud = (config.cfAccessAud ?? '').trim();
+  if (!expectedAud) {
+    return {
+      ok: false,
+      status: 403,
+      error: 'Forbidden: Cloudflare Access audience (CF_ACCESS_AUD) is not configured.'
+    };
+  }
+  const aud = payload.aud;
+  const matches =
+    aud === expectedAud || (Array.isArray(aud) && aud.some((a) => a === expectedAud));
+  if (!matches) {
+    return {
+      ok: false,
+      status: 403,
+      error: 'Forbidden: Cloudflare Access audience mismatch.'
+    };
   }
 
   return { ok: true };
@@ -330,6 +541,7 @@ export interface AdminDbAdapter {
     offset?: number;
   }): Promise<{ logs: AuditLogRow[]; total: number }>;
   listPayments?(filters?: { sinceIso?: string; limit?: number }): Promise<PaymentRow[]>;
+  listDevices?(filters?: { jtis?: string[]; limit?: number }): Promise<DeviceRow[]>;
   listSystemFlags?(): Promise<SystemFlagRow[]>;
   upsertSystemFlag?(row: SystemFlagRow): Promise<SystemFlagRow>;
 }
@@ -773,6 +985,8 @@ export interface AdminApiOptions {
   /** Optional Cloudflare Access zero-trust header enforcement (REQUIRE_CF_ACCESS=true). */
   requireCfAccess?: boolean;
   cfAccessAud?: string;
+  cfAccessTeamDomain?: string;
+  cfAccessFetchImpl?: typeof fetch;
   nowMs?: () => number;
 }
 
@@ -850,11 +1064,13 @@ export async function handleAdminApiRequest(
 
   // 0. Optional Cloudflare Access Zero-Trust dual-gate (when REQUIRE_CF_ACCESS=true)
   const nowMs = options.nowMs ? options.nowMs() : Date.now();
-  const cfGate = verifyCfAccessHeader(
+  const cfGate = await verifyCfAccessHeader(
     req,
     {
       requireCfAccess: options.requireCfAccess,
-      cfAccessAud: options.cfAccessAud
+      cfAccessAud: options.cfAccessAud,
+      cfAccessTeamDomain: options.cfAccessTeamDomain,
+      fetchImpl: options.cfAccessFetchImpl
     },
     nowMs
   );
@@ -863,8 +1079,8 @@ export async function handleAdminApiRequest(
   }
 
   // 1. Strict Auth Guard BEFORE any database access
-  const rawClientIp =
-    req.headers.get('cf-connecting-ip') ?? req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null;
+  const extractedIp = extractClientIp(req);
+  const rawClientIp = extractedIp === 'unknown' ? null : extractedIp;
   const authResult = await verifyAdminAccess(
     req.headers.get('authorization'),
     rawClientIp,
@@ -1053,13 +1269,60 @@ export async function handleAdminApiRequest(
       limit,
       offset
     });
-    return makeJsonResponse({ ok: true, ...result }, 200, cors.headers);
+    const allLicenses = await options.db.listLicenses({ limit: 5000 });
+    const customerIds = new Set(result.customers.map((c) => c.id));
+    const licensesByCustomer = new Map<string, LicenseRow[]>();
+    const relevantJtis: string[] = [];
+    for (const lic of allLicenses) {
+      if (!lic.customer_id || !customerIds.has(lic.customer_id)) continue;
+      const list = licensesByCustomer.get(lic.customer_id) ?? [];
+      list.push(lic);
+      licensesByCustomer.set(lic.customer_id, list);
+      if (lic.jti) relevantJtis.push(lic.jti);
+    }
+    const allDevices =
+      options.db.listDevices && relevantJtis.length > 0
+        ? await options.db.listDevices({ jtis: relevantJtis, limit: 5000 })
+        : ([] as DeviceRow[]);
+    const devicesByJti = new Map<string, DeviceRow[]>();
+    for (const dev of allDevices) {
+      if (!dev.license_jti) continue;
+      const list = devicesByJti.get(dev.license_jti) ?? [];
+      list.push(dev);
+      devicesByJti.set(dev.license_jti, list);
+    }
+    const customers = result.customers.map((c) => {
+      const custLicenses = (licensesByCustomer.get(c.id) ?? [])
+        .slice()
+        .sort((a, b) => {
+          const aTs = Date.parse(a.issued_at || '') || 0;
+          const bTs = Date.parse(b.issued_at || '') || 0;
+          return bTs - aTs;
+        })
+        .map(stripRawTokenForList);
+      const custDevices: DeviceRow[] = [];
+      for (const lic of custLicenses) {
+        if (!lic.jti) continue;
+        const matched = devicesByJti.get(lic.jti);
+        if (matched) custDevices.push(...matched);
+      }
+      return {
+        ...c,
+        licenses: custLicenses,
+        devices: custDevices
+      };
+    });
+    return makeJsonResponse({ ok: true, customers, total: result.total }, 200, cors.headers);
   }
 
   // ── GET /customers/:id ─────────────────────────────────────────────────
   const customerMatch = path.match(/^\/customers\/([^/]+)$/);
   if (method === 'GET' && customerMatch) {
-    const detail = await options.db.getCustomerById(decodeURIComponent(customerMatch[1]));
+    const customerId = safeDecodeParam(customerMatch[1]);
+    if (!customerId) {
+      return makeJsonResponse({ ok: false, error: 'Invalid customer identifier.' }, 400, cors.headers);
+    }
+    const detail = await options.db.getCustomerById(customerId);
     if (!detail) {
       return makeJsonResponse({ ok: false, error: 'Customer not found.' }, 404, cors.headers);
     }
@@ -1154,9 +1417,15 @@ export async function handleAdminApiRequest(
 
     const note = body.note !== undefined ? sanitizeAdminText(body.note, 500) : undefined;
     const customerId = body.customer_id ? sanitizeAdminText(body.customer_id, 128) : null;
-    const billingCycle = (
-      body.billing_cycle ? String(body.billing_cycle) : days <= 35 ? 'monthly' : 'annual'
-    ) as BillingCycle;
+    const rawBillingCycle = body.billing_cycle !== undefined ? String(body.billing_cycle).trim() : '';
+    if (rawBillingCycle && !VALID_BILLING_CYCLES.has(rawBillingCycle)) {
+      return makeJsonResponse(
+        { ok: false, error: 'Invalid billing_cycle: must be monthly, annual, or custom.' },
+        400,
+        cors.headers
+      );
+    }
+    const billingCycle = (rawBillingCycle || (days <= 35 ? 'monthly' : 'annual')) as BillingCycle;
     const fingerprint = sanitizeAdminText(body.fingerprint ?? '', 128);
 
     if (!options.signingKeyJwk) {
@@ -1188,22 +1457,41 @@ export async function handleAdminApiRequest(
     );
     const signedTokenHash = await sha256Hex(token);
 
-    const created = await options.db.createLicense({
-      jti,
-      customer_id: customerId,
-      plan,
-      billing_cycle: billingCycle,
-      status: 'active',
-      seats,
-      max_seats: seats,
-      fingerprint_sha: fingerprint || null,
-      payment_ref: paymentRef || null,
-      issued_at: new Date(nowMs).toISOString(),
-      expires_at: expiresAt,
-      signed_token_hash: signedTokenHash,
-      updated_by: admin.email,
-      updated_at: new Date(nowMs).toISOString()
-    });
+    let created: LicenseRow;
+    try {
+      created = await options.db.createLicense({
+        jti,
+        customer_id: customerId,
+        plan,
+        billing_cycle: billingCycle,
+        status: 'active',
+        seats,
+        max_seats: seats,
+        fingerprint_sha: fingerprint || null,
+        payment_ref: paymentRef || null,
+        issued_at: new Date(nowMs).toISOString(),
+        expires_at: expiresAt,
+        token,
+        signed_token_hash: signedTokenHash,
+        updated_by: admin.email,
+        updated_at: new Date(nowMs).toISOString()
+      });
+    } catch (err) {
+      const code = (err as { code?: string })?.code;
+      const msg = err instanceof Error ? err.message : String(err);
+      if (code === '23505' || msg.includes('duplicate key')) {
+        return makeJsonResponse(
+          {
+            ok: false,
+            error: 'Duplicate payment reference / UTR already used on another license.',
+            code: 'DUPLICATE_UTR'
+          },
+          409,
+          cors.headers
+        );
+      }
+      throw err;
+    }
 
     await options.db.insertAuditLog({
       admin_user_id: admin.userId,
@@ -1237,7 +1525,10 @@ export async function handleAdminApiRequest(
   // ── PATCH /licenses/:jti ───────────────────────────────────────────────
   const licensePatchMatch = path.match(/^\/licenses\/([^/]+)$/);
   if (method === 'PATCH' && licensePatchMatch) {
-    const jti = decodeURIComponent(licensePatchMatch[1]);
+    const jti = safeDecodeParam(licensePatchMatch[1]);
+    if (!jti) {
+      return makeJsonResponse({ ok: false, error: 'Invalid license identifier.' }, 400, cors.headers);
+    }
     const existing = await options.db.getLicenseByJti(jti);
     if (!existing) {
       return makeJsonResponse({ ok: false, error: 'License not found.' }, 404, cors.headers);
@@ -1248,10 +1539,31 @@ export async function handleAdminApiRequest(
       return makeJsonResponse({ ok: false, error: parsedReq.error }, parsedReq.status, cors.headers);
     }
     const body = parsedReq.body;
+    const strictCheck = validateStrictObject(body, [
+      'plan',
+      'seats',
+      'status',
+      'billing_cycle',
+      'expires_at',
+      'extend_days',
+      'clearAbuseFlag',
+      'clear_abuse_flag',
+      'reason'
+    ]);
+    if (!strictCheck.ok) {
+      return makeJsonResponse({ ok: false, error: strictCheck.error }, 400, cors.headers);
+    }
 
     if (body.clearAbuseFlag !== undefined && typeof body.clearAbuseFlag !== 'boolean') {
       return makeJsonResponse(
         { ok: false, error: 'clearAbuseFlag must be a boolean.' },
+        400,
+        cors.headers
+      );
+    }
+    if (body.clear_abuse_flag !== undefined && typeof body.clear_abuse_flag !== 'boolean') {
+      return makeJsonResponse(
+        { ok: false, error: 'clear_abuse_flag must be a boolean.' },
         400,
         cors.headers
       );
@@ -1266,27 +1578,67 @@ export async function handleAdminApiRequest(
       );
     }
 
-    const nextPlan = body.plan ? String(body.plan).trim() : existing.plan;
+    const nextPlan = body.plan !== undefined ? String(body.plan).trim() : existing.plan;
     if (!VALID_PLANS.has(nextPlan)) {
       return makeJsonResponse({ ok: false, error: 'Invalid plan specified.' }, 400, cors.headers);
     }
 
-    const nextSeats =
-      body.seats !== undefined
-        ? Math.max(1, Math.min(25, Number(body.seats) || 1))
-        : (existing.max_seats ?? existing.seats ?? 1);
-    const nextStatus = body.status ? (String(body.status) as LicenseStatus) : existing.status;
-    const nextBillingCycle = body.billing_cycle
-      ? (String(body.billing_cycle) as BillingCycle)
-      : existing.billing_cycle;
-    const nextExpiresAt = body.expires_at
-      ? String(body.expires_at)
-      : body.extend_days !== undefined
-        ? calculateLicenseExpiry(
-            existing.expires_at ? Date.parse(existing.expires_at) : nowMs,
-            Number(body.extend_days)
-          ).expiresAt
-        : existing.expires_at;
+    let nextSeats = existing.max_seats ?? existing.seats ?? 1;
+    if (body.seats !== undefined) {
+      const parsedSeats = Number(body.seats);
+      if (!Number.isInteger(parsedSeats) || parsedSeats < 1 || parsedSeats > 10) {
+        return makeJsonResponse(
+          { ok: false, error: 'Invalid seats: must be an integer between 1 and 10.' },
+          400,
+          cors.headers
+        );
+      }
+      nextSeats = parsedSeats;
+    }
+
+    let nextStatus = existing.status;
+    if (body.status !== undefined) {
+      const rawStatus = String(body.status).trim();
+      if (!VALID_ADMIN_LICENSE_STATUSES.has(rawStatus)) {
+        return makeJsonResponse({ ok: false, error: 'Invalid status specified.' }, 400, cors.headers);
+      }
+      nextStatus = rawStatus as LicenseStatus;
+    }
+
+    let nextBillingCycle = existing.billing_cycle;
+    if (body.billing_cycle !== undefined) {
+      const rawCycle = String(body.billing_cycle).trim();
+      if (!VALID_BILLING_CYCLES.has(rawCycle)) {
+        return makeJsonResponse(
+          { ok: false, error: 'Invalid billing_cycle: must be monthly, annual, or custom.' },
+          400,
+          cors.headers
+        );
+      }
+      nextBillingCycle = rawCycle as BillingCycle;
+    }
+
+    let nextExpiresAt = existing.expires_at;
+    if (body.expires_at !== undefined) {
+      const rawExp = String(body.expires_at).trim();
+      const parsedExpMs = Date.parse(rawExp);
+      if (!Number.isFinite(parsedExpMs)) {
+        return makeJsonResponse({ ok: false, error: 'Invalid expires_at timestamp.' }, 400, cors.headers);
+      }
+      nextExpiresAt = new Date(parsedExpMs).toISOString();
+    } else if (body.extend_days !== undefined) {
+      const extendDays = Number(body.extend_days);
+      if (!Number.isInteger(extendDays) || extendDays < 1 || extendDays > 730) {
+        return makeJsonResponse(
+          { ok: false, error: 'Invalid extend_days: must be an integer between 1 and 730.' },
+          400,
+          cors.headers
+        );
+      }
+      const existingExpMs = existing.expires_at ? Date.parse(existing.expires_at) : NaN;
+      const baseMs = Number.isFinite(existingExpMs) ? Math.max(existingExpMs, nowMs) : nowMs;
+      nextExpiresAt = calculateLicenseExpiry(baseMs, extendDays).expiresAt;
+    }
 
     let refreshedToken: string | undefined;
     let signedTokenHash = existing.signed_token_hash ?? null;
@@ -1321,6 +1673,9 @@ export async function handleAdminApiRequest(
       updated_by: admin.email,
       updated_at: new Date(nowMs).toISOString()
     };
+    if (refreshedToken) {
+      updatePayload.token = refreshedToken;
+    }
     if (clearAbuseFlag) {
       updatePayload.abuse_flagged = false;
       updatePayload.abuse_reason = null;
@@ -1374,7 +1729,10 @@ export async function handleAdminApiRequest(
   // ── POST /licenses/:jti/revoke ─────────────────────────────────────────
   const revokeMatch = path.match(/^\/licenses\/([^/]+)\/revoke$/);
   if (method === 'POST' && revokeMatch) {
-    const jti = decodeURIComponent(revokeMatch[1]);
+    const jti = safeDecodeParam(revokeMatch[1]);
+    if (!jti) {
+      return makeJsonResponse({ ok: false, error: 'Invalid license identifier.' }, 400, cors.headers);
+    }
     const existing = await options.db.getLicenseByJti(jti);
     if (!existing) {
       return makeJsonResponse({ ok: false, error: 'License not found.' }, 404, cors.headers);
@@ -1384,6 +1742,10 @@ export async function handleAdminApiRequest(
       return makeJsonResponse({ ok: false, error: parsedReq.error }, parsedReq.status, cors.headers);
     }
     const body = parsedReq.body;
+    const strictCheck = validateStrictObject(body, ['reason']);
+    if (!strictCheck.ok) {
+      return makeJsonResponse({ ok: false, error: strictCheck.error }, 400, cors.headers);
+    }
     const reason = sanitizeAdminText(body?.reason ?? '', 500);
     if (reason.length < 5) {
       return makeJsonResponse(
@@ -1422,7 +1784,10 @@ export async function handleAdminApiRequest(
   // ── POST /licenses/:jti/reinstate ──────────────────────────────────────
   const reinstateMatch = path.match(/^\/licenses\/([^/]+)\/reinstate$/);
   if (method === 'POST' && reinstateMatch) {
-    const jti = decodeURIComponent(reinstateMatch[1]);
+    const jti = safeDecodeParam(reinstateMatch[1]);
+    if (!jti) {
+      return makeJsonResponse({ ok: false, error: 'Invalid license identifier.' }, 400, cors.headers);
+    }
     const existing = await options.db.getLicenseByJti(jti);
     if (!existing) {
       return makeJsonResponse({ ok: false, error: 'License not found.' }, 404, cors.headers);
@@ -1431,6 +1796,10 @@ export async function handleAdminApiRequest(
     const parsedReq = await readBoundedAdminBody(req);
     if (!parsedReq.ok) {
       return makeJsonResponse({ ok: false, error: parsedReq.error }, parsedReq.status, cors.headers);
+    }
+    const strictCheck = validateStrictObject(parsedReq.body, ['reason']);
+    if (!strictCheck.ok) {
+      return makeJsonResponse({ ok: false, error: strictCheck.error }, 400, cors.headers);
     }
     const reason = sanitizeAdminText(parsedReq.body?.reason ?? '', 500);
 
@@ -1458,7 +1827,10 @@ export async function handleAdminApiRequest(
   // ── DELETE /devices/:id ────────────────────────────────────────────────
   const deviceMatch = path.match(/^\/devices\/([^/]+)$/);
   if (method === 'DELETE' && deviceMatch) {
-    const deviceId = decodeURIComponent(deviceMatch[1]);
+    const deviceId = safeDecodeParam(deviceMatch[1]);
+    if (!deviceId) {
+      return makeJsonResponse({ ok: false, error: 'Invalid device identifier.' }, 400, cors.headers);
+    }
     const existing = await options.db.getDeviceById(deviceId);
     if (!existing) {
       return makeJsonResponse({ ok: false, error: 'Device not found.' }, 404, cors.headers);
@@ -1500,7 +1872,10 @@ export async function handleAdminApiRequest(
   // ── POST /webhooks/:id/reconcile ───────────────────────────────────────
   const reconcileMatch = path.match(/^\/webhooks\/([^/]+)\/reconcile$/);
   if (method === 'POST' && reconcileMatch) {
-    const eventId = decodeURIComponent(reconcileMatch[1]);
+    const eventId = safeDecodeParam(reconcileMatch[1]);
+    if (!eventId) {
+      return makeJsonResponse({ ok: false, error: 'Invalid webhook event identifier.' }, 400, cors.headers);
+    }
     const existing = await options.db.getWebhookById(eventId);
     if (!existing) {
       return makeJsonResponse({ ok: false, error: 'Webhook event not found.' }, 404, cors.headers);
@@ -1510,7 +1885,11 @@ export async function handleAdminApiRequest(
       return makeJsonResponse({ ok: false, error: parsedReq.error }, parsedReq.status, cors.headers);
     }
     const body = parsedReq.body;
-    const resolutionNote = String(body?.note ?? 'Manually reconciled by admin').trim();
+    const strictCheck = validateStrictObject(body, ['note']);
+    if (!strictCheck.ok) {
+      return makeJsonResponse({ ok: false, error: strictCheck.error }, 400, cors.headers);
+    }
+    const resolutionNote = sanitizeAdminText(body?.note, 500) || 'Manually reconciled by admin';
     const beforePayload = existing.payload ?? {};
     const afterPayload: Record<string, unknown> = {
       ...beforePayload,

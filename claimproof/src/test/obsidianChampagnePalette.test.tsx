@@ -57,14 +57,14 @@ describe('Obsidian & Champagne Palette Verification', () => {
     expectCssToContain('--cp-text: #15130F');
     expectCssToContain('--cp-text-2: #55504A');
     expectCssToContain('--cp-text-3: #6B655D');
-    expectCssToContain('--cp-accent: #9A7428');
+    expectCssToContain('--cp-accent: #7A5A1B');
     expectCssToContain('--cp-accent-text: #7A5A1B');
     expectCssToContain('--cp-accentsolid: #7A5A1B');
     expectCssToContain('--cp-accent-strong: #5F4512');
     expectCssToContain('--cp-accentsoft: rgba(154, 116, 40, 0.10)');
     expectCssToContain('--cp-on-accent: #FFFFFF');
     expectCssToContain('--cp-successtext: #2F7A55');
-    expectCssToContain('--cp-warn-text: #9A5A12');
+    expectCssToContain('--cp-warn-text: #7A5A1B');
     expectCssToContain('--cp-danger-text: #B3382F');
     expectCssToContain('--cp-infotext: #476178');
     expectCssToContain('--cp-glass: rgba(255, 255, 255, 0.92)');

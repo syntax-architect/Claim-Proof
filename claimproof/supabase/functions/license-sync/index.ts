@@ -52,11 +52,14 @@ const json = (
   });
 
 Deno.serve(async (req: Request): Promise<Response> => {
+  const allowLocalhost =
+    (Deno.env.get('ALLOW_LOCALHOST_CORS') ?? '').trim().toLowerCase() === 'true';
   const cors = resolveAllowedOrigin(
     req.headers.get('origin'),
     Deno.env.get('APP_ALLOWED_ORIGINS') ?? '',
     'content-type',
-    'POST, OPTIONS'
+    'POST, OPTIONS',
+    { allowLocalhost }
   );
   if (!cors.allowed) {
     return json({ error: 'Origin not allowed' }, 403);
@@ -72,10 +75,15 @@ Deno.serve(async (req: Request): Promise<Response> => {
   }
 
   try {
-    const supabase = createClient(
-      Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
-    );
+    const supabaseUrl = (Deno.env.get('SUPABASE_URL') ?? '').trim();
+    const serviceRoleKey = (Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '').trim();
+    if (!supabaseUrl || !serviceRoleKey) {
+      console.error(
+        '[license-sync] Missing required Supabase env vars: SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY'
+      );
+      return json({ error: 'Server misconfigured' }, 500, cors.headers);
+    }
+    const supabase = createClient(supabaseUrl, serviceRoleKey);
 
     // 1. Per-IP distributed hourly rate limit BEFORE reading body / querying license rows
     const ipKey = await hashRateLimitKey('sync_ip_hr', extractClientIp(req));
@@ -146,8 +154,37 @@ Deno.serve(async (req: Request): Promise<Response> => {
         if (error) throw error;
         return data;
       },
-      async registerAndListRecentDevices(jti, deviceFingerprintHash, sinceIso) {
-        const nowIso = new Date().toISOString();
+      async listRecentDevices(jti, sinceIso) {
+        const { data, error } = await supabase
+          .from('cp_devices')
+          .select('fingerprint_hash, fingerprint_sha, created_at')
+          .eq('license_jti', jti)
+          .is('revoked_at', null)
+          .gte('last_seen_at', sinceIso)
+          .order('created_at', { ascending: true });
+        if (error) throw error;
+        return (data ?? [])
+          .map((row) => String(row.fingerprint_hash || row.fingerprint_sha || ''))
+          .filter(Boolean);
+      },
+      async registerDevice(jti, deviceFingerprintHash, nowIso) {
+        // Prevent cross-license device theft and avoid clearing an explicit unbind (revoked_at)
+        const { data: existingDev, error: lookupErr } = await supabase
+          .from('cp_devices')
+          .select('id, license_jti, revoked_at')
+          .eq('fingerprint_sha', deviceFingerprintHash)
+          .maybeSingle();
+        if (lookupErr) throw lookupErr;
+
+        if (existingDev) {
+          if (existingDev.license_jti && existingDev.license_jti !== jti && !existingDev.revoked_at) {
+            return;
+          }
+          if (existingDev.license_jti === jti && existingDev.revoked_at) {
+            return;
+          }
+        }
+
         const { error: upsertErr } = await supabase.from('cp_devices').upsert(
           {
             fingerprint_sha: deviceFingerprintHash,
@@ -158,12 +195,42 @@ Deno.serve(async (req: Request): Promise<Response> => {
           { onConflict: 'fingerprint_sha' }
         );
         if (upsertErr) throw upsertErr;
+      },
+      async registerAndListRecentDevices(jti, deviceFingerprintHash, sinceIso) {
+        const nowIso = new Date().toISOString();
+        const { data: existingDev, error: lookupErr } = await supabase
+          .from('cp_devices')
+          .select('id, license_jti, revoked_at')
+          .eq('fingerprint_sha', deviceFingerprintHash)
+          .maybeSingle();
+        if (lookupErr) throw lookupErr;
+
+        const canUpsert =
+          !existingDev ||
+          (!existingDev.license_jti ||
+            (existingDev.license_jti === jti && !existingDev.revoked_at) ||
+            (existingDev.license_jti !== jti && Boolean(existingDev.revoked_at)));
+
+        if (canUpsert) {
+          const { error: upsertErr } = await supabase.from('cp_devices').upsert(
+            {
+              fingerprint_sha: deviceFingerprintHash,
+              fingerprint_hash: deviceFingerprintHash,
+              license_jti: jti,
+              last_seen_at: nowIso
+            },
+            { onConflict: 'fingerprint_sha' }
+          );
+          if (upsertErr) throw upsertErr;
+        }
 
         const { data, error } = await supabase
           .from('cp_devices')
           .select('fingerprint_hash, fingerprint_sha')
           .eq('license_jti', jti)
-          .gte('last_seen_at', sinceIso);
+          .is('revoked_at', null)
+          .gte('last_seen_at', sinceIso)
+          .order('created_at', { ascending: true });
         if (error) throw error;
         return (data ?? [])
           .map((row) => String(row.fingerprint_hash || row.fingerprint_sha || ''))

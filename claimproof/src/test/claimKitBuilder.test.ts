@@ -9,6 +9,8 @@ describe('ClaimKitBuilder Service', () => {
     await db.claims.clear();
     await db.media_cache.clear();
     await db.checklistResults.clear();
+    await db.settings.clear();
+    await db.license_state.clear();
   });
 
   afterEach(async () => {
@@ -16,6 +18,8 @@ describe('ClaimKitBuilder Service', () => {
     await db.claims.clear();
     await db.media_cache.clear();
     await db.checklistResults.clear();
+    await db.settings.clear();
+    await db.license_state.clear();
   });
 
   it('generates a complete ZIP claim kit with videos, stills, PDF, and dispute text', async () => {
@@ -152,5 +156,51 @@ describe('ClaimKitBuilder Service', () => {
 
     const res = await getUniqueKitDirectoryHandle(mockParent, 'ClaimKit_AWB_COLLISION');
     expect(res.folderName).toBe('ClaimKit_AWB_COLLISION (2)');
+  });
+
+  it('consumes free Claim Kit trial only after success and blocks second real kit', async () => {
+    const awb = 'AWB_TRIAL_ONCE_01';
+    const aborted = new AbortController();
+    aborted.abort();
+    await expect(
+      createClaimKit({ awb, destination: 'zip', signal: aborted.signal })
+    ).rejects.toThrow();
+
+    // Cancelled attempt must NOT burn the free trial slot
+    const first = await createClaimKit({ awb, destination: 'zip' });
+    expect(first.success).toBe(true);
+
+    // Second real attempt on Free tier MUST fail closed with FeatureLockedError
+    await expect(createClaimKit({ awb: 'AWB_TRIAL_SECOND', destination: 'zip' })).rejects.toThrow(
+      /ClaimRadar Pro/
+    );
+  });
+
+  it('sanitizes unsafe AWB characters in kit filenames and preserves actual video extension', async () => {
+    const awb = '../AWB:BAD/99';
+    await db.recordings.add({
+      awb,
+      orderId: 'ORD_BAD',
+      sku: 'SKU_BAD',
+      size: 'M',
+      qty: 1,
+      courier: 'Delhivery',
+      marketplace: 'Meesho',
+      type: 'dispatch',
+      startedAt: Date.now() - 10_000,
+      endedAt: Date.now(),
+      durationSec: 10,
+      videoMime: 'video/webm',
+      videoBytes: 500,
+      photoBytes: 0,
+      photoCollage: false,
+      vaultPath: '2026-12-27/Dispatch/AWBBAD99',
+      demo: true,
+      flagged: false
+    });
+    const res = await createClaimKit({ awb, destination: 'zip' });
+    expect(res.filesCreated.some((f) => f.includes('..') || f.includes(':'))).toBe(false);
+    expect(res.filesCreated).toContain('Dispatch_Video_AWBBAD99.webm');
+    expect(res.filesCreated).toContain('Claim_Summary_AWBBAD99.pdf');
   });
 });

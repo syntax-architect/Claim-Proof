@@ -158,34 +158,44 @@ export default function MoneyPage({ navigate: _navigate }: { navigate?: (route: 
       />
 
       {/* Quick-Jump Section Bar */}
-      <nav
-        aria-label="Money page sections"
-        className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5"
-      >
-        {[
-          { id: 'money-ledger-section', label: 'Claims Ledger' },
-          { id: 'money-command-section', label: 'Settlement & Risk' },
-          { id: 'money-pnl-section', label: 'SKU P&L & Weight' }
-        ].map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() =>
-              document.getElementById(item.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-            }
-            className="shrink-0 rounded-full border border-line bg-ink-900/70 px-3.5 py-1.5 text-xs font-medium text-slate-300 transition-colors hover:border-proof-500/40 hover:bg-proof-500/10 hover:text-proof-300"
-          >
-            {item.label}
-          </button>
-        ))}
-      </nav>
+      <div className="relative">
+        <nav
+          aria-label="Money page sections"
+          className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5 pr-10"
+        >
+          {[
+            { id: 'money-ledger-section', label: 'Claims Ledger' },
+            { id: 'money-command-section', label: 'Settlement & Risk' },
+            { id: 'money-pnl-section', label: 'SKU P&L & Weight' }
+          ].map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() =>
+                document.getElementById(item.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+              }
+              className="min-h-[40px] shrink-0 rounded-full border border-line bg-ink-900/70 px-3.5 py-2 text-xs font-medium text-slate-300 transition-colors hover:border-proof-500/40 hover:bg-proof-500/10 hover:text-proof-300"
+            >
+              {item.label}
+            </button>
+          ))}
+        </nav>
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-ink-950 to-transparent md:hidden"
+        />
+      </div>
 
-      <div id="money-ledger-section" className="scroll-mt-24 space-y-6">
-        <FeatureGate feature="moneyLedger" requiredPlan="claimradar">
+      <div id="money-ledger-section" className="scroll-mt-28 space-y-6">
+        <FeatureGate
+          feature="moneyLedger"
+          requiredPlan="claimradar"
+          description="See every rupee claimed, pending, and recovered from fake or damaged returns — plus a live meter showing when your plan pays for itself (usually after just 1–2 won claims)."
+        >
           {/* Date Filter Tabs */}
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-ink-900/60 p-3 backdrop-blur-xl">
-            <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Filter by Date (IST):
+            <div className="text-xs font-medium text-slate-400">
+              Filter by Date (IST)
             </div>
             <Segmented<LedgerDateFilter>
               value={dateFilter}
@@ -203,7 +213,7 @@ export default function MoneyPage({ navigate: _navigate }: { navigate?: (route: 
           {/* "Plan has paid for itself" Meter (Hidden if no data / no cost entered) */}
           {planRoi && (
         <Card
-          className={`p-5 border transition-all ${
+          className={`p-5 border transition-colors ${
             planRoi.paidForItself
               ? 'border-proof-500/40 bg-proof-500/10'
               : 'border-line bg-ink-900/60'
@@ -217,7 +227,7 @@ export default function MoneyPage({ navigate: _navigate }: { navigate?: (route: 
                     <CheckCircle2 className="h-4.5 w-4.5 text-proof-400" aria-hidden="true" />
                   )}
                   {planRoi.paidForItself
-                    ? 'Your plan has paid for itself!'
+                    ? 'Your plan has paid for itself'
                     : 'Plan Breakeven Meter'}
                 </span>
                 <Badge tone={planRoi.paidForItself ? 'proof' : 'neutral'}>
@@ -295,7 +305,7 @@ export default function MoneyPage({ navigate: _navigate }: { navigate?: (route: 
 
         {/* Claims Filed */}
         <Card className="p-4 flex flex-col justify-between">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+          <div className="text-[11px] font-semibold tracking-normal text-slate-400">
             Claims Filed
           </div>
           <div className="mt-2 font-mono text-2xl font-bold text-white mono-tabular">
@@ -308,7 +318,7 @@ export default function MoneyPage({ navigate: _navigate }: { navigate?: (route: 
 
         {/* Claims Won */}
         <Card className="p-4 flex flex-col justify-between">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-proof-400">
+          <div className="text-[11px] font-semibold tracking-normal text-proof-400">
             Claims Won
           </div>
           <div className="mt-2 font-mono text-2xl font-bold text-proof-300 mono-tabular">
@@ -321,7 +331,7 @@ export default function MoneyPage({ navigate: _navigate }: { navigate?: (route: 
 
         {/* Partly Won */}
         <Card className="p-4 flex flex-col justify-between">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-warn-400">
+          <div className="text-[11px] font-semibold tracking-normal text-warn-400">
             Partly Won
           </div>
           <div className="mt-2 font-mono text-2xl font-bold text-warn-300 mono-tabular">
@@ -334,7 +344,7 @@ export default function MoneyPage({ navigate: _navigate }: { navigate?: (route: 
 
         {/* Claims Lost */}
         <Card className="p-4 flex flex-col justify-between">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-danger-400">
+          <div className="text-[11px] font-semibold tracking-normal text-danger-400">
             Claims Lost
           </div>
           <div className="mt-2 font-mono text-2xl font-bold text-danger-300 mono-tabular">
@@ -347,7 +357,7 @@ export default function MoneyPage({ navigate: _navigate }: { navigate?: (route: 
 
         {/* Pending / Not Filed */}
         <Card className="p-4 flex flex-col justify-between">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+          <div className="text-[11px] font-semibold tracking-normal text-slate-400">
             Not Filed / Pending
           </div>
           <div className="mt-2 font-mono text-2xl font-bold text-slate-300 mono-tabular">
@@ -368,7 +378,7 @@ export default function MoneyPage({ navigate: _navigate }: { navigate?: (route: 
                 <Percent className="h-4.5 w-4.5" />
               </div>
               <div>
-                <div className="text-xs font-semibold uppercase tracking-wider text-proof-400">
+                <div className="text-xs font-semibold tracking-normal text-proof-400">
                   Your Own Results
                 </div>
                 <div className="text-sm font-semibold text-white">
@@ -408,12 +418,17 @@ export default function MoneyPage({ navigate: _navigate }: { navigate?: (route: 
       <SectionGroup
         id="money-command-section"
         icon={FileSpreadsheet}
+        iconTone="info"
         title="Settlement Audit & Risk Analytics"
         subtitle="Reconcile marketplace payout CSVs, spot high-return SKUs & couriers, and import D2C orders locally."
         badge="CLAIMRADAR PRO"
         badgeTone="proof"
       >
-        <FeatureGate feature="settlementReconciliation" requiredPlan="claimradar">
+        <FeatureGate
+          feature="settlementReconciliation"
+          requiredPlan="claimradar"
+          description="Upload your Meesho, Flipkart, or Amazon payout CSV to spot missing settlements and short-paid orders automatically — stops silent profit leaks every week."
+        >
           <CommandCenterPanel />
         </FeatureGate>
       </SectionGroup>
@@ -422,12 +437,17 @@ export default function MoneyPage({ navigate: _navigate }: { navigate?: (route: 
       <SectionGroup
         id="money-pnl-section"
         icon={Scale}
+        iconTone="success"
         title="SKU Profit & Volumetric Weight Guard"
         subtitle="Track per-SKU net profit in ₹ and catch courier slab overcharges before filing disputes."
         badge="CLAIMRADAR PRO"
         badgeTone="proof"
       >
-        <FeatureGate feature="skuCogsPnl" requiredPlan="claimradar">
+        <FeatureGate
+          feature="skuCogsPnl"
+          requiredPlan="claimradar"
+          description="Enter product cost, packaging & ads once to see true net profit per SKU in ₹ — and catch courier weight overcharges before they drain your margins."
+        >
           <SkuPnlPanel />
         </FeatureGate>
       </SectionGroup>
@@ -458,7 +478,7 @@ export default function MoneyPage({ navigate: _navigate }: { navigate?: (route: 
           <div className="space-y-1.5">
             <label
               htmlFor="plan-cost-input"
-              className="text-xs font-semibold uppercase tracking-wider text-slate-400"
+              className="text-xs font-semibold tracking-normal text-slate-400"
             >
               What did you pay for your plan? (₹)
             </label>

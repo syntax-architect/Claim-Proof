@@ -39,7 +39,7 @@ import { getWhatsAppBuyUrl } from '../config/support';
 import { trackEvent } from '../services/telemetry';
 import { formatISTShort } from '../lib/dateUtils';
 import { cn, formatRupees, truncate } from '../lib/utils';
-import { Badge, Button, Card, EmptyState, PageHeader, useToast } from '../components/ui';
+import { Badge, Button, Card, PageHeader, useToast } from '../components/ui';
 import { useI18n } from '../lib/i18n';
 import { AccountPanel } from '../components/account/AccountPanel';
 import { isAccountAuthConfigured } from '../services/accountAuthService';
@@ -299,29 +299,36 @@ export default function PricingPage() {
         }
       />
 
-      {/* Current license status card */}
+      {/* Current license status — compact on Free tier so plans stay above the fold */}
       {license.plan === 'free' ? (
-        <Card className="p-6">
-          <EmptyState
-            icon={ShieldCheck}
-            title="No paid license active"
-            description={`You are currently running on the Free Tier (unlimited standard label cropping & ${FREE_TIER_LIMITS.videosPerDay} watermarked proof videos per day, plus 1 sample ClaimRadar preview & 1 trial Claim Kit). Choose a plan below to unlock unlimited recordings, Pro Pack cropping, white-label picklists, and automated claim deadline radar — or enter a license key if you have already purchased one.`}
-            primaryAction={{
-              label: 'Enter license key',
-              onClick: () => {
-                const el = document.querySelector<HTMLInputElement>('input[placeholder^="eyJ"]');
-                el?.focus();
-              },
-              icon: KeyRound
-            }}
-            secondaryLink={{
-              label: 'Compare paid plans below',
-              onClick: () => {
-                document.getElementById('plans-grid')?.scrollIntoView({ behavior: 'smooth' });
-              }
-            }}
-          />
-        </Card>
+        <div className="flex flex-col gap-3 rounded-2xl border border-warn-500/35 bg-warn-500/10 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 items-start gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-warn-500/35 bg-warn-500/15 text-warn-300">
+              <ShieldCheck className="h-4.5 w-4.5" />
+            </span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-bold text-white">No paid license active</span>
+                <Badge tone="warn">Free Tier</Badge>
+              </div>
+              <p className="mt-0.5 text-xs leading-snug text-slate-300">
+                Unlimited standard labels &amp; {FREE_TIER_LIMITS.videosPerDay} videos/day free.
+                Upgrade below to stop losing money on rejected returns.
+              </p>
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-2 pl-12 sm:pl-0">
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={KeyRound}
+              onClick={focusLicenseInput}
+              className="min-h-[40px]"
+            >
+              Enter license key
+            </Button>
+          </div>
+        </div>
       ) : (
         <Card className="p-5">
           <div className="flex flex-wrap items-center gap-4">
@@ -451,7 +458,7 @@ export default function PricingPage() {
             type="button"
             onClick={() => setInterval('monthly')}
             className={cn(
-              'whitespace-nowrap rounded-lg px-5 py-2 text-xs font-semibold transition-all',
+              'whitespace-nowrap rounded-lg px-5 py-2 text-xs font-semibold transition-colors',
               interval === 'monthly'
                 ? 'bg-ink-800 text-white shadow-sm ring-1 ring-line-bright'
                 : 'text-slate-400 hover:text-slate-200'
@@ -463,7 +470,7 @@ export default function PricingPage() {
             type="button"
             onClick={() => setInterval('annual')}
             className={cn(
-              'relative flex flex-wrap items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-all sm:flex-nowrap sm:px-5',
+              'relative flex flex-wrap items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors sm:flex-nowrap sm:px-5',
               interval === 'annual'
                 ? 'bg-proof-500/25 text-proof-700 dark:text-white shadow-sm ring-1 ring-proof-400/60'
                 : 'text-slate-400 hover:text-slate-200'
@@ -529,7 +536,7 @@ export default function PricingPage() {
                 isLockedOut
                   ? 'opacity-65 saturate-50 border-line/60 bg-ink-900/50'
                   : plan.best
-                    ? 'border-proof-500/60 bg-ink-850/80'
+                    ? 'card-specular border-proof-500/60 bg-ink-850/85 ring-1 ring-proof-400/20'
                     : 'border-line'
               )}
             >
@@ -577,11 +584,11 @@ export default function PricingPage() {
                 </div>
 
                 {interval === 'annual' ? (
-                  <div className="mt-1 flex items-center justify-between text-xs text-proof-300 font-medium">
+                  <div className="mt-1 flex items-center justify-between text-xs font-medium text-success-300">
                     <span>
                       Just ₹{monthlyEquiv}/mo · ₹{plan.dailyAnnualCost}/day
                     </span>
-                    <span className="rounded bg-proof-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-proof-300">
+                    <span className="rounded border border-warn-500/35 bg-warn-500/15 px-1.5 py-0.5 text-[10px] font-bold text-warn-300">
                       Save {plan.annualSavingsPercent}%
                     </span>
                   </div>
@@ -594,7 +601,7 @@ export default function PricingPage() {
                 )}
               </div>
 
-              <div className="mt-3 text-[11px] uppercase tracking-wider text-slate-500 border-t border-line/60 pt-3">
+              <div className="mt-3 text-[11px] tracking-normal text-slate-500 border-t border-line/60 pt-3">
                 {plan.id === 'warehouse'
                   ? '3 workstation seats included'
                   : '1 workstation seat · offline verified'}
@@ -606,7 +613,7 @@ export default function PricingPage() {
                     key={f}
                     className="flex items-start gap-2 text-xs leading-relaxed text-slate-300"
                   >
-                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-proof-400" />
+                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-success-400" />
                     <span>{f}</span>
                   </li>
                 ))}
@@ -677,7 +684,7 @@ export default function PricingPage() {
                     void trackEvent('purchase_started', { plan: plan.id, interval, channel: 'whatsapp' });
                   }}
                   className={cn(
-                    'mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-all',
+                    'mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-colors',
                     plan.best
                       ? 'bg-proof-500 text-on-accent shadow-sm hover:bg-proof-600'
                       : 'border border-line-bright bg-ink-800 text-slate-200 hover:bg-ink-750 hover:text-white'
@@ -694,36 +701,43 @@ export default function PricingPage() {
 
       {/* Detailed Feature Comparison */}
       <Card className="overflow-hidden">
-        <div className="border-b border-line p-4 font-display text-base font-bold text-white">
-          Complete Feature Comparison
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line p-4">
+          <span className="font-display text-base font-bold text-white">
+            Complete Feature Comparison
+          </span>
+          <span className="text-[11px] font-medium text-info-300 md:hidden">
+            Swipe to compare all 4 plans →
+          </span>
         </div>
         <div
-          className="overflow-x-auto focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-proof-500"
+          className="relative overflow-x-auto focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-proof-500"
           role="region"
           tabIndex={0}
           aria-label="Complete Feature Comparison"
         >
           <table className="w-full min-w-[640px] text-left text-sm">
             <thead>
-              <tr className="border-b border-line text-xs uppercase tracking-wider text-slate-500">
-                <th className="px-4 py-3">Feature</th>
+              <tr className="border-b border-line text-xs tracking-normal text-slate-500">
+                <th className="sticky left-0 z-10 bg-ink-900 px-4 py-3">Feature</th>
                 <th className="px-4 py-3">Free Tier</th>
-                <th className="px-4 py-3">Starter</th>
+                <th className="px-4 py-3 text-info-300">Starter</th>
                 <th className="px-4 py-3 text-proof-300">ClaimRadar Pro ★</th>
-                <th className="px-4 py-3">Warehouse 3-Pack</th>
+                <th className="px-4 py-3 text-success-300">Warehouse 3-Pack</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line/60">
               {COMPARISON.map((row) => (
                 <tr key={row.feature} className="transition-colors hover:bg-ink-850/60">
-                  <td className="px-4 py-3 text-xs text-slate-200 font-medium">{row.feature}</td>
+                  <td className="sticky left-0 z-10 bg-ink-900 px-4 py-3 text-xs font-medium text-slate-200">
+                    {row.feature}
+                  </td>
                   {[row.free, row.starter, row.pro, row.warehouse].map((cell, i) => (
                     <td
                       key={i}
                       className={cn(
                         'px-4 py-3 text-xs',
                         cell.includes('✓')
-                          ? 'text-proof-700 dark:text-proof-400'
+                          ? 'text-success-300'
                           : cell === '—'
                             ? 'text-slate-600'
                             : 'text-slate-300'
@@ -802,8 +816,7 @@ export default function PricingPage() {
             <div className="font-display text-base font-bold text-white">Enter License Key</div>
             <div className="mt-0.5 text-xs text-slate-400">
               Completed payment via Razorpay? Paste your signed license key below. It is verified
-              directly on-device via ES256 and bound to this workstation without needing internet
-              access.
+              cryptographically on your device without needing internet access.
             </div>
             <div className="mt-4 flex flex-col gap-2 sm:flex-row">
               <input

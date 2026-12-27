@@ -371,7 +371,7 @@ export default function SettingsPage() {
         <Section
           icon={Sparkles}
           title="Workspace View"
-          sub="Keep the sidebar focused on the core daily loop, or show every warehouse & analytics tool at once."
+          sub="Keep navigation focused on the core daily loop, or show every warehouse & analytics tool at once."
         >
           <div
             className="grid grid-cols-1 gap-3 sm:grid-cols-2"
@@ -384,7 +384,7 @@ export default function SettingsPage() {
                 toast.success('Workspace updated', 'Daily Essentials view active.');
               }}
               className={cn(
-                'flex items-center justify-between rounded-xl border p-3.5 text-left transition-all',
+                'flex items-center justify-between rounded-xl border p-3.5 text-left transition-colors',
                 workspaceMode === 'essentials'
                   ? 'border-proof-400 bg-proof-500/15 text-white'
                   : 'border-line bg-ink-950/60 text-slate-400 hover:border-line-bright hover:text-slate-200'
@@ -404,7 +404,7 @@ export default function SettingsPage() {
                 toast.success('Workspace updated', 'Full Workspace view active.');
               }}
               className={cn(
-                'flex items-center justify-between rounded-xl border p-3.5 text-left transition-all',
+                'flex items-center justify-between rounded-xl border p-3.5 text-left transition-colors',
                 workspaceMode === 'full'
                   ? 'border-proof-400 bg-proof-500/15 text-white'
                   : 'border-line bg-ink-950/60 text-slate-400 hover:border-line-bright hover:text-slate-200'
@@ -437,7 +437,7 @@ export default function SettingsPage() {
                   toast.success(t('common.saved'), t('settings.lang.savedEn'));
                 }}
                 className={cn(
-                  'flex items-center justify-between rounded-xl border p-3.5 text-left transition-all',
+                  'flex items-center justify-between rounded-xl border p-3.5 text-left transition-colors',
                   lang === 'en'
                     ? 'border-proof-400 bg-proof-500/15 text-white shadow-[0_0_12px_rgba(201,164,92,0.15)]'
                     : 'border-line bg-ink-950/60 text-slate-400 hover:border-line-bright hover:text-slate-200'
@@ -458,7 +458,7 @@ export default function SettingsPage() {
                   toast.success(t('common.saved'), t('settings.lang.savedHi'));
                 }}
                 className={cn(
-                  'flex items-center justify-between rounded-xl border p-3.5 text-left transition-all',
+                  'flex items-center justify-between rounded-xl border p-3.5 text-left transition-colors',
                   lang === 'hi'
                     ? 'border-proof-400 bg-proof-500/15 text-white shadow-[0_0_12px_rgba(201,164,92,0.15)]'
                     : 'border-line bg-ink-950/60 text-slate-400 hover:border-line-bright hover:text-slate-200'
@@ -473,20 +473,22 @@ export default function SettingsPage() {
               </button>
             </div>
 
-            <div className="border-t border-line/60 pt-3">
-              <Toggle
-                checked={pseudoMode}
-                onChange={(enabled) => {
-                  setPseudoMode(enabled);
-                  toast.info(
-                    enabled ? t('settings.pseudo.enabled') : t('settings.pseudo.disabled'),
-                    t('settings.pseudo.desc')
-                  );
-                }}
-                label={t('settings.pseudo.label')}
-                hint={t('settings.pseudo.hint')}
-              />
-            </div>
+            {import.meta.env.DEV && (
+              <div className="border-t border-line/60 pt-3">
+                <Toggle
+                  checked={pseudoMode}
+                  onChange={(enabled) => {
+                    setPseudoMode(enabled);
+                    toast.info(
+                      enabled ? t('settings.pseudo.enabled') : t('settings.pseudo.disabled'),
+                      t('settings.pseudo.desc')
+                    );
+                  }}
+                  label={t('settings.pseudo.label')}
+                  hint={t('settings.pseudo.hint')}
+                />
+              </div>
+            )}
           </div>
         </Section>
         <Section

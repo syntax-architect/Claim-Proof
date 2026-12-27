@@ -89,7 +89,7 @@ export function OfflineActionModal({
         </div>
 
         <div className="rounded-xl border border-line bg-ink-900/70 p-4">
-          <div className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-proof-300">
+          <div className="mb-2.5 text-xs font-semibold tracking-normal text-proof-300">
             {t('offline.stillWorksTitle')}
           </div>
           <ul className="space-y-2 text-xs text-slate-300">

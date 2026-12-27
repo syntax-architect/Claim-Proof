@@ -121,6 +121,8 @@ describe('PaywallModal Component', () => {
 
   describe('Payment Link vs Contact Support States (VITE_PAYMENT_LINK)', () => {
     it('State A: when VITE_PAYMENT_LINK is set, displays payment button and opens checkout on click', async () => {
+      vi.stubEnv('VITE_SUPABASE_URL', '');
+      vi.stubEnv('VITE_SUPABASE_ANON_KEY', '');
       vi.spyOn(plans, 'getPaymentUrl').mockReturnValue('https://rzp.io/l/configured_payment_link');
       const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
 

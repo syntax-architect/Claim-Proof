@@ -66,7 +66,7 @@ function QuotaChip({
           {used}
           <span className="text-slate-500">/{limitLabel}</span>
         </div>
-        <div className="hidden text-[9px] uppercase tracking-wider text-slate-500 2xl:block">
+        <div className="hidden text-[9px] tracking-normal text-slate-500 2xl:block">
           {label}
         </div>
       </div>
@@ -167,7 +167,7 @@ export default function TopBar({ route }: { route: Route }) {
             type="button"
             onClick={() => window.dispatchEvent(new CustomEvent('cp-open-search'))}
             aria-label={t('topbar.searchTooltip')}
-            className="glass-soft flex h-9 w-9 shrink-0 items-center justify-center text-slate-300 md:hidden"
+            className="glass-soft flex h-10 w-10 shrink-0 items-center justify-center text-info-300 md:hidden"
           >
             <Search className="h-4 w-4" />
           </button>
@@ -199,9 +199,9 @@ export default function TopBar({ route }: { route: Route }) {
             aria-label={t('topbar.langToggle')}
             title={t('topbar.langToggle')}
             data-testid="language-switch-button"
-            className="glass-soft flex h-9 shrink-0 items-center gap-1.5 px-2.5 text-xs font-semibold text-slate-300 transition-colors hover:text-proof-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-proof-400"
+            className="glass-soft flex h-10 shrink-0 items-center gap-1.5 px-2.5 text-xs font-semibold text-slate-300 transition-colors hover:text-proof-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-proof-400"
           >
-            <Languages className="h-3.5 w-3.5 text-proof-400" />
+            <Languages className="h-3.5 w-3.5 text-info-300" />
             <span className="font-sans text-[11px]">{lang === 'en' ? 'हिन्दी' : 'EN'}</span>
           </button>
 
@@ -210,7 +210,7 @@ export default function TopBar({ route }: { route: Route }) {
             onClick={() => setTheme((t) => toggleTheme(t))}
             aria-label="Toggle light / dark theme"
             title={theme === 'dark' ? t('topbar.themeDark') : t('topbar.themeLight')}
-            className="glass-soft flex h-9 w-9 shrink-0 items-center justify-center text-slate-300 transition-colors hover:text-proof-300"
+            className="glass-soft flex h-10 w-10 shrink-0 items-center justify-center text-slate-300 transition-colors hover:text-proof-300"
           >
             <AnimatePresence mode="wait" initial={false}>
               <m.span
@@ -286,7 +286,7 @@ export default function TopBar({ route }: { route: Route }) {
               title={t('topbar.help')}
               data-testid="topbar-help-button"
               className={cn(
-                'glass-soft flex h-9 w-9 shrink-0 items-center justify-center text-slate-300 transition-colors hover:text-proof-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-proof-400',
+                'glass-soft flex h-10 w-10 shrink-0 items-center justify-center text-slate-300 transition-colors hover:text-proof-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-proof-400',
                 helpOpen && 'border-proof-400/50 text-proof-300'
               )}
             >
@@ -384,13 +384,18 @@ export default function TopBar({ route }: { route: Route }) {
           <button
             type="button"
             onClick={() => navigateTo('pricing')}
-            className="glass-soft flex h-9 shrink-0 items-center gap-1.5 px-2.5 transition-colors hover:border-line-bright sm:h-auto sm:gap-2 sm:px-3 sm:py-1.5"
+            className={cn(
+              'glass-soft flex h-10 shrink-0 items-center gap-1.5 px-2.5 transition-colors hover:border-line-bright sm:h-auto sm:gap-2 sm:px-3 sm:py-1.5',
+              license.plan === 'free'
+                ? 'border-warn-500/40 bg-warn-500/10'
+                : 'border-success-500/40 bg-success-500/10'
+            )}
             title="License"
           >
-            <StatusDot tone={license.plan === 'free' ? 'warn' : 'proof'} />
+            <StatusDot tone={license.plan === 'free' ? 'warn' : 'success'} />
             <span className="text-[11px] font-semibold text-slate-200">{planBadge}</span>
             {license.demo && <Badge tone="warn">{t('topbar.demoBadge')}</Badge>}
-            {license.plan === 'free' && <IndianRupee className="h-3 w-3 text-warn-400" />}
+            {license.plan === 'free' && <IndianRupee className="h-3 w-3 text-warn-300" />}
           </button>
 
           <LiveClock />

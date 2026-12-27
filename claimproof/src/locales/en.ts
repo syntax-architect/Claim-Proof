@@ -234,7 +234,7 @@ export const en = {
   'vault.kpiDispatchReturn': 'Dispatch / Return',
   'vault.kpiFlaggedReturns': 'Flagged returns',
   'vault.kpiEvidenceOnDisk': 'Evidence on disk',
-  'vault.searchRecPlaceholder': 'Search AWB / Order / SKU / courier — sub-millisecond via IndexedDB…',
+  'vault.searchRecPlaceholder': 'Search AWB, order, SKU or courier…',
   'vault.searchOrdersPlaceholder': 'Search the label memory (AWB / Order / SKU / marketplace)…',
   'vault.filterPillAll': 'All',
   'vault.filterPillDispatch': 'Dispatch',

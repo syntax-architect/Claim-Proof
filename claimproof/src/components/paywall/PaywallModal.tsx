@@ -306,7 +306,7 @@ export function PaywallModal(): JSX.Element {
             type="button"
             onClick={() => setInterval('monthly')}
             className={cn(
-              'rounded-lg px-4 py-1.5 text-xs font-semibold transition-all',
+              'rounded-lg px-4 py-1.5 text-xs font-semibold transition-colors',
               interval === 'monthly'
                 ? 'bg-ink-800 text-white shadow-sm ring-1 ring-line-bright'
                 : 'text-slate-400 hover:text-slate-200'
@@ -318,7 +318,7 @@ export function PaywallModal(): JSX.Element {
             type="button"
             onClick={() => setInterval('annual')}
             className={cn(
-              'relative flex items-center gap-1.5 rounded-lg px-4 py-1.5 text-xs font-semibold transition-all',
+              'relative flex items-center gap-1.5 rounded-lg px-4 py-1.5 text-xs font-semibold transition-colors',
               interval === 'annual'
                 ? 'bg-proof-500/20 text-proof-200 shadow-sm ring-1 ring-proof-400/50'
                 : 'text-slate-400 hover:text-slate-200'
@@ -400,7 +400,7 @@ export function PaywallModal(): JSX.Element {
                 if (!isDisabled) setSelected(plan.id);
               }}
               className={cn(
-                'glass group relative flex flex-col p-5 text-left transition-all duration-200',
+                'glass group relative flex flex-col p-5 text-left transition-colors duration-200',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-proof-500/60',
                 isDisabled
                   ? 'cursor-not-allowed opacity-55 saturate-50 border-line/60 bg-ink-900/60'
@@ -597,7 +597,7 @@ export function PaywallModal(): JSX.Element {
                 }
                 void trackEvent('purchase_started', { plan: selected, interval, channel: 'whatsapp' });
               }}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-proof-500 px-5 py-2.5 text-sm font-semibold text-on-accent shadow-sm transition-all hover:bg-proof-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-proof-400 w-full sm:w-auto"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-proof-500 px-5 py-2.5 text-sm font-semibold text-on-accent shadow-sm transition-colors hover:bg-proof-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-proof-400 w-full sm:w-auto"
             >
               <ExternalLink className="h-4 w-4" />
               <span>Contact support to buy</span>

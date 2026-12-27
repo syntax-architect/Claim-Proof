@@ -916,35 +916,39 @@ export function ClaimRadarDashboard({ className }: { className?: string }) {
                   {UNVERIFIED_LABEL}
                 </span>
               </div>
-              <ul className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 text-slate-400">
-                <li className="flex items-start gap-2">
-                  <span className="font-bold text-warn-400">
-                    {Math.round(MARKETPLACE_CLAIM_WINDOWS.Meesho.hours / 24)} days (unverified):
+              <ul className="mt-3 space-y-2 text-slate-300">
+                <li className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line/60 bg-ink-950/50 px-3 py-2">
+                  <span className="font-medium text-white">
+                    {MARKETPLACE_CLAIM_WINDOWS.Meesho.displayName} &amp;{' '}
+                    {MARKETPLACE_CLAIM_WINDOWS.AJIO.displayName}
                   </span>
-                  <span>
-                    {MARKETPLACE_CLAIM_WINDOWS.Meesho.displayName} ·{' '}
-                    {MARKETPLACE_CLAIM_WINDOWS.AJIO.hours}h {MARKETPLACE_CLAIM_WINDOWS.AJIO.displayName}
-                  </span>
+                  <Badge tone="warn">
+                    {Math.round(MARKETPLACE_CLAIM_WINDOWS.Meesho.hours / 24)}d /{' '}
+                    {MARKETPLACE_CLAIM_WINDOWS.AJIO.hours}h · unverified
+                  </Badge>
                 </li>
-                <li className="flex items-start gap-2">
-                  <span className="font-bold text-info-400">
-                    {Math.round(MARKETPLACE_CLAIM_WINDOWS.Flipkart.hours / 24)} days (unverified):
+                <li className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line/60 bg-ink-950/50 px-3 py-2">
+                  <span className="font-medium text-white">
+                    {MARKETPLACE_CLAIM_WINDOWS.Flipkart.displayName}
                   </span>
-                  <span>{MARKETPLACE_CLAIM_WINDOWS.Flipkart.displayName} window</span>
+                  <Badge tone="info">
+                    {Math.round(MARKETPLACE_CLAIM_WINDOWS.Flipkart.hours / 24)} days · unverified
+                  </Badge>
                 </li>
-                <li className="flex items-start gap-2">
-                  <span className="font-bold text-success-400">
+                <li className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line/60 bg-ink-950/50 px-3 py-2">
+                  <span className="font-medium text-white">
+                    {MARKETPLACE_CLAIM_WINDOWS.Amazon.displayName}
+                  </span>
+                  <Badge tone={MARKETPLACE_CLAIM_WINDOWS.Amazon.verified ? 'success' : 'warn'}>
                     {Math.round(MARKETPLACE_CLAIM_WINDOWS.Amazon.hours / 24)} days
                     {MARKETPLACE_CLAIM_WINDOWS.Amazon.verified
-                      ? ` (verified ${MARKETPLACE_CLAIM_WINDOWS.Amazon.lastVerified})`
-                      : ' (unverified)'}
-                    :
-                  </span>
-                  <span>{MARKETPLACE_CLAIM_WINDOWS.Amazon.displayName} window</span>
+                      ? ` · verified ${MARKETPLACE_CLAIM_WINDOWS.Amazon.lastVerified}`
+                      : ' · unverified'}
+                  </Badge>
                 </li>
-                <li className="flex items-start gap-2">
-                  <span className="font-bold text-proof-400">Ready dossier:</span>
-                  <span>1-click evidence packaging with side-by-side videos</span>
+                <li className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line/60 bg-ink-950/50 px-3 py-2">
+                  <span className="font-medium text-white">1-Click Evidence Pack</span>
+                  <Badge tone="proof">Videos + Summary PDF</Badge>
                 </li>
               </ul>
             </div>

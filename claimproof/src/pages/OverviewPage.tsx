@@ -73,36 +73,27 @@ function PipelineCard({
   stat: string;
   cta: string;
   onClick: () => void;
-  accent: 'proof' | 'danger' | 'info';
+  accent: 'proof' | 'success' | 'warn' | 'danger' | 'info';
 }) {
   const chip =
     accent === 'proof'
       ? 'border-proof-500/25 bg-proof-500/12 text-proof-300'
-      : accent === 'danger'
-        ? 'border-danger-500/25 bg-danger-500/12 text-danger-300'
-        : 'border-info-500/25 bg-info-500/12 text-info-300';
-  const topBar =
-    accent === 'proof'
-      ? 'via-proof-400/50'
-      : accent === 'danger'
-        ? 'via-danger-400/50'
-        : 'via-info-400/50';
+      : accent === 'success'
+        ? 'border-success-500/30 bg-success-500/12 text-success-300'
+        : accent === 'warn'
+          ? 'border-warn-500/30 bg-warn-500/12 text-warn-300'
+          : accent === 'danger'
+            ? 'border-danger-500/25 bg-danger-500/12 text-danger-300'
+            : 'border-info-500/25 bg-info-500/12 text-info-300';
   return (
     <Card hover className="group relative flex h-full flex-col overflow-hidden p-5">
-      <div
-        aria-hidden="true"
-        className={cn(
-          'pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent to-transparent opacity-60 transition-opacity duration-300 group-hover:opacity-100',
-          topBar
-        )}
-      />
       <div className="flex items-start justify-between">
         <div
-          className={`flex h-10 w-10 items-center justify-center rounded-xl border shadow-inner transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-105 ${chip}`}
+          className={`flex h-10 w-10 items-center justify-center rounded-xl border ${chip}`}
         >
           <Icon className="h-5 w-5" />
         </div>
-        <span className="rounded-md border border-line bg-ink-800/70 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">
+        <span className="rounded-md border border-line bg-ink-800/70 px-2 py-0.5 font-mono text-[11px] font-medium text-slate-400">
           {step}
         </span>
       </div>
@@ -116,7 +107,7 @@ function PipelineCard({
         onClick={onClick}
         onMouseEnter={() => prefetchRoute(step === 'STEP 1' ? 'labels' : step === 'STEP 2' ? 'recorder' : 'claims')}
         onFocus={() => prefetchRoute(step === 'STEP 1' ? 'labels' : step === 'STEP 2' ? 'recorder' : 'claims')}
-        className="mt-3 w-full"
+        className="mt-3 min-h-[44px] w-full"
       >
         {cta}
       </Button>
@@ -531,11 +522,11 @@ export default function OverviewPage({ navigate }: { navigate: (r: Route) => voi
               icon={ScanBarcode}
               step="STEP 1"
               title="SmartLabel SKU+"
-              body="Drop up to 15 label PDFs. Vector-crop to 4×6, stamp SKU · Size · Qty, auto-sort by courier and print the picklist manifest."
-              stat={`${ordersInMemory ?? 0} AWBs loaded in memory`}
+              body="Crop Meesho, Flipkart & Amazon PDFs to 4×6 thermal labels in seconds. Stamp SKU · Size · Qty and auto-sort by courier to save paper and packing errors."
+              stat={`${ordersInMemory ?? 0} labels ready to pack`}
               cta="Open SmartLabel Studio"
               onClick={() => navigate('labels')}
-              accent="proof"
+              accent="info"
             />
           </StaggerItem>
           <StaggerItem className="h-full">
@@ -543,11 +534,11 @@ export default function OverviewPage({ navigate }: { navigate: (r: Route) => voi
               icon={Video}
               step="STEP 2"
               title={`${BRAND.name} AWB`}
-              body="Scan a barcode — the uncut video starts itself with a burnt-in timestamp bar. Scan the next parcel and it chains in under 100 ms."
-              stat={`${totalRecordings ?? 0} proof clips in the vault`}
+              body="Scan a parcel barcode to record uncut video proof with a live IST timestamp — stops fake empty-box and wrong-item return claims."
+              stat={`${totalRecordings ?? 0} proof clips saved`}
               cta="Open the Recorder"
               onClick={() => navigate('recorder')}
-              accent="info"
+              accent="success"
             />
           </StaggerItem>
           <StaggerItem className="h-full">
@@ -555,15 +546,15 @@ export default function OverviewPage({ navigate }: { navigate: (r: Route) => voi
               icon={Radar}
               step="STEP 3"
               title="ClaimRadar Pro"
-              body={`Flag bad returns with F2. Deadlines tick per marketplace — Amazon SAFE-T ${Math.round(MARKETPLACE_CLAIM_WINDOWS.Amazon.hours / 24)} days (verified), others configurable per your seller panel — with 1-click evidence.`}
+              body={`Flag bad returns and beat marketplace deadlines — Amazon SAFE-T ${Math.round(MARKETPLACE_CLAIM_WINDOWS.Amazon.hours / 24)} days (verified), others configurable per your seller panel.`}
               stat={
                 nearestClaim
                   ? `${formatCountdown(nearestClaim.deadlineAt - Date.now())} — ${nearestClaim.awb}`
-                  : 'No live deadlines'
+                  : 'No urgent deadlines'
               }
               cta="Open ClaimRadar"
               onClick={() => navigate('claims')}
-              accent="danger"
+              accent="warn"
             />
           </StaggerItem>
         </Stagger>
@@ -573,8 +564,9 @@ export default function OverviewPage({ navigate }: { navigate: (r: Route) => voi
       <SectionGroup
         id="overview-trends-section"
         icon={TrendingUp}
+        iconTone="info"
         title="Weekly Activity & Station Setup"
-        subtitle="7-day labels vs proof clips chart and quick station checklist."
+        subtitle="7-day labels vs proof clips chart and quick setup checklist."
       >
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
           <Card className="p-5 lg:col-span-3">

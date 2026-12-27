@@ -585,7 +585,7 @@ function UnifiedDossierCard({
       {/* Expandable Duplicate Recordings */}
       {isDuplicatesExpanded && dossier.otherRecordings.length > 0 && (
         <div className="mt-3 space-y-2 border-t border-line/40 pt-3">
-          <div className="text-[10px] uppercase tracking-wider text-slate-500">
+          <div className="text-[10px] tracking-normal text-slate-500">
             Previous takes / attempts for {dossier.awb}
           </div>
           {dossier.otherRecordings.map((rec) => (

@@ -729,7 +729,7 @@ export default function PhoneCompanionPage({ onBackToApp }: PhoneCompanionProps)
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-slate-800">
               <div
-                className="h-full bg-success-500 transition-all duration-150"
+                className="h-full bg-success-500 transition-colors duration-150"
                 style={{ width: `${transferProgress.percent}%` }}
               />
             </div>

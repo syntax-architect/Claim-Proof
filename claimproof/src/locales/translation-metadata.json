@@ -1413,8 +1413,8 @@
     },
     {
       "key": "vault.searchRecPlaceholder",
-      "en": "Search AWB / Order / SKU / courier — sub-millisecond via IndexedDB…",
-      "hi": "AWB / ऑर्डर / SKU / कूरियर खोजें — IndexedDB के माध्यम से तेज़ खोज…",
+      "en": "Search AWB, order, SKU or courier…",
+      "hi": "AWB, ऑर्डर, SKU या कूरियर खोजें…",
       "status": "needs-review",
       "reviewedBy": null,
       "domain": "vault"

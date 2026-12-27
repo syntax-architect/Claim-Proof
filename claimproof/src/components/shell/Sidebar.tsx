@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ChevronDown,
+  ChevronRight,
   Compass,
   FolderArchive,
   IndianRupee,
@@ -29,6 +30,7 @@ interface NavEntry {
   route: Route;
   label: string;
   icon: LucideIcon;
+  iconColor?: string;
   badge?: number;
   badgeTone?: 'proof' | 'danger' | 'warn' | 'neutral';
 }
@@ -79,7 +81,14 @@ function NavItem({
       {active && (
         <span className="absolute left-0 top-1/2 h-5 w-0.5 -translate-y-1/2 rounded-full bg-proof-400 shadow-[0_0_8px_rgba(201,164,92,0.45)]" />
       )}
-      <Icon className="relative z-10 h-4.5 w-4.5 shrink-0 transition-colors duration-150 group-hover:text-proof-300" />
+      <Icon
+        className={cn(
+          'relative z-10 h-4.5 w-4.5 shrink-0 transition-colors duration-150',
+          active
+            ? (entry.iconColor ?? 'text-proof-300')
+            : cn(entry.iconColor ?? 'text-slate-400', 'opacity-75 group-hover:opacity-100')
+        )}
+      />
       <span className="relative z-10 flex-1 truncate text-left">{entry.label}</span>
       {entry.badge !== undefined && entry.badge > 0 && (
         <span className="relative z-10">
@@ -120,39 +129,41 @@ export default function Sidebar({
   };
 
   const operate: NavEntry[] = [
-    { route: 'overview', label: getLabel('overview'), icon: LayoutDashboard },
+    { route: 'overview', label: getLabel('overview'), icon: LayoutDashboard, iconColor: 'text-proof-300' },
     {
       route: 'labels',
       label: getLabel('labels'),
       icon: ScanBarcode,
+      iconColor: 'text-info-300',
       badge: ordersInMemory ?? 0,
       badgeTone: 'neutral'
     },
-    { route: 'recorder', label: getLabel('recorder'), icon: Video },
+    { route: 'recorder', label: getLabel('recorder'), icon: Video, iconColor: 'text-success-300' },
     {
       route: 'claims',
       label: getLabel('claims'),
       icon: Radar,
+      iconColor: 'text-warn-300',
       badge: pendingClaims ?? 0,
       badgeTone: 'danger'
     },
     ...(workspaceMode === 'full'
-      ? [{ route: 'money' as Route, label: getLabel('money'), icon: Wallet }]
+      ? [{ route: 'money' as Route, label: getLabel('money'), icon: Wallet, iconColor: 'text-proof-300' }]
       : [])
   ];
 
   const manage: NavEntry[] = [
-    { route: 'vault', label: getLabel('vault'), icon: FolderArchive },
+    { route: 'vault', label: getLabel('vault'), icon: FolderArchive, iconColor: 'text-success-300' },
     ...(workspaceMode === 'full'
-      ? [{ route: 'verify' as Route, label: getLabel('verify'), icon: ShieldCheck }]
+      ? [{ route: 'verify' as Route, label: getLabel('verify'), icon: ShieldCheck, iconColor: 'text-info-300' }]
       : []),
-    { route: 'pricing', label: getLabel('pricing'), icon: IndianRupee },
-    { route: 'settings', label: getLabel('settings'), icon: Settings }
+    { route: 'pricing', label: getLabel('pricing'), icon: IndianRupee, iconColor: 'text-proof-300' },
+    { route: 'settings', label: getLabel('settings'), icon: Settings, iconColor: 'text-slate-400' }
   ];
 
   const advancedEntries: NavEntry[] = [
-    { route: 'money', label: getLabel('money'), icon: Wallet },
-    { route: 'verify', label: getLabel('verify'), icon: ShieldCheck }
+    { route: 'money', label: getLabel('money'), icon: Wallet, iconColor: 'text-proof-300' },
+    { route: 'verify', label: getLabel('verify'), icon: ShieldCheck, iconColor: 'text-info-300' }
   ];
 
   return (
@@ -280,9 +291,17 @@ export default function Sidebar({
   );
 }
 
-/** Compact icon rail for small screens. */
+/** Compact icon rail for small screens with auto-scroll & semantic color coding. */
 export function MobileNav({ route, navigate }: { route: Route; navigate: (r: Route) => void }) {
   const { t } = useI18n();
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const activeRef = useRef<HTMLButtonElement>(null);
+  const [canScrollRight, setCanScrollRight] = useState(true);
+  const pendingClaims = useLiveQuery(
+    () => db.claims.where('status').anyOf('pending', 'prepared').count(),
+    []
+  );
+
   const getLabel = (r: Route) => {
     const key = `nav.${r}` as I18nKey;
     try {
@@ -294,50 +313,98 @@ export function MobileNav({ route, navigate }: { route: Route; navigate: (r: Rou
     return ROUTE_LABELS[r];
   };
 
-  const entries: NavEntry[] = [
-    { route: 'overview', label: getLabel('overview'), icon: LayoutDashboard },
-    { route: 'labels', label: getLabel('labels'), icon: ScanBarcode },
-    { route: 'recorder', label: getLabel('recorder'), icon: Video },
-    { route: 'claims', label: getLabel('claims'), icon: Radar },
-    { route: 'money', label: getLabel('money'), icon: Wallet },
-    { route: 'vault', label: getLabel('vault'), icon: FolderArchive },
-    { route: 'verify', label: getLabel('verify'), icon: ShieldCheck },
-    { route: 'pricing', label: getLabel('pricing'), icon: IndianRupee },
-    { route: 'settings', label: getLabel('settings'), icon: Settings }
+  useEffect(() => {
+    activeRef.current?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+  }, [route]);
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const update = () => {
+      setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 8);
+    };
+    update();
+    el.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    return () => {
+      el.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+    };
+  }, []);
+
+  const entries: (NavEntry & { iconColor: string })[] = [
+    { route: 'overview', label: getLabel('overview'), icon: LayoutDashboard, iconColor: 'text-proof-300' },
+    { route: 'labels', label: getLabel('labels'), icon: ScanBarcode, iconColor: 'text-info-300' },
+    { route: 'recorder', label: getLabel('recorder'), icon: Video, iconColor: 'text-success-300' },
+    {
+      route: 'claims',
+      label: getLabel('claims'),
+      icon: Radar,
+      iconColor: 'text-warn-300',
+      badge: pendingClaims ?? 0,
+      badgeTone: 'danger'
+    },
+    { route: 'money', label: getLabel('money'), icon: Wallet, iconColor: 'text-proof-300' },
+    { route: 'vault', label: getLabel('vault'), icon: FolderArchive, iconColor: 'text-success-300' },
+    { route: 'verify', label: getLabel('verify'), icon: ShieldCheck, iconColor: 'text-info-300' },
+    { route: 'pricing', label: getLabel('pricing'), icon: IndianRupee, iconColor: 'text-proof-300' },
+    { route: 'settings', label: getLabel('settings'), icon: Settings, iconColor: 'text-slate-400' }
   ];
+
   return (
     <div className="relative border-b border-line bg-ink-900 md:hidden">
-      <div className="no-scrollbar flex gap-1.5 overflow-x-auto px-3 py-2 pr-8">
-        {entries.map(({ route: r, label, icon: Icon }) => (
-          <button
-            key={r}
-            type="button"
-            onClick={() => navigate(r)}
-            onMouseEnter={() => prefetchRoute(r)}
-            onFocus={() => prefetchRoute(r)}
-            aria-current={route === r ? 'page' : undefined}
-            className={cn(
-              'relative flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium transition-colors',
-              route === r ? 'text-proof-300' : 'text-slate-400 active:bg-ink-800/70'
-            )}
-          >
-            {route === r && (
-              <m.span
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                className="absolute inset-0 rounded-lg border border-proof-400/40 bg-proof-500/10 shadow-[0_0_10px_rgba(201,164,92,0.15)]"
-                transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-              />
-            )}
-            <Icon className="relative z-10 h-3.5 w-3.5 shrink-0" />
-            <span className="relative z-10">{label}</span>
-          </button>
-        ))}
-      </div>
       <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-ink-900 to-transparent"
-      />
+        ref={scrollRef}
+        className="no-scrollbar flex gap-1.5 overflow-x-auto px-3 py-1.5 pr-12"
+      >
+        {entries.map(({ route: r, label, icon: Icon, iconColor, badge }) => {
+          const isActive = route === r;
+          return (
+            <button
+              key={r}
+              ref={isActive ? activeRef : undefined}
+              type="button"
+              onClick={() => navigate(r)}
+              onMouseEnter={() => prefetchRoute(r)}
+              onFocus={() => prefetchRoute(r)}
+              aria-current={isActive ? 'page' : undefined}
+              className={cn(
+                'relative flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-semibold transition-colors',
+                isActive ? 'text-white' : 'text-slate-400 active:bg-ink-800/70'
+              )}
+            >
+              {isActive && (
+                <m.span
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  className="absolute inset-0 rounded-xl border border-proof-400/50 bg-proof-500/12 shadow-[0_0_10px_rgba(201,164,92,0.16)]"
+                  transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                />
+              )}
+              {isActive && (
+                <span className="absolute inset-x-3 bottom-0.5 h-0.5 rounded-full bg-proof-400" />
+              )}
+              <Icon className={cn('relative z-10 h-4 w-4 shrink-0', isActive ? iconColor : 'text-slate-500')} />
+              <span className="relative z-10">{label}</span>
+              {badge !== undefined && badge > 0 && (
+                <span className="relative z-10 rounded-full bg-danger-500 px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none text-pure-white">
+                  {badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+      {canScrollRight && (
+        <button
+          type="button"
+          aria-label="Scroll more navigation tabs"
+          onClick={() => scrollRef.current?.scrollBy({ left: 180, behavior: 'smooth' })}
+          className="absolute inset-y-0 right-0 flex w-8 items-center justify-end bg-gradient-to-l from-ink-900 via-ink-900/95 to-transparent pr-1 text-slate-400"
+        >
+          <ChevronRight className="h-4 w-4" aria-hidden="true" />
+        </button>
+      )}
     </div>
   );
 }

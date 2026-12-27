@@ -99,7 +99,7 @@ export default function SupportPage({ navigate }: { navigate: (r: Route) => void
       {/* Support Channels Grid */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {/* WhatsApp Channel */}
-        <Card className="p-6 space-y-4 border-proof-500/30 bg-gradient-to-br from-proof-950/20 to-ink-950">
+        <Card className="p-6 space-y-4 border-proof-500/30 bg-ink-900">
           <div className="flex items-start justify-between">
             <div className="flex items-center gap-3">
               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-proof-500/40 bg-proof-500/20 text-proof-300">
@@ -179,7 +179,7 @@ export default function SupportPage({ navigate }: { navigate: (r: Route) => void
         </Card>
 
         {/* Email Channel */}
-        <Card className="p-6 space-y-4 border-line bg-gradient-to-br from-ink-900 to-ink-950">
+        <Card className="p-6 space-y-4 border-line bg-ink-900">
           <div className="flex items-start justify-between">
             <div className="flex items-center gap-3">
               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-line bg-ink-800 text-slate-300">

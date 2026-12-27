@@ -197,7 +197,7 @@ export function RecordingPlayer({
           ['Qty', String(recording.qty)]
         ].map(([label, value]) => (
           <div key={label} className="glass-soft p-3">
-            <div className="text-[10px] uppercase tracking-wider text-slate-500">{label}</div>
+            <div className="text-[10px] tracking-normal text-slate-500">{label}</div>
             <div className="mt-1 truncate font-mono text-xs font-semibold text-slate-200">
               {value}
             </div>
@@ -762,7 +762,7 @@ export default function VaultPage() {
                     <button
                       type="button"
                       onClick={() => setOrderSortDesc((d) => !d)}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-proof-300"
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold tracking-normal text-proof-300"
                     >
                       Cropped {orderSortDesc ? '↓' : '↑'}
                     </button>

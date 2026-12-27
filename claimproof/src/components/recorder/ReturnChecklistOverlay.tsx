@@ -155,7 +155,7 @@ export function ReturnChecklistOverlay({
 
       {/* ── Step-by-Step Checklist ── */}
       <div className="mt-4">
-        <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-400">
+        <div className="flex items-center justify-between text-xs font-semibold tracking-normal text-slate-400">
           <span>
             Unboxing Protocol ({completedCount}/{profile.steps.length} steps)
           </span>
@@ -175,7 +175,7 @@ export function ReturnChecklistOverlay({
                 key={step.id}
                 onClick={() => onToggleStep(step.id)}
                 className={cn(
-                  'group flex w-full items-start gap-3 rounded-xl border p-2.5 text-left transition-all',
+                  'group flex w-full items-start gap-3 rounded-xl border p-2.5 text-left transition-colors',
                   isDone
                     ? 'border-proof-500/40 bg-proof-500/10'
                     : 'border-line bg-ink-950/60 hover:border-line-bright'
@@ -216,7 +216,7 @@ export function ReturnChecklistOverlay({
       {/* ── Mandatory Condition Tagging ── */}
       <div className="mt-4 border-t border-line pt-3">
         <div className="flex items-center justify-between">
-          <div className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+          <div className="text-xs font-semibold tracking-normal text-slate-300">
             Mandatory Condition Outcome *
           </div>
           {selectedCondition && (
@@ -241,7 +241,7 @@ export function ReturnChecklistOverlay({
                 key={cond.value}
                 onClick={() => onSelectCondition(cond.value)}
                 className={cn(
-                  'flex flex-col items-center justify-center rounded-lg border p-2 text-center transition-all',
+                  'flex flex-col items-center justify-center rounded-lg border p-2 text-center transition-colors',
                   isSelected
                     ? cond.tone === 'success'
                       ? 'border-success-500 bg-success-500/20 text-success-300 ring-1 ring-success-500'

@@ -470,7 +470,7 @@ export function SmartLabelWorkbench() {
         }
       }}
       className={cn(
-        'inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider transition-colors',
+        'inline-flex items-center gap-1 text-[11px] font-semibold tracking-normal transition-colors',
         sortKey === key ? 'text-proof-300' : 'text-slate-500 hover:text-slate-300'
       )}
     >
@@ -686,7 +686,7 @@ export function SmartLabelWorkbench() {
                     <div className="font-display text-xl font-bold text-white mono-tabular">
                       {s.value}
                     </div>
-                    <div className="text-[10px] uppercase tracking-wider text-slate-500">
+                    <div className="text-[10px] tracking-normal text-slate-500">
                       {s.label}
                     </div>
                   </div>
@@ -708,7 +708,7 @@ export function SmartLabelWorkbench() {
                     type="button"
                     onClick={() => setOptions((o) => ({ ...o, preset: p.value }))}
                     className={cn(
-                      'flex flex-col items-center gap-2 rounded-xl border p-3 transition-all',
+                      'flex flex-col items-center gap-2 rounded-xl border p-3 transition-colors',
                       options.preset === p.value
                         ? 'border-proof-500/60 bg-proof-500/10 shadow-[0_10px_28px_-16px_color-mix(in_srgb,var(--cp-accentsolid)_45%,transparent)]'
                         : 'border-line bg-ink-850/60 hover:border-line-bright'

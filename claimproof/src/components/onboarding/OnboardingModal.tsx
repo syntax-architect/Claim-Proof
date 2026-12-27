@@ -298,19 +298,19 @@ export function OnboardingModal({ open, onClose, navigate }: OnboardingModalProp
         <div className="grid grid-cols-3 gap-1 bg-ink-900 px-6 py-2">
           <div
             className={cn(
-              'h-1.5 rounded-full transition-all duration-300',
+              'h-1.5 rounded-full transition-colors duration-300',
               step >= 1 ? 'bg-proof-500' : 'bg-ink-700'
             )}
           />
           <div
             className={cn(
-              'h-1.5 rounded-full transition-all duration-300',
+              'h-1.5 rounded-full transition-colors duration-300',
               step >= 2 ? 'bg-proof-500' : 'bg-ink-700'
             )}
           />
           <div
             className={cn(
-              'h-1.5 rounded-full transition-all duration-300',
+              'h-1.5 rounded-full transition-colors duration-300',
               step >= 3 ? 'bg-proof-500' : 'bg-ink-700'
             )}
           />

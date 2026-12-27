@@ -457,7 +457,7 @@ export function DisputeMessageStudio({
         </div>
         {isFeatureEnabled('grievanceEscalation') && (
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[10px] uppercase tracking-wider text-slate-400">
+            <span className="text-[10px] tracking-normal text-slate-400">
               {t('escalation.label')}:
             </span>
             {(['L1', 'L2', 'L3'] as EscalationLevel[]).map((lvl) => (

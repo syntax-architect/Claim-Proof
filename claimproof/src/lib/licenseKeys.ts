@@ -10,7 +10,7 @@ import { BRAND } from '../config/brand';
  *   3. Update ACTIVE_LICENSE_JWT_KID to the new KID and update Edge Function secrets.
  *   4. Only remove retired KIDs after all tokens signed with them have expired or been reissued. */
 
-export const ACTIVE_LICENSE_JWT_KID = 'cp-dev-1';
+export const ACTIVE_LICENSE_JWT_KID = 'saboot-prod-1';
 
 export const LICENSE_PUBLIC_KEYS: Readonly<Record<string, JsonWebKey>> = Object.freeze({
   'cp-dev-1': Object.freeze({
@@ -18,6 +18,12 @@ export const LICENSE_PUBLIC_KEYS: Readonly<Record<string, JsonWebKey>> = Object.
     crv: 'P-256',
     x: '-QTAa8SSqlW7XKMzlBBnXtFNWWIFvL98LO9rcUqocCU',
     y: 'xMz_FMuwRLHBZG9rF3VuNvH2XUPSf6EbgTPz4L9tA3Q'
+  }),
+  'saboot-prod-1': Object.freeze({
+    kty: 'EC',
+    crv: 'P-256',
+    x: 'aFh69HYAlulDzyePwSFRfAUMlSZ-6FmOpvFtKaex2Yg',
+    y: 'L-lvcl7yueCTS8jhDzyEPJHSDRo-k2Kn2WdZc9w-ZhU'
   })
 });
 

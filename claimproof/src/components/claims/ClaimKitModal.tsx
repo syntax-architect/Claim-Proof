@@ -297,7 +297,7 @@ export function ClaimKitModal({ claim, open, onClose, onSuccess }: ClaimKitModal
 
             {/* List of files packaged */}
             <div className="space-y-1.5 border-t border-success-500/20 pt-3">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-success-400">
+              <div className="text-[11px] font-semibold tracking-normal text-success-400">
                 Packaged Evidence Dossier:
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 font-mono text-xs text-slate-300">
@@ -387,7 +387,7 @@ export function ClaimKitModal({ claim, open, onClose, onSuccess }: ClaimKitModal
             {/* Target Video Size Preset */}
             <div className="space-y-2.5">
               <div className="flex items-center justify-between">
-                <label className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+                <label className="text-xs font-semibold tracking-normal text-slate-300">
                   {t('claimKit.options.targetSize')}
                 </label>
                 <Badge tone="mono">LOCAL-ONLY ON-DEVICE PROCESSING</Badge>
@@ -550,7 +550,7 @@ export function ClaimKitModal({ claim, open, onClose, onSuccess }: ClaimKitModal
 
             {/* Destination Mode: Local Vault Folder vs ZIP */}
             <div className="space-y-2.5">
-              <label className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+              <label className="text-xs font-semibold tracking-normal text-slate-300">
                 {t('claimKit.options.exportFormat')}
               </label>
 

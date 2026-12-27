@@ -216,11 +216,20 @@ export function Button({
 
 /* ── Badge / Kbd / StatusDot ─────────────────────────────────────────── */
 
-export type BadgeTone = 'neutral' | 'proof' | 'warn' | 'danger' | 'info' | 'outline' | 'mono';
+export type BadgeTone =
+  | 'neutral'
+  | 'proof'
+  | 'success'
+  | 'warn'
+  | 'danger'
+  | 'info'
+  | 'outline'
+  | 'mono';
 
 const BADGE_TONES: Record<BadgeTone, string> = {
   neutral: 'bg-ink-700/80 text-slate-300 border border-line',
   proof: 'bg-proof-500/15 text-proof-300 border border-proof-500/30',
+  success: 'bg-success-500/15 text-success-300 border border-success-500/30',
   warn: 'bg-warn-500/15 text-warn-300 border border-warn-500/30',
   danger: 'bg-danger-500/15 text-danger-300 border border-danger-500/30',
   info: 'bg-info-500/15 text-info-300 border border-info-500/30',
@@ -273,20 +282,22 @@ export function StatusDot({
   pulse = false,
   className
 }: {
-  tone?: 'proof' | 'warn' | 'danger' | 'info' | 'neutral';
+  tone?: 'proof' | 'success' | 'warn' | 'danger' | 'info' | 'neutral';
   pulse?: boolean;
   className?: string;
 }) {
   const color =
     tone === 'proof'
       ? 'bg-proof-400'
-      : tone === 'warn'
-        ? 'bg-warn-400'
-        : tone === 'danger'
-          ? 'bg-danger-400'
-          : tone === 'info'
-            ? 'bg-info-400'
-            : 'bg-slate-500';
+      : tone === 'success'
+        ? 'bg-success-400'
+        : tone === 'warn'
+          ? 'bg-warn-400'
+          : tone === 'danger'
+            ? 'bg-danger-400'
+            : tone === 'info'
+              ? 'bg-info-400'
+              : 'bg-slate-500';
   return (
     <span className={cn('relative inline-flex h-2 w-2 shrink-0', className)}>
       <span className={cn('absolute inset-0 rounded-full', color)} />
@@ -401,7 +412,7 @@ export function StatCard({
         <div className="relative mt-4 h-1.5 overflow-hidden rounded-full bg-ink-700">
           <div
             className={cn(
-              'h-full rounded-full bg-gradient-to-r transition-all duration-700',
+              'h-full rounded-full bg-gradient-to-r transition-colors duration-700',
               t.bar
             )}
             style={{ width: `${pct}%` }}
@@ -499,7 +510,7 @@ export function ProgressBar({
   return (
     <div className={cn('h-1.5 overflow-hidden rounded-full bg-ink-700', className)}>
       <div
-        className={cn('h-full rounded-full bg-gradient-to-r transition-all duration-500', bar)}
+        className={cn('h-full rounded-full bg-gradient-to-r transition-colors duration-500', bar)}
         style={{ width: `${pct}%` }}
       />
     </div>

@@ -237,7 +237,7 @@ export const hi: Record<I18nKey, string> = {
   'vault.kpiDispatchReturn': 'डिस्पैच / रिटर्न',
   'vault.kpiFlaggedReturns': 'फ़्लैग किए गए रिटर्न',
   'vault.kpiEvidenceOnDisk': 'डिस्क पर साक्ष्य',
-  'vault.searchRecPlaceholder': 'AWB / ऑर्डर / SKU / कूरियर खोजें — IndexedDB के माध्यम से तेज़ खोज…',
+  'vault.searchRecPlaceholder': 'AWB, ऑर्डर, SKU या कूरियर खोजें…',
   'vault.searchOrdersPlaceholder': 'लेबल मेमोरी खोजें (AWB / ऑर्डर / SKU / मार्केटप्लेस)…',
   'vault.filterPillAll': 'सभी',
   'vault.filterPillDispatch': 'डिस्पैच',

@@ -308,7 +308,7 @@ function CameraDiagnostic({ errorType, onRetry }: CameraDiagnosticProps) {
       {expanded && (
         <div className="mt-3 rounded-lg border border-line bg-ink-950/90 p-3.5 text-left">
           <p className="mb-2 text-xs leading-relaxed text-slate-300">{current.message}</p>
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+          <div className="text-[11px] font-semibold tracking-normal text-slate-400">
             {t('recorder.camera.stepsHeading')}
           </div>
           <ol className="mt-2 space-y-1.5 text-xs text-slate-300">
@@ -2097,7 +2097,7 @@ export function VideoRecorderStation({ className }: { className?: string }) {
         <div className="space-y-4 xl:col-span-2">
           <div
             className={cn(
-              'relative overflow-hidden rounded-2xl border-2 bg-ink-950 transition-all duration-300',
+              'relative overflow-hidden rounded-2xl border-2 bg-ink-950 transition-colors duration-300',
               stage === 'recording'
                 ? 'border-danger-500/70 shadow-[0_12px_44px_-18px_rgba(239,68,68,0.55)]'
                 : 'border-line'
@@ -2143,24 +2143,29 @@ export function VideoRecorderStation({ className }: { className?: string }) {
             {stage === 'idle' &&
               (mode === 'camera' ? (
                 /* Live camera: keep center frame completely clear so barcodes are visible & sharp */
-                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-between py-4">
+                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-between px-3 py-2.5 sm:py-4">
                   <div className="scanline absolute inset-x-8 h-px animate-scan-y rounded-full bg-proof-400/80 shadow-[0_0_14px_color-mix(in_srgb,var(--cp-accentsolid)_75%,transparent)]" />
-                  <div className="absolute left-5 top-12 h-8 w-8 border-l-2 border-t-2 border-proof-400/85" />
-                  <div className="absolute right-5 top-12 h-8 w-8 border-r-2 border-t-2 border-proof-400/85" />
-                  <div className="absolute bottom-12 left-5 h-8 w-8 border-b-2 border-l-2 border-proof-400/85" />
-                  <div className="absolute bottom-12 right-5 h-8 w-8 border-b-2 border-r-2 border-proof-400/85" />
+                  <div className="absolute left-4 top-11 h-6 w-6 border-l-2 border-t-2 border-proof-400/85 sm:left-5 sm:top-12 sm:h-8 sm:w-8" />
+                  <div className="absolute right-4 top-11 h-6 w-6 border-r-2 border-t-2 border-proof-400/85 sm:right-5 sm:top-12 sm:h-8 sm:w-8" />
+                  <div className="absolute bottom-11 left-4 h-6 w-6 border-b-2 border-l-2 border-proof-400/85 sm:bottom-12 sm:left-5 sm:h-8 sm:w-8" />
+                  <div className="absolute bottom-11 right-4 h-6 w-6 border-b-2 border-r-2 border-proof-400/85 sm:bottom-12 sm:right-5 sm:h-8 sm:w-8" />
 
-                  <div className="relative z-10 inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/65 px-3.5 py-1.5 text-[11px] font-semibold tracking-wider text-pure-white shadow-lg backdrop-blur-sm">
-                    <ScanLine className="h-3.5 w-3.5 animate-rec-pulse text-success-300" />
+                  <div className="relative z-10 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/75 px-3 py-1 text-[10px] font-semibold tracking-wider text-pure-white shadow-lg backdrop-blur-sm sm:gap-2 sm:px-3.5 sm:py-1.5 sm:text-[11px]">
+                    <ScanLine className="h-3 w-3 animate-rec-pulse text-success-300 sm:h-3.5 sm:w-3.5" />
                     <span>
-                      {returnMode ? 'RETURN UNBOXING · SCANNING' : 'LIVE CAMERA · WAITING FOR SCAN'}
+                      {returnMode ? 'RETURN UNBOXING' : 'READY · WAITING FOR SCAN'}
                     </span>
                   </div>
 
-                  <div className="relative z-10 rounded-full border border-white/10 bg-black/65 px-3.5 py-1 font-mono text-[11px] text-pure-white/90 shadow-lg backdrop-blur-sm">
-                    {returnMode
-                      ? 'Hold returned parcel barcode inside frame'
-                      : 'Hold AWB barcode inside frame — or type below & press Enter'}
+                  <div className="relative z-10 rounded-full border border-white/10 bg-black/75 px-3 py-1 text-center font-mono text-[10px] text-pure-white/90 shadow-lg backdrop-blur-sm sm:px-3.5 sm:text-[11px]">
+                    {returnMode ? (
+                      'Hold returned parcel barcode inside frame'
+                    ) : (
+                      <>
+                        Hold AWB barcode inside frame
+                        <span className="hidden sm:inline"> — or type below &amp; press Enter</span>
+                      </>
+                    )}
                   </div>
                 </div>
               ) : (
@@ -2250,28 +2255,47 @@ export function VideoRecorderStation({ className }: { className?: string }) {
               Writing evidence to the vault…
             </Card>
           ) : (
-            <Card className="p-4">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                <div className="glass-soft flex h-12 min-w-0 flex-1 items-center gap-3 px-4">
-                  <ScanLine className="h-4 w-4 shrink-0 text-proof-400" />
-                  <input
-                    ref={sinkRef}
-                    data-scansink="true"
-                    aria-label="Scan or type AWB barcode"
-                    placeholder="Scan / type AWB then Enter"
-                    className="min-w-0 flex-1 bg-transparent font-mono text-sm uppercase tracking-wider text-white placeholder:normal-case placeholder:tracking-normal placeholder:text-slate-600 focus:outline-none focus-visible:outline-none"
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        const value = (e.target as HTMLInputElement).value;
-                        if (value.trim()) {
-                          void handleScan(value);
-                          (e.target as HTMLInputElement).value = '';
+            <Card className="p-3 sm:p-4">
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:gap-3">
+                <div className="flex min-w-0 flex-1 items-center gap-2">
+                  <div className="glass-soft flex h-11 min-w-0 flex-1 items-center gap-2.5 px-3.5 sm:h-12 sm:gap-3 sm:px-4">
+                    <ScanLine className="h-4 w-4 shrink-0 text-success-400" />
+                    <input
+                      ref={sinkRef}
+                      data-scansink="true"
+                      aria-label="Scan or type AWB barcode"
+                      placeholder="Scan or type AWB number"
+                      className="h-full min-w-0 flex-1 bg-transparent font-mono text-sm tracking-normal text-white placeholder:normal-case placeholder:tracking-normal placeholder:text-slate-500 focus:outline-none focus-visible:outline-none"
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          const value = (e.target as HTMLInputElement).value;
+                          if (value.trim()) {
+                            void handleScan(value);
+                            (e.target as HTMLInputElement).value = '';
+                          }
                         }
+                      }}
+                    />
+                  </div>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    className="min-h-[44px] shrink-0 px-4 sm:hidden"
+                    onClick={() => {
+                      const el = sinkRef.current;
+                      const value = el?.value ?? '';
+                      if (value.trim()) {
+                        void handleScan(value);
+                        if (el) el.value = '';
+                      } else {
+                        el?.focus();
                       }
                     }}
-                  />
+                  >
+                    Start
+                  </Button>
                 </div>
-                <div className="flex items-center gap-1.5 text-xs text-slate-500">
+                <div className="hidden items-center gap-1.5 text-xs text-slate-500 sm:flex">
                   <Kbd>Enter</Kbd> confirms · <Kbd>Space</Kbd> stops · <Kbd>F2</Kbd> flags
                 </div>
               </div>
@@ -2280,13 +2304,13 @@ export function VideoRecorderStation({ className }: { className?: string }) {
 
           {/* Listener status & format info */}
           <div className="flex flex-wrap items-center gap-2">
-            <Badge tone="proof">
+            <Badge tone="success">
               <Usb className="h-3 w-3" /> USB Gun armed
             </Badge>
             <Badge
               tone={
                 scanner.status === 'running'
-                  ? 'proof'
+                  ? 'success'
                   : scanner.status === 'error'
                     ? 'danger'
                     : 'neutral'
@@ -2471,7 +2495,7 @@ export function VideoRecorderStation({ className }: { className?: string }) {
                 setReasonOpen(false);
                 void stopAndPersist();
               }}
-              className="glass-soft px-4 py-3 text-left text-sm font-medium text-slate-200 transition-all hover:border-danger-500/50 hover:bg-danger-500/10"
+              className="glass-soft px-4 py-3 text-left text-sm font-medium text-slate-200 transition-colors hover:border-danger-500/50 hover:bg-danger-500/10"
             >
               {reason}
             </button>

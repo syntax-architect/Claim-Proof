@@ -349,7 +349,7 @@ export function ClaimsLedgerTable({ claims, onRefresh, className }: ClaimsLedger
             aria-label="Claims Ledger Table"
           >
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-line bg-ink-950/60 uppercase tracking-wider text-[10px] font-semibold text-slate-400">
+              <thead className="border-b border-line bg-ink-950/60 tracking-normal text-[10px] font-semibold text-slate-400">
                 <tr>
                   <th scope="col" className="px-4 py-3">
                     AWB

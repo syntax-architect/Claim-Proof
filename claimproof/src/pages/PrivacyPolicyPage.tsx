@@ -29,10 +29,7 @@ export default function PrivacyPolicyPage({ navigate }: { navigate: (r: Route) =
       />
 
       {/* Hero Commitment Callout */}
-      <Card
-        glow
-        className="border-proof-500/40 bg-gradient-to-r from-proof-950/40 via-ink-900 to-ink-950 p-6"
-      >
+      <Card className="border-proof-500/30 bg-ink-900 p-6">
         <div className="flex items-start gap-4">
           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-proof-400/40 bg-proof-500/20 text-proof-300">
             <Lock className="h-6 w-6" />
@@ -71,7 +68,7 @@ export default function PrivacyPolicyPage({ navigate }: { navigate: (r: Route) =
 
         <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
           <div className="glass-soft rounded-xl p-4 space-y-2 border border-line">
-            <div className="text-xs font-semibold text-proof-300 uppercase tracking-wider">
+            <div className="text-xs font-semibold text-proof-300 tracking-normal">
               1. License Key
             </div>
             <div className="text-xs text-slate-300 leading-relaxed">
@@ -82,7 +79,7 @@ export default function PrivacyPolicyPage({ navigate }: { navigate: (r: Route) =
           </div>
 
           <div className="glass-soft rounded-xl p-4 space-y-2 border border-line">
-            <div className="text-xs font-semibold text-proof-300 uppercase tracking-wider">
+            <div className="text-xs font-semibold text-proof-300 tracking-normal">
               2. Email Address
             </div>
             <div className="text-xs text-slate-300 leading-relaxed">
@@ -93,7 +90,7 @@ export default function PrivacyPolicyPage({ navigate }: { navigate: (r: Route) =
           </div>
 
           <div className="glass-soft rounded-xl p-4 space-y-2 border border-line">
-            <div className="text-xs font-semibold text-proof-300 uppercase tracking-wider">
+            <div className="text-xs font-semibold text-proof-300 tracking-normal">
               3. Payment &amp; Transaction ID
             </div>
             <div className="text-xs text-slate-300 leading-relaxed">

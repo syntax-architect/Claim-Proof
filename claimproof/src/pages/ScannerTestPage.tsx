@@ -363,7 +363,7 @@ export default function ScannerTestPage({ navigate }: { navigate: (r: Route) => 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <div className="lg:col-span-2">
           <Card
-            className={`transition-all duration-300 p-6 ${
+            className={`transition-colors duration-300 p-6 ${
               lastScanState.status === 'good'
                 ? 'border-proof-500/60 bg-proof-950/40 shadow-lg shadow-proof-500/10'
                 : lastScanState.status === 'invalid'
@@ -394,7 +394,7 @@ export default function ScannerTestPage({ navigate }: { navigate: (r: Route) => 
                     </div>
                   )}
                   <div>
-                    <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                    <div className="text-xs font-semibold tracking-normal text-slate-400">
                       {lastScanState.status === 'good'
                         ? 'Good Scan Confirmed'
                         : lastScanState.status === 'invalid'
@@ -432,7 +432,7 @@ export default function ScannerTestPage({ navigate }: { navigate: (r: Route) => 
 
               {/* Main Code Display */}
               <div className="rounded-xl border border-line bg-ink-950/80 p-4">
-                <div className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
+                <div className="text-[11px] font-medium tracking-normal text-slate-500">
                   Scanned Barcode (Cleaned)
                 </div>
                 <div className="mt-1 flex items-baseline justify-between gap-4">

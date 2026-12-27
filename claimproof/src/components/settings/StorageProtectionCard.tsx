@@ -159,7 +159,7 @@ export function StorageProtectionCard({ compact = false }: { compact?: boolean }
             aria-label={t('storage.healthTitle')}
           >
             <div
-              className={`h-full rounded-full transition-all duration-300 ${barTone}`}
+              className={`h-full rounded-full transition-colors duration-300 ${barTone}`}
               style={{ width: `${Math.max(2, pct)}%` }}
             />
           </div>

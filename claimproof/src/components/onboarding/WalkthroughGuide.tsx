@@ -207,7 +207,7 @@ export function WalkthroughCoachmark({
                 <Icon className="h-4.5 w-4.5" />
               </div>
               <div>
-                <div className="font-mono text-[10px] font-semibold uppercase tracking-wider text-proof-300">
+                <div className="font-mono text-[10px] font-semibold tracking-normal text-proof-300">
                   {t('walkthrough.stepCounter', {
                     current: safeIndex + 1,
                     total: WALKTHROUGH_STEPS.length

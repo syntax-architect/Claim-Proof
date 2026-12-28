@@ -115,7 +115,7 @@ function sanitizePdfText(str: string): string {
       out += '[x]';
     } else if (ch === '₹') {
       out += 'Rs.';
-    } else if (code <= 127) {
+    } else if (code >= 0x20 && code <= 0x7e) {
       out += ch;
     } else {
       out += ' ';
@@ -179,6 +179,21 @@ export async function generateClaimSummaryPdf(input: ClaimSummaryPdfInput): Prom
     }
   }
 
+  function fitTextToWidth(
+    raw: string,
+    font: import('pdf-lib').PDFFont,
+    size: number,
+    maxW: number
+  ): string {
+    const safe = sanitizePdfText(raw);
+    if (font.widthOfTextAtSize(safe, size) <= maxW) return safe;
+    let out = safe;
+    while (out.length > 1 && font.widthOfTextAtSize(`${out}...`, size) > maxW) {
+      out = out.slice(0, -1);
+    }
+    return `${out}...`;
+  }
+
   function drawHeaderBanner(p: typeof page, isContinuation = false) {
     // Top Brand & Legal Banner
     p.drawRectangle({
@@ -197,7 +212,12 @@ export async function generateClaimSummaryPdf(input: ClaimSummaryPdfInput): Prom
       color: gold
     });
 
-    const pageCountText = sanitizePdfText(isContinuation ? '(Continued)' : `AWB: ${claim.awb}`);
+    const pageCountText = fitTextToWidth(
+      isContinuation ? '(Continued)' : `AWB: ${claim.awb}`,
+      helvBold,
+      10,
+      170
+    );
     p.drawText(pageCountText, {
       x: margin + contentW - helvBold.widthOfTextAtSize(pageCountText, 10) - 12,
       y: y - 22,
@@ -263,6 +283,10 @@ export async function generateClaimSummaryPdf(input: ClaimSummaryPdfInput): Prom
 
   const col1X = margin + 12;
   const col2X = margin + contentW / 2 + 10;
+  const col1ValX = col1X + 112;
+  const col2ValX = col2X + 110;
+  const col1ValMaxW = col2X - col1ValX - 10;
+  const col2ValMaxW = margin + contentW - col2ValX - 10;
   let textY = y - 18;
 
   // Row 1
@@ -273,7 +297,13 @@ export async function generateClaimSummaryPdf(input: ClaimSummaryPdfInput): Prom
     font: helvBold,
     color: slate
   });
-  page.drawText(claim.awb, { x: col1X + 115, y: textY, size: 9, font: mono, color: black });
+  page.drawText(fitTextToWidth(claim.awb, mono, 8.5, col1ValMaxW), {
+    x: col1ValX,
+    y: textY,
+    size: 8.5,
+    font: mono,
+    color: black
+  });
 
   page.drawText('Marketplace Platform:', {
     x: col2X,
@@ -282,8 +312,8 @@ export async function generateClaimSummaryPdf(input: ClaimSummaryPdfInput): Prom
     font: helvBold,
     color: slate
   });
-  page.drawText(claim.marketplace, {
-    x: col2X + 110,
+  page.drawText(fitTextToWidth(claim.marketplace, helvBold, 9, col2ValMaxW), {
+    x: col2ValX,
     y: textY,
     size: 9,
     font: helvBold,
@@ -300,10 +330,10 @@ export async function generateClaimSummaryPdf(input: ClaimSummaryPdfInput): Prom
     font: helvBold,
     color: slate
   });
-  page.drawText(claim.orderId || 'UNKNOWN', {
-    x: col1X + 115,
+  page.drawText(fitTextToWidth(claim.orderId || 'UNKNOWN', mono, 8.5, col1ValMaxW), {
+    x: col1ValX,
     y: textY,
-    size: 9,
+    size: 8.5,
     font: mono,
     color: black
   });
@@ -315,8 +345,8 @@ export async function generateClaimSummaryPdf(input: ClaimSummaryPdfInput): Prom
     font: helvBold,
     color: slate
   });
-  page.drawText(claim.courier || 'Standard', {
-    x: col2X + 110,
+  page.drawText(fitTextToWidth(claim.courier || 'Standard', helv, 9, col2ValMaxW), {
+    x: col2ValX,
     y: textY,
     size: 9,
     font: helv,
@@ -333,13 +363,16 @@ export async function generateClaimSummaryPdf(input: ClaimSummaryPdfInput): Prom
     font: helvBold,
     color: slate
   });
-  page.drawText(`${claim.sku || 'Item'} (Qty: ${claim.qty || 1})`, {
-    x: col1X + 115,
-    y: textY,
-    size: 9,
-    font: helvBold,
-    color: black
-  });
+  page.drawText(
+    fitTextToWidth(`${claim.sku || 'Item'} (Qty: ${claim.qty || 1})`, helvBold, 8.5, col1ValMaxW),
+    {
+      x: col1ValX,
+      y: textY,
+      size: 8.5,
+      font: helvBold,
+      color: black
+    }
+  );
 
   page.drawText('Dispute Finding Reason:', {
     x: col2X,
@@ -348,8 +381,8 @@ export async function generateClaimSummaryPdf(input: ClaimSummaryPdfInput): Prom
     font: helvBold,
     color: slate
   });
-  page.drawText(claim.flagReason, {
-    x: col2X + 110,
+  page.drawText(fitTextToWidth(claim.flagReason, helvBold, 9, col2ValMaxW), {
+    x: col2ValX,
     y: textY,
     size: 9,
     font: helvBold,
@@ -379,20 +412,30 @@ export async function generateClaimSummaryPdf(input: ClaimSummaryPdfInput): Prom
     borderWidth: 0.5
   });
 
-  const dispTitle = dispatchRec
-    ? `[VERIFIED] DISPATCH PACKING PROOF: Recorded ${formatIST(dispatchRec.startedAt)} (${dispatchRec.durationSec}s continuous uncut video)`
-    : '[NOT FOUND] DISPATCH PACKING PROOF: Not recorded or saved in Evidence Vault for this AWB.';
+  const dispTitle = fitTextToWidth(
+    dispatchRec
+      ? `[VERIFIED] DISPATCH PACKING PROOF: Recorded ${formatIST(dispatchRec.startedAt)} (${dispatchRec.durationSec}s continuous uncut video)`
+      : '[NOT FOUND] DISPATCH PACKING PROOF: Not recorded or saved in Evidence Vault for this AWB.',
+    helvBold,
+    8.2,
+    contentW - 20
+  );
   page.drawText(dispTitle, {
     x: margin + 10,
     y: y - 16,
-    size: 8.5,
+    size: 8.2,
     font: helvBold,
     color: dispatchRec ? green : red
   });
 
-  const dispSub = dispatchRec
-    ? `Barcode "${dispatchRec.awb}" verified before packaging. Indelible timestamp watermark burned across every frame.`
-    : 'No dispatch clip found in local vault matching this tracking number.';
+  const dispSub = fitTextToWidth(
+    dispatchRec
+      ? `Barcode "${dispatchRec.awb}" verified before packaging. Indelible timestamp watermark burned across every frame.`
+      : 'No dispatch clip found in local vault matching this tracking number.',
+    helv,
+    7.5,
+    contentW - 20
+  );
   page.drawText(dispSub, {
     x: margin + 10,
     y: y - 28,
@@ -414,20 +457,30 @@ export async function generateClaimSummaryPdf(input: ClaimSummaryPdfInput): Prom
     borderWidth: 0.5
   });
 
-  const retTitle = returnRec
-    ? `[VERIFIED] RETURN UNBOXING PROOF: Recorded ${formatIST(returnRec.startedAt)} (${returnRec.durationSec}s continuous uncut video)`
-    : `[FLAGGED] RETURN UNBOXING PROOF: Flagged at ${formatIST(claim.returnScanAt)} (metadata logged, unboxing clip not attached).`;
+  const retTitle = fitTextToWidth(
+    returnRec
+      ? `[VERIFIED] RETURN UNBOXING PROOF: Recorded ${formatIST(returnRec.startedAt)} (${returnRec.durationSec}s continuous uncut video)`
+      : `[FLAGGED] RETURN UNBOXING PROOF: Flagged at ${formatIST(claim.returnScanAt)} (metadata logged, unboxing clip not attached).`,
+    helvBold,
+    8.2,
+    contentW - 20
+  );
   page.drawText(retTitle, {
     x: margin + 10,
     y: y - 16,
-    size: 8.5,
+    size: 8.2,
     font: helvBold,
     color: returnRec ? goldDark : slate
   });
 
-  const retSub = returnRec
-    ? `Return condition marked "${claim.flagReason}". Uncut video matches dispatch serial & courier packaging.`
-    : 'Evidence dossier prepared using dispatch condition verification and return scanning metadata.';
+  const retSub = fitTextToWidth(
+    returnRec
+      ? `Return condition marked "${claim.flagReason}". Uncut video matches dispatch serial & courier packaging.`
+      : 'Evidence dossier prepared using dispatch condition verification and return scanning metadata.',
+    helv,
+    7.5,
+    contentW - 20
+  );
   page.drawText(retSub, {
     x: margin + 10,
     y: y - 28,
@@ -457,7 +510,7 @@ export async function generateClaimSummaryPdf(input: ClaimSummaryPdfInput): Prom
       const timeOffset =
         row.completedAtOffsetSec !== undefined ? ` [T+${row.completedAtOffsetSec}s]` : '';
 
-      page.drawText(`${icon}  ${row.title}${timeOffset}`, {
+      page.drawText(fitTextToWidth(`${icon}  ${row.title}${timeOffset}`, helv, 8.5, contentW - 92), {
         x: margin + 8,
         y,
         size: 8.5,
@@ -497,7 +550,7 @@ export async function generateClaimSummaryPdf(input: ClaimSummaryPdfInput): Prom
       borderColor: weightCmp.status === 'mismatch' || sealMatch === 'mismatch' ? red : goldDark,
       borderWidth: 0.6
     });
-    page.drawText(`WEIGHT CHECK: ${weightCmp.message}`, {
+    page.drawText(fitTextToWidth(`WEIGHT CHECK: ${weightCmp.message}`, helvBold, 8.2, contentW - 20), {
       x: margin + 10,
       y: y - 16,
       size: 8.2,
@@ -505,10 +558,15 @@ export async function generateClaimSummaryPdf(input: ClaimSummaryPdfInput): Prom
       color: weightCmp.status === 'mismatch' ? red : black
     });
     page.drawText(
-      `SECURITY SEAL: ${sealMatch.toUpperCase()} (Dispatch: ${dispatchRec?.sealId || '-'} | Return: ${returnRec?.sealId || '-'})` +
-        (dispatchRec?.itemScans?.length
-          ? `  |  Items Scanned: ${dispatchRec.itemScans.length}`
-          : ''),
+      fitTextToWidth(
+        `SECURITY SEAL: ${sealMatch.toUpperCase()} (Dispatch: ${dispatchRec?.sealId || '-'} | Return: ${returnRec?.sealId || '-'})` +
+          (dispatchRec?.itemScans?.length
+            ? `  |  Items Scanned: ${dispatchRec.itemScans.length}`
+            : ''),
+        helv,
+        7.8,
+        contentW - 20
+      ),
       {
         x: margin + 10,
         y: y - 31,
@@ -607,9 +665,18 @@ export async function generateClaimSummaryPdf(input: ClaimSummaryPdfInput): Prom
     : null;
 
   if (unicodeBlock) {
-    const drawW = contentW;
-    const drawH = (unicodeBlock.heightPx / unicodeBlock.widthPx) * drawW;
-    checkPageBreak(Math.min(drawH, pageH - margin * 2 - 80));
+    const maxPageBodyH = pageH - margin * 2 - 90;
+    let drawW = contentW;
+    let drawH = (unicodeBlock.heightPx / unicodeBlock.widthPx) * drawW;
+    if (y - drawH < margin + 40) {
+      checkPageBreak(Math.min(drawH, maxPageBodyH));
+    }
+    const availH = Math.max(80, y - (margin + 40));
+    if (drawH > availH) {
+      const scale = availH / drawH;
+      drawH = availH;
+      drawW = drawW * scale;
+    }
     const pngImg = await pdfDoc.embedPng(unicodeBlock.pngBytes);
     page.drawImage(pngImg, {
       x: margin,
@@ -619,7 +686,7 @@ export async function generateClaimSummaryPdf(input: ClaimSummaryPdfInput): Prom
     });
     y -= drawH + 12;
   } else {
-    const disputeLines = disputeText.split('\n');
+    const disputeLines = disputeText.split(/\r?\n/);
     for (const line of disputeLines) {
       checkPageBreak(14);
       if (!line.trim()) {

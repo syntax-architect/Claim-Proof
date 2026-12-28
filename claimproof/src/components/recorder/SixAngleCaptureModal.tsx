@@ -33,9 +33,12 @@ export function SixAngleCaptureModal({
   const previewsRef = useRef<Partial<Record<AngleSlotId, string>>>({});
   previewsRef.current = previews;
 
-  // Ensure all created object URLs are revoked when modal closes or unmounts
+  // Reset photos & revoke object URLs when modal closes; sync defaultAwb on open
   useEffect(() => {
-    if (open) return;
+    if (open) {
+      if (defaultAwb) setAwb(defaultAwb);
+      return;
+    }
     const current = previewsRef.current;
     Object.values(current).forEach((url) => {
       if (url) URL.revokeObjectURL(url);
@@ -43,7 +46,8 @@ export function SixAngleCaptureModal({
     if (Object.keys(current).length > 0) {
       setPreviews({});
     }
-  }, [open]);
+    setPhotos({});
+  }, [open, defaultAwb]);
 
   useEffect(() => {
     return () => {

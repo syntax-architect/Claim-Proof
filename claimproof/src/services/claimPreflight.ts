@@ -5,7 +5,10 @@
  * placeholders inside the dispute letter.
  */
 
-import { MARKETPLACE_LIMITS } from '../config/marketplaceLimits';
+import {
+  getMarketplaceVideoLimitConfig,
+  isMarketplaceVideoLimitVerified
+} from '../config/marketplaceLimits';
 import { formatIST } from '../lib/dateUtils';
 import { formatBytes } from '../lib/utils';
 import { compareParcelWeights } from './weighingScale';
@@ -113,11 +116,13 @@ export function runClaimPreflightAudit(input: ClaimPreflightInput): ClaimPreflig
   }
 
   // 4. File size vs marketplace limit (honors Rule 9 UNVERIFIED disclosure)
-  const mpLimit = MARKETPLACE_LIMITS[claim.marketplace] ?? MARKETPLACE_LIMITS.Unknown;
+  const mpLimit = getMarketplaceVideoLimitConfig(claim.marketplace);
   const maxBytes = mpLimit.maxVideoMB * 1024 * 1024;
   const largestClipBytes = Math.max(dispatchRec?.videoBytes ?? 0, returnRec?.videoBytes ?? 0);
-  const unverifiedSuffix =
-    mpLimit.lastVerified === 'UNVERIFIED' ? ' (UNVERIFIED limit — check your seller panel)' : '';
+  const isVerified = isMarketplaceVideoLimitVerified(claim.marketplace);
+  const unverifiedSuffix = !isVerified
+    ? ' (UNVERIFIED limit — check your seller panel)'
+    : '';
 
   if (largestClipBytes === 0) {
     checks.push({
@@ -139,7 +144,7 @@ export function runClaimPreflightAudit(input: ClaimPreflightInput): ClaimPreflig
       label: 'Video file size limit',
       status: 'warn',
       detail: `Largest clip is ${formatBytes(largestClipBytes)}, exceeding ${mpLimit.maxVideoMB} MB${unverifiedSuffix}.`,
-      nextStep: `Enable the ${claim.marketplace} target-size preset below before exporting.`
+      nextStep: `Select the ${claim.marketplace} preset below to export a smaller copy (keeps full length and timestamp; original stays untouched).`
     });
   }
 

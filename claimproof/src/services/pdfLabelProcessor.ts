@@ -238,16 +238,26 @@ export function chunksToText(chunks: TextChunk[]): string {
     .join('\n');
 }
 
-function contentBox(chunks: TextChunk[]): ExtractedLabel['contentBox'] {
+function contentBox(chunks: TextChunk[], pageH?: number): ExtractedLabel['contentBox'] {
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
   let maxY = -Infinity;
   for (const c of chunks) {
-    minX = Math.min(minX, c.x);
-    minY = Math.min(minY, c.y);
-    maxX = Math.max(maxX, c.x + c.w);
-    maxY = Math.max(maxY, c.y + c.h);
+    const useViewport =
+      pageH !== undefined &&
+      c.vx !== undefined &&
+      c.vy !== undefined &&
+      c.vw !== undefined &&
+      c.vh !== undefined;
+    const x = useViewport ? c.vx! : c.x;
+    const y = useViewport ? pageH - (c.vy! + c.vh!) : c.y;
+    const w = useViewport ? c.vw! : c.w;
+    const h = useViewport ? c.vh! : c.h;
+    minX = Math.min(minX, x);
+    minY = Math.min(minY, y);
+    maxX = Math.max(maxX, x + w);
+    maxY = Math.max(maxY, y + h);
   }
   if (!Number.isFinite(minX)) return { x: 0, y: 0, w: 288, h: 432 };
   return { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
@@ -516,7 +526,7 @@ export function labelFromChunks(
     color,
     qty,
     invoiceTotal,
-    contentBox: contentBox(chunks),
+    contentBox: contentBox(chunks, info.pageH),
     confidence: {
       awb: awbConf,
       orderId: orderConf,
@@ -762,6 +772,17 @@ async function buildOutput(
     }
   };
 
+  const embeddedPages = new Map<
+    string,
+    {
+      embedded: Awaited<ReturnType<OutDoc['embedPage']>>;
+      visW: number;
+      visH: number;
+      normRot: number;
+    }
+  >();
+  const emittedInvoices = new Set<string>();
+
   for (let i = 0; i < parsed.length; i++) {
     const p = parsed[i];
     onProgress?.(
@@ -771,16 +792,23 @@ async function buildOutput(
     );
     const srcDoc = sourceDocs.get(p.fileIndex);
     if (!srcDoc) continue;
-    const srcPage = srcDoc.getPage(p.pageIndex);
-    const rawRotation = srcPage.getRotation().angle;
-    const normRot = ((rawRotation % 360) + 360) % 360;
-    const rawSize = srcPage.getSize();
-    const visW = normRot === 90 || normRot === 270 ? rawSize.height : rawSize.width;
-    const visH = normRot === 90 || normRot === 270 ? rawSize.width : rawSize.height;
-    if (normRot !== 0) {
-      srcPage.setRotation(degrees(0));
+    const pageKey = `${p.fileIndex}:${p.pageIndex}`;
+    let pageInfo = embeddedPages.get(pageKey);
+    if (!pageInfo) {
+      const srcPage = srcDoc.getPage(p.pageIndex);
+      const rawRotation = srcPage.getRotation().angle;
+      const normRot = ((rawRotation % 360) + 360) % 360;
+      const rawSize = srcPage.getSize();
+      const visW = normRot === 90 || normRot === 270 ? rawSize.height : rawSize.width;
+      const visH = normRot === 90 || normRot === 270 ? rawSize.width : rawSize.height;
+      if (normRot !== 0) {
+        srcPage.setRotation(degrees(0));
+      }
+      const embedded = await outDoc.embedPage(srcPage);
+      pageInfo = { embedded, visW, visH, normRot };
+      embeddedPages.set(pageKey, pageInfo);
     }
-    const embedded = await outDoc.embedPage(srcPage);
+    const { embedded, visW, visH, normRot } = pageInfo;
 
     let outW: number;
     let outH: number;
@@ -809,26 +837,26 @@ async function buildOutput(
     const page = outDoc.addPage([outW, outH]);
     drawPageUpright(page, embedded, visW, visH, normRot, cropX, cropY);
 
-    /* SKU & spec injector — bold strip at the bottom margin. */
+    /* SKU & spec injector — bold strip inset cleanly inside any multi-qty border. */
     if (opts.stampSku) {
       const stripText = toWinAnsiSafe(
         `${p.label.sku || p.label.orderId} | Size: ${p.label.size || '-'} | Qty: ${p.label.qty} | ${ddMmm(now)}`
       );
       let fontSize = 11;
-      while (helvBold.widthOfTextAtSize(stripText, fontSize) > outW - 20 && fontSize > 7.5) {
+      while (helvBold.widthOfTextAtSize(stripText, fontSize) > outW - 28 && fontSize > 7.5) {
         fontSize -= 0.5;
       }
       page.drawRectangle({
-        x: 6,
-        y: 6,
-        width: outW - 12,
+        x: 8,
+        y: 8,
+        width: outW - 16,
         height: 19,
         color: rgb(1, 1, 1)
       });
       if (stripText) {
         page.drawText(stripText, {
-          x: 10,
-          y: 11,
+          x: 12,
+          y: 13,
           size: fontSize,
           font: helvBold,
           color: ink
@@ -836,7 +864,7 @@ async function buildOutput(
       }
     }
 
-    /* Multi-quantity guard — thick border + high-visibility badge. */
+    /* Multi-quantity guard — thick border + high-visibility badge inset cleanly. */
     if (opts.multiQtyGuard && p.label.qty > 1) {
       page.drawRectangle({
         x: 5,
@@ -847,29 +875,34 @@ async function buildOutput(
         borderWidth: 4
       });
       const badgeText = toWinAnsiSafe(`MULTI-QTY: ${p.label.qty} UNITS`);
-      const badgeWidth = helvBold.widthOfTextAtSize(badgeText, 9) + 10;
+      const badgeWidth = helvBold.widthOfTextAtSize(badgeText, 9) + 12;
+      const badgeX = outW - badgeWidth - 9;
       page.drawRectangle({
-        x: outW - badgeWidth - 4,
-        y: outH - 22,
+        x: badgeX,
+        y: outH - 25,
         width: badgeWidth,
         height: 17,
         color: guardRed
       });
       page.drawText(badgeText, {
-        x: outW - badgeWidth + 1,
-        y: outH - 17.5,
+        x: badgeX + 6,
+        y: outH - 20,
         size: 9,
         font: helvBold,
         color: rgb(1, 1, 1)
       });
     }
 
-    /* Optional invoice retention: append full original page (contains GST tax invoice). */
-    if (invoiceMode === 'keep_after') {
-      const invPage = outDoc.addPage([visW, visH]);
-      drawPageUpright(invPage, embedded, visW, visH, normRot, 0, 0);
-    } else if (invoiceMode === 'group_end') {
-      deferredInvoices.push({ embedded, pageW: visW, pageH: visH, normRot, awb: p.label.awb });
+    /* Optional invoice retention: append full original page once per source page. */
+    if (!emittedInvoices.has(pageKey)) {
+      if (invoiceMode === 'keep_after') {
+        emittedInvoices.add(pageKey);
+        const invPage = outDoc.addPage([visW, visH]);
+        drawPageUpright(invPage, embedded, visW, visH, normRot, 0, 0);
+      } else if (invoiceMode === 'group_end') {
+        emittedInvoices.add(pageKey);
+        deferredInvoices.push({ embedded, pageW: visW, pageH: visH, normRot, awb: p.label.awb });
+      }
     }
   }
 
@@ -1034,35 +1067,39 @@ function drawManifest(
   let currentCourier = '';
   for (const row of rows) {
     if (row.courier !== currentCourier) {
+      const isFirstGroup = currentCourier === '';
       currentCourier = row.courier;
-      ensure(46);
+      if (!isFirstGroup) {
+        y -= 10;
+      }
+      ensure(60);
       const totals = courierTotals.get(currentCourier) ?? { parcels: 0, units: 0 };
       const courierParcels = totals.parcels;
       const courierUnits = totals.units;
       page.drawRectangle({
         x: margin - 4,
-        y: y - 4,
+        y: y - 5,
         width: pageW - 2 * margin + 8,
         height: 20,
         color: zebra
       });
-      page.drawText(toWinAnsiSafe(`${currentCourier.toUpperCase()}`), {
+      page.drawText(truncateToWidth(currentCourier.toUpperCase(), helvBold, 10, 140), {
         x: colX[0],
-        y,
+        y: y + 1,
         size: 10,
         font: helvBold,
         color: accent
       });
       page.drawText(toWinAnsiSafe(`${courierParcels} parcels · ${courierUnits} units`), {
         x: colX[1],
-        y,
+        y: y + 1,
         size: 10,
         font: helvBold,
         color: ink
       });
-      y -= 22;
+      y -= 24;
     }
-    ensure(18);
+    ensure(20);
     page.drawText(truncateToWidth(row.sku, helv, 9, 170) || '(SKU)', {
       x: colX[1],
       y,
@@ -1079,10 +1116,10 @@ function drawManifest(
     });
     page.drawText(toWinAnsiSafe(String(row.units)), { x: colX[3], y, size: 9, font: helvBold, color: ink });
     page.drawText(toWinAnsiSafe(String(row.parcels)), { x: colX[4], y, size: 9, font: helv, color: ink });
-    y -= 16;
+    y -= 18;
   }
 
-  ensure(isFree ? 85 : 40);
+  ensure(isFree ? 102 : 44);
   page.drawLine({
     start: { x: margin, y: y - 2 },
     end: { x: pageW - margin, y: y - 2 },

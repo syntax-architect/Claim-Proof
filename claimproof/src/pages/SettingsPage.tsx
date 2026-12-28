@@ -406,8 +406,8 @@ export default function SettingsPage() {
 
         <Section
           icon={Sparkles}
-          title="Workspace View"
-          sub="Keep navigation focused on the core daily loop, or show every warehouse & analytics tool at once."
+          title={t('settings.workspace.title')}
+          sub={t('settings.workspace.sub')}
         >
           <div
             className="grid grid-cols-1 gap-3 sm:grid-cols-2"
@@ -417,7 +417,10 @@ export default function SettingsPage() {
               type="button"
               onClick={() => {
                 setWorkspaceMode('essentials');
-                toast.success('Workspace updated', 'Daily Essentials view active.');
+                toast.success(
+                  t('settings.workspace.updatedTitle'),
+                  t('settings.workspace.essentialsActive')
+                );
               }}
               className={cn(
                 'flex items-center justify-between rounded-xl border p-3.5 text-left transition-colors',
@@ -428,8 +431,8 @@ export default function SettingsPage() {
               data-testid="workspace-mode-essentials"
             >
               <div>
-                <div className="text-sm font-semibold">Daily Essentials</div>
-                <div className="text-[11px] text-slate-400">Core 3-step loop + collapsible tools</div>
+                <div className="text-sm font-semibold">{t('settings.workspace.essentialsTitle')}</div>
+                <div className="text-[11px] text-slate-400">{t('settings.workspace.essentialsSub')}</div>
               </div>
               {workspaceMode === 'essentials' && <StatusDot tone="proof" />}
             </button>
@@ -437,7 +440,10 @@ export default function SettingsPage() {
               type="button"
               onClick={() => {
                 setWorkspaceMode('full');
-                toast.success('Workspace updated', 'Full Workspace view active.');
+                toast.success(
+                  t('settings.workspace.updatedTitle'),
+                  t('settings.workspace.fullActive')
+                );
               }}
               className={cn(
                 'flex items-center justify-between rounded-xl border p-3.5 text-left transition-colors',
@@ -448,8 +454,8 @@ export default function SettingsPage() {
               data-testid="workspace-mode-full"
             >
               <div>
-                <div className="text-sm font-semibold">Full Workspace</div>
-                <div className="text-[11px] text-slate-400">Show all pages &amp; warehouse tools</div>
+                <div className="text-sm font-semibold">{t('settings.workspace.fullTitle')}</div>
+                <div className="text-[11px] text-slate-400">{t('settings.workspace.fullSub')}</div>
               </div>
               {workspaceMode === 'full' && <StatusDot tone="proof" />}
             </button>
@@ -789,7 +795,10 @@ export default function SettingsPage() {
                   max="200"
                   value={targetSizeMB}
                   onChange={(e) => {
-                    const val = Math.max(1, Number(e.target.value) || 25);
+                    const val = Math.max(
+                      1,
+                      Number(e.target.value) || RECORDER_CONFIG.defaultTargetSizeMB
+                    );
                     setTargetSizeMB(val);
                     void setSetting('target_video_size_mb', val);
                   }}

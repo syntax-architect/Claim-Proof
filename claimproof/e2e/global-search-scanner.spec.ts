@@ -26,7 +26,9 @@ test.describe('Global Unified Evidence Search & Barcode Scanner E2E', () => {
 
     // Seed test recording & claim into Dexie
     await page.evaluate(async () => {
-      const db = (window as any).__db || (await import('../src/db/schema')).db;
+      const db =
+        (window as unknown as { __db?: typeof import('../src/db/schema').db }).__db ||
+        (await import('../src/db/schema')).db;
       await db.recordings.add({
         awb: 'AWB9988776655',
         orderId: 'ORD-TEST-1001',
@@ -93,7 +95,9 @@ test.describe('Global Unified Evidence Search & Barcode Scanner E2E', () => {
 
     // Seed parcel into Dexie
     await page.evaluate(async () => {
-      const db = (window as any).__db || (await import('../src/db/schema')).db;
+      const db =
+        (window as unknown as { __db?: typeof import('../src/db/schema').db }).__db ||
+        (await import('../src/db/schema')).db;
       await db.recordings.add({
         awb: 'SCANNER-GUN-AWB-42',
         orderId: 'ORD-GUN-42',
@@ -133,7 +137,9 @@ test.describe('Global Unified Evidence Search & Barcode Scanner E2E', () => {
 
     // Seed missing disk file recording & return-only recording
     await page.evaluate(async () => {
-      const db = (window as any).__db || (await import('../src/db/schema')).db;
+      const db =
+        (window as unknown as { __db?: typeof import('../src/db/schema').db }).__db ||
+        (await import('../src/db/schema')).db;
       // Missing file (file not on disk or vault disconnected)
       await db.recordings.add({
         awb: 'AWB-MOVED-FILE-99',
@@ -202,7 +208,9 @@ test.describe('Global Unified Evidence Search & Barcode Scanner E2E', () => {
 
     // Seed 15 items with matching SKU
     await page.evaluate(async () => {
-      const db = (window as any).__db || (await import('../src/db/schema')).db;
+      const db =
+        (window as unknown as { __db?: typeof import('../src/db/schema').db }).__db ||
+        (await import('../src/db/schema')).db;
       const batch = [];
       for (let i = 1; i <= 15; i++) {
         batch.push({

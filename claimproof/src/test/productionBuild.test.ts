@@ -1,21 +1,36 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll } from 'vitest';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 
 const appDir = join(import.meta.dirname, '..', '..');
 const distDir = join(appDir, 'dist');
 
-describe('Production build verification', () => {
-  it('proves production builds contain no activateDemoPlan or un-gated demo license buttons', () => {
-    if (!existsSync(distDir)) {
-      execSync('npx vite build', {
-        cwd: appDir,
-        stdio: 'pipe',
-        env: { ...process.env, NODE_ENV: 'production' }
-      });
+function ensureCompleteDistBuild() {
+  const swPath = join(distDir, 'sw.js');
+  const assetsDir = join(distDir, 'assets');
+  if (existsSync(distDir) && existsSync(swPath) && existsSync(assetsDir)) {
+    return;
+  }
+  const viteBin = join(appDir, 'node_modules', 'vite', 'bin', 'vite.js');
+  execFileSync(process.execPath, [viteBin, 'build'], {
+    cwd: appDir,
+    stdio: 'pipe',
+    env: {
+      ...process.env,
+      NODE_ENV: 'production',
+      VITE_SABOOT_VPA: process.env.VITE_SABOOT_VPA || 'sabootci@okaxis',
+      VITE_SUPPORT_WHATSAPP_NUMBER: process.env.VITE_SUPPORT_WHATSAPP_NUMBER || '919900112233'
     }
+  });
+}
 
+describe('Production build verification', () => {
+  beforeAll(() => {
+    ensureCompleteDistBuild();
+  }, 180000);
+
+  it('proves production builds contain no activateDemoPlan or un-gated demo license buttons', () => {
     expect(existsSync(distDir)).toBe(true);
 
     const matches: string[] = [];

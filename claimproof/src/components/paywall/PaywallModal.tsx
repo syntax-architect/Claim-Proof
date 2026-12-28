@@ -22,7 +22,7 @@ import {
   Warehouse,
   type LucideIcon
 } from 'lucide-react';
-import { useEffect, useState, type JSX } from 'react';
+import { useEffect, useRef, useState, type JSX } from 'react';
 import { usePaywall } from '../../providers/PaywallProvider';
 import { useOfflineAction } from '../../providers/OfflineActionProvider';
 import {
@@ -86,8 +86,18 @@ export function PaywallModal(): JSX.Element {
   const [accountSession, setAccountSession] = useState<Session | null>(null);
   const [showSignInPrompt, setShowSignInPrompt] = useState(false);
   const [checkoutBusy, setCheckoutBusy] = useState(false);
+  const checkoutTimerRef = useRef<number | null>(null);
   const [paymentStatus, setPaymentStatus] = useState<PaymentStatusState | null>(null);
   const authConfigured = isAccountAuthConfigured();
+
+  const clearCheckoutTimer = () => {
+    if (checkoutTimerRef.current !== null) {
+      window.clearTimeout(checkoutTimerRef.current);
+      checkoutTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => clearCheckoutTimer, []);
 
   // A module can request a specific plan when raising the paywall,
   // but never pre-select a plan already owned or outranked by the active license.
@@ -114,6 +124,7 @@ export function PaywallModal(): JSX.Element {
       setMovePrompt(null);
       setShowSignInPrompt(false);
       setCheckoutBusy(false);
+      clearCheckoutTimer();
     }
   }, [ctx.open]);
 
@@ -178,7 +189,11 @@ export function PaywallModal(): JSX.Element {
         'Razorpay checkout opened',
         'Complete payment in the new tab. Return here to auto-activate or paste your offline license key.'
       );
-      window.setTimeout(() => setCheckoutBusy(false), 2500);
+      clearCheckoutTimer();
+      checkoutTimerRef.current = window.setTimeout(() => {
+        checkoutTimerRef.current = null;
+        setCheckoutBusy(false);
+      }, 2500);
     };
 
     guardOnlineAction(
@@ -571,11 +586,12 @@ export function PaywallModal(): JSX.Element {
           ) : (
             <a
               href={whatsappUrl}
-              target="_blank"
-              rel="noopener noreferrer"
+              target={whatsappUrl.startsWith('https://') ? '_blank' : undefined}
+              rel={whatsappUrl.startsWith('https://') ? 'noopener noreferrer' : undefined}
               onClick={(e) => {
                 if (whatsappUrl.startsWith('https://')) {
-                  const allowed = guardOnlineAction(
+                  e.preventDefault();
+                  guardOnlineAction(
                     {
                       actionLabel: `Open checkout support for ${selectedPlan.name}`,
                       showOfflineKeyHint: true,
@@ -590,10 +606,7 @@ export function PaywallModal(): JSX.Element {
                       window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
                     }
                   );
-                  if (!allowed) {
-                    e.preventDefault();
-                    return;
-                  }
+                  return;
                 }
                 void trackEvent('purchase_started', { plan: selected, interval, channel: 'whatsapp' });
               }}

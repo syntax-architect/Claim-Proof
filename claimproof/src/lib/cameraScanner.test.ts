@@ -143,4 +143,124 @@ describe('Camera Barcode Scanner', () => {
     delete (window as any).BarcodeDetector;
     handle.stop();
   });
+
+  describe('continuous presence detection (re-arm after out-of-view gap)', () => {
+    let rafCallback: FrameRequestCallback | null = null;
+    let rafId = 0;
+
+    async function flushAsync() {
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    }
+
+    async function tickFrame(tMs: number) {
+      vi.setSystemTime(tMs);
+      const cb = rafCallback;
+      rafCallback = null;
+      if (cb) {
+        cb(tMs);
+        await flushAsync();
+      }
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.setSystemTime(1_000_000);
+      rafCallback = null;
+      rafId = 0;
+      vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+        rafCallback = cb;
+        return ++rafId;
+      });
+      vi.stubGlobal('cancelAnimationFrame', () => {
+        rafCallback = null;
+      });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    });
+
+    it('(a) reports the same code continuously seen for 30s only once', async () => {
+      const detectMock = vi.fn().mockResolvedValue([{ rawValue: 'AWB111111' }]);
+      (window as any).BarcodeDetector = class {
+        static getSupportedFormats = vi.fn().mockResolvedValue(['code_128']);
+        detect = detectMock;
+      };
+
+      const onDetect = vi.fn();
+      const handle = await startCameraScanner(videoEl, onDetect);
+
+      const start = 1_000_000;
+      // Step every 500ms for 30 full seconds with the same barcode always in view
+      for (let elapsed = 500; elapsed <= 30_000; elapsed += 500) {
+        await tickFrame(start + elapsed);
+      }
+
+      expect(onDetect).toHaveBeenCalledTimes(1);
+      expect(onDetect).toHaveBeenCalledWith('AWB111111');
+      handle.stop();
+    });
+
+    it('(b) reports the same code twice when it is gone for 4s and then returns', async () => {
+      let currentCode: string | null = 'AWB222222';
+      const detectMock = vi.fn().mockImplementation(async () =>
+        currentCode ? [{ rawValue: currentCode }] : []
+      );
+      (window as any).BarcodeDetector = class {
+        static getSupportedFormats = vi.fn().mockResolvedValue(['code_128']);
+        detect = detectMock;
+      };
+
+      const onDetect = vi.fn();
+      const handle = await startCameraScanner(videoEl, onDetect);
+
+      const start = 1_000_000;
+      // Seen continuously for 2 seconds
+      await tickFrame(start + 500);
+      await tickFrame(start + 1_000);
+      await tickFrame(start + 2_000);
+      expect(onDetect).toHaveBeenCalledTimes(1);
+
+      // Gone from view for 4 seconds
+      currentCode = null;
+      await tickFrame(start + 3_000);
+      await tickFrame(start + 5_000);
+
+      // Returns at +6_000 (4s after last seen at +2_000)
+      currentCode = 'AWB222222';
+      await tickFrame(start + 6_000);
+
+      expect(onDetect).toHaveBeenCalledTimes(2);
+      expect(onDetect).toHaveBeenNthCalledWith(1, 'AWB222222');
+      expect(onDetect).toHaveBeenNthCalledWith(2, 'AWB222222');
+      handle.stop();
+    });
+
+    it('(c) detects a different code immediately without waiting for the gap', async () => {
+      let currentCode = 'AWB333333';
+      const detectMock = vi.fn().mockImplementation(async () => [{ rawValue: currentCode }]);
+      (window as any).BarcodeDetector = class {
+        static getSupportedFormats = vi.fn().mockResolvedValue(['code_128']);
+        detect = detectMock;
+      };
+
+      const onDetect = vi.fn();
+      const handle = await startCameraScanner(videoEl, onDetect);
+
+      const start = 1_000_000;
+      await tickFrame(start + 500);
+      expect(onDetect).toHaveBeenCalledTimes(1);
+      expect(onDetect).toHaveBeenLastCalledWith('AWB333333');
+
+      // Different barcode appears just 200ms later
+      currentCode = 'AWB444444';
+      await tickFrame(start + 700);
+      expect(onDetect).toHaveBeenCalledTimes(2);
+      expect(onDetect).toHaveBeenLastCalledWith('AWB444444');
+      handle.stop();
+    });
+  });
 });

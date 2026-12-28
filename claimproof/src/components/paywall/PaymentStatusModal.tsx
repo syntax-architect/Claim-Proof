@@ -56,8 +56,14 @@ const VALID_PLAN_IDS: ReadonlySet<string> = new Set(['starter', 'claimradar', 'w
  * user-friendly status modal guiding offline key paste or account auto-activation.
  */
 export function parsePaymentReturnParams(search?: string): ParsedPaymentReturn | null {
-  const raw =
-    search ?? (typeof window !== 'undefined' ? window.location.search : '');
+  let raw = search ?? '';
+  if (search === undefined && typeof window !== 'undefined') {
+    if (window.location.search && window.location.search.length > 1) {
+      raw = window.location.search;
+    } else if (window.location.hash.includes('?')) {
+      raw = window.location.hash.slice(window.location.hash.indexOf('?'));
+    }
+  }
   if (!raw || raw.length < 2) return null;
 
   const params = new URLSearchParams(raw);
@@ -125,8 +131,26 @@ export function clearPaymentReturnParams(): void {
       changed = true;
     }
   }
+  let hash = url.hash;
+  const hashQIdx = hash.indexOf('?');
+  if (hashQIdx !== -1) {
+    const hashPath = hash.slice(0, hashQIdx);
+    const hashParams = new URLSearchParams(hash.slice(hashQIdx + 1));
+    let hashChanged = false;
+    for (const key of keysToRemove) {
+      if (hashParams.has(key)) {
+        hashParams.delete(key);
+        hashChanged = true;
+      }
+    }
+    if (hashChanged) {
+      const qs = hashParams.toString();
+      hash = qs ? `${hashPath}?${qs}` : hashPath;
+      changed = true;
+    }
+  }
   if (changed) {
-    const clean = `${url.pathname}${url.search}${url.hash}`;
+    const clean = `${url.pathname}${url.search}${hash}`;
     window.history.replaceState(null, '', clean);
   }
 }
@@ -228,7 +252,7 @@ export function PaymentStatusModal({
               className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-line-bright bg-ink-850 px-3 text-xs font-semibold text-slate-200 transition-colors hover:border-proof-500/40 hover:text-white"
             >
               <Mail className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{t('payment.contactSupport')}</span>
+              <span>{t('payment.contactSupport', { supportEmail: BRAND.supportEmail })}</span>
             </a>
           )}
           {state.onViewPlans && (state.kind === 'payment_cancelled' || state.kind === 'payment_failed') && (
@@ -326,13 +350,13 @@ export function PaymentStatusModal({
 
         {state.kind === 'payment_pending' && (
           <p className="rounded-xl border border-warn-500/35 bg-warn-500/10 p-4 text-xs leading-relaxed text-warn-200">
-            {t('payment.pendingBody')}
+            {t('payment.pendingBody', { supportEmail: BRAND.supportEmail })}
           </p>
         )}
 
         {state.kind === 'payment_failed' && (
           <div className="space-y-2 rounded-xl border border-danger-500/35 bg-danger-500/10 p-4 text-xs leading-relaxed text-danger-200">
-            <p>{t('payment.failedBody')}</p>
+            <p>{t('payment.failedBody', { supportEmail: BRAND.supportEmail })}</p>
             {state.errorDetail && (
               <p className="border-t border-danger-500/25 pt-2 font-mono text-[11px] text-danger-300">
                 {state.errorDetail}

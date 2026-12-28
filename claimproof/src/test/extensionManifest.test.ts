@@ -65,8 +65,17 @@ describe('Chrome Extension MV3 Specification & Build Verification', () => {
   });
 
   it('build_extension script produces valid Chrome Web Store ZIP package', () => {
-    // Run build script
-    execSync('node scripts/build_extension.mjs', { cwd: ROOT_DIR, stdio: 'pipe' });
+    // Run build script with NODE_ENV=production and fallback test checkout env vars so CI/local runs without .env.production produce a true production bundle
+    execSync('node scripts/build_extension.mjs', {
+      cwd: ROOT_DIR,
+      stdio: 'pipe',
+      env: {
+        ...process.env,
+        NODE_ENV: 'production',
+        VITE_SABOOT_VPA: process.env.VITE_SABOOT_VPA || 'sabootci@okaxis',
+        VITE_SUPPORT_WHATSAPP_NUMBER: process.env.VITE_SUPPORT_WHATSAPP_NUMBER || '919900112233'
+      }
+    });
 
     expect(existsSync(ZIP_PATH)).toBe(true);
     const zipBytes = readFileSync(ZIP_PATH);

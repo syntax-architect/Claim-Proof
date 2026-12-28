@@ -3508,6 +3508,30 @@
       "domain": "recorder"
     },
     {
+      "key": "recorder.returnTrial.oneLeft",
+      "en": "1 free return left",
+      "hi": "1 निःशुल्क रिटर्न शेष",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "recorder"
+    },
+    {
+      "key": "recorder.returnTrial.usedTitle",
+      "en": "Free return trial used",
+      "hi": "निःशुल्क रिटर्न ट्रायल पूरा हुआ",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "recorder"
+    },
+    {
+      "key": "recorder.returnTrial.usedBody",
+      "en": "You have used your 1 free Return Unboxing video. Upgrade to ClaimRadar Pro for unlimited return videos and Claim Kits.",
+      "hi": "आपने अपना 1 निःशुल्क रिटर्न अनबॉक्सिंग वीडियो उपयोग कर लिया है। असीमित रिटर्न वीडियो और क्लेम किट के लिए ClaimRadar Pro में अपग्रेड करें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "recorder"
+    },
+    {
       "key": "recorder.pip.failed",
       "en": "Could not open the second camera. Check that no other app is using it and retry.",
       "hi": "दूसरा कैमरा नहीं खुल सका। जाँचें कि कोई अन्य ऐप इसका उपयोग तो नहीं कर रहा।",
@@ -7317,8 +7341,8 @@
     },
     {
       "key": "payment.pendingBody",
-      "en": "UPI and bank payments sometimes take a few minutes to settle. Once confirmed, your signed offline license key will be emailed to you. If money was deducted, contact support@saboot.in with your payment reference.",
-      "hi": "UPI या बैंक भुगतान को पुष्टि होने में कुछ मिनट लग सकते हैं। पुष्टि होते ही आपकी ऑफ़लाइन लाइसेंस की ईमेल पर भेजी जाएगी। यदि पैसा कट गया है तो support@saboot.in पर लिखें।",
+      "en": "UPI and bank payments sometimes take a few minutes to settle. Once confirmed, your signed offline license key will be emailed to you. If money was deducted, contact {supportEmail} with your payment reference.",
+      "hi": "UPI या बैंक भुगतान को पुष्टि होने में कुछ मिनट लग सकते हैं। पुष्टि होते ही आपकी ऑफ़लाइन लाइसेंस की ईमेल पर भेजी जाएगी। यदि पैसा कट गया है तो {supportEmail} पर लिखें।",
       "status": "needs-review",
       "reviewedBy": null,
       "domain": "payment"
@@ -7341,8 +7365,8 @@
     },
     {
       "key": "payment.failedBody",
-      "en": "Your payment did not go through or was interrupted. Check your UPI app, card limit, or internet connection and try again. If money was deducted, it usually reverses in 5–7 business days or write to support@saboot.in.",
-      "hi": "भुगतान रुक गया या पूरा नहीं हो सका। अपना UPI ऐप, कार्ड लिमिट या इंटरनेट जांचकर फिर प्रयास करें। राशि कटने पर आम तौर पर 5–7 कार्य दिवस में वापस आ जाती है।",
+      "en": "Your payment did not go through or was interrupted. Check your UPI app, card limit, or internet connection and try again. If money was deducted, it usually reverses in 5–7 business days or write to {supportEmail}.",
+      "hi": "भुगतान रुक गया या पूरा नहीं हो सका। अपना UPI ऐप, कार्ड लिमिट या इंटरनेट जांचकर फिर प्रयास करें। राशि कटने पर आम तौर पर 5–7 कार्य दिवस में वापस आ जाती है या {supportEmail} पर लिखें।",
       "status": "needs-review",
       "reviewedBy": null,
       "domain": "payment"
@@ -7405,8 +7429,8 @@
     },
     {
       "key": "payment.contactSupport",
-      "en": "Email support@saboot.in",
-      "hi": "support@saboot.in पर ईमेल करें",
+      "en": "Email {supportEmail}",
+      "hi": "{supportEmail} पर ईमेल करें",
       "status": "needs-review",
       "reviewedBy": null,
       "domain": "payment"
@@ -7954,6 +7978,102 @@
       "status": "needs-review",
       "reviewedBy": null,
       "domain": "settings"
+    },
+    {
+      "key": "claims.evidence.fileOnDiskHint",
+      "en": "Recording metadata found, but video file is stored in your local Vault folder. Reconnect your Vault folder in Settings to replay.",
+      "hi": "रिकॉर्डिंग का मेटाडेटा मिल गया है, लेकिन वीडियो फ़ाइल आपके लोकल वॉल्ट फ़ोल्डर में सेव है। वीडियो देखने के लिए सेटिंग्स में जाकर वॉल्ट फ़ोल्डर दोबारा जोड़ें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "claims"
+    },
+    {
+      "key": "settings.workspace.title",
+      "en": "Workspace View",
+      "hi": "वर्कस्पेस व्यू",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.workspace.sub",
+      "en": "Keep navigation focused on the core daily loop, or show every warehouse & analytics tool at once.",
+      "hi": "नेविगेशन को केवल दैनिक 3-स्टेप काम पर केंद्रित रखें, या सभी वेयरहाउस और एनालिटिक्स टूल्स एक साथ दिखाएँ।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.workspace.essentialsTitle",
+      "en": "Daily Essentials",
+      "hi": "डेली एसेंशियल्स",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.workspace.essentialsSub",
+      "en": "Core 3-step loop + collapsible tools",
+      "hi": "मुख्य 3-स्टेप लूप + सिमटे हुए टूल्स",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.workspace.fullTitle",
+      "en": "Full Workspace",
+      "hi": "पूरा वर्कस्पेस",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.workspace.fullSub",
+      "en": "Show all pages & warehouse tools",
+      "hi": "सभी पेज और वेयरहाउस टूल्स दिखाएँ",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.workspace.updatedTitle",
+      "en": "Workspace updated",
+      "hi": "वर्कस्पेस अपडेट हो गया",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.workspace.essentialsActive",
+      "en": "Daily Essentials view active.",
+      "hi": "डेली एसेंशियल्स व्यू चालू हो गया।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "settings.workspace.fullActive",
+      "en": "Full Workspace view active.",
+      "hi": "पूरा वर्कस्पेस व्यू चालू हो गया।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "settings"
+    },
+    {
+      "key": "sw.updateTitle",
+      "en": "New version ready",
+      "hi": "नया वर्ज़न तैयार है",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "shell"
+    },
+    {
+      "key": "sw.updateMessage",
+      "en": "A newer version of SABOOT is available. Refresh this tab after finishing your current recording to load it.",
+      "hi": "SABOOT का नया वर्ज़न उपलब्ध है। अपनी मौजूदा रिकॉर्डिंग पूरी करने के बाद यह टैब रीफ़्रेश करें।",
+      "status": "needs-review",
+      "reviewedBy": null,
+      "domain": "shell"
     }
   ]
 }

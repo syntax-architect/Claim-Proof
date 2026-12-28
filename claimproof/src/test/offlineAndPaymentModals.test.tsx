@@ -125,6 +125,22 @@ describe('PaymentStatusModal & URL Return Param Parsing', () => {
     expect(parsePaymentReturnParams('?foo=bar')).toBeNull();
   });
 
+  it('parses and strips payment return params from hash URLs', () => {
+    window.history.replaceState(
+      null,
+      '',
+      '/#/pricing?payment=success&razorpay_payment_id=pay_HASH1&keep=2'
+    );
+    expect(parsePaymentReturnParams()).toEqual({
+      kind: 'return_success',
+      paymentId: 'pay_HASH1',
+      plan: undefined
+    });
+    clearPaymentReturnParams();
+    expect(window.location.hash).toBe('#/pricing?keep=2');
+    window.history.replaceState(null, '', '/');
+  });
+
   it('strips payment query params cleanly from browser history', () => {
     window.history.replaceState(null, '', '/?payment=success&razorpay_payment_id=pay_123&keep=1#/pricing');
     clearPaymentReturnParams();

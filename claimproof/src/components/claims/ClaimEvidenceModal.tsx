@@ -67,6 +67,11 @@ function EvidenceColumn({
             playsInline
             className="aspect-video w-full bg-black"
           />
+        ) : side.rec ? (
+          <div className="flex h-56 flex-col items-center justify-center gap-2 border border-dashed border-line-bright px-6 text-center text-xs text-slate-500">
+            <Video className="h-6 w-6" />
+            {t('claims.evidence.fileOnDiskHint')}
+          </div>
         ) : (
           <div className="flex h-56 flex-col items-center justify-center gap-2 border border-dashed border-line-bright px-6 text-center text-xs text-slate-500">
             <Video className="h-6 w-6" />

@@ -7,6 +7,7 @@ export default tseslint.config(
   {
     ignores: [
       'dist/**',
+      'dist-extension/**',
       'node_modules/**',
       'samples/**',
       'scripts/**',
@@ -17,6 +18,14 @@ export default tseslint.config(
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
+  {
+    files: ['extension/**/*.js'],
+    languageOptions: {
+      globals: {
+        chrome: 'readonly'
+      }
+    }
+  },
   {
     files: ['src/**/*.{ts,tsx}'],
     languageOptions: {

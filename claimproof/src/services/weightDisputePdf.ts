@@ -59,8 +59,23 @@ export async function generateWeightDisputePdf(
     font: helvBold,
     color: gold
   });
+  const fitText = (raw: string, font: typeof helv, size: number, maxW: number): string => {
+    const safe = ascii(raw);
+    if (font.widthOfTextAtSize(safe, size) <= maxW) return safe;
+    let out = safe;
+    while (out.length > 1 && font.widthOfTextAtSize(`${out}...`, size) > maxW) {
+      out = out.slice(0, -1);
+    }
+    return `${out}...`;
+  };
+
   page.drawText(
-    ascii(`AWB: ${input.awb}  |  Courier: ${input.courier || '-'}  |  ${formatIST(Date.now())}`),
+    fitText(
+      `AWB: ${input.awb}  |  Courier: ${input.courier || '-'}  |  ${formatIST(Date.now())}`,
+      helv,
+      8,
+      contentW - 24
+    ),
     { x: margin + 12, y: y - 34, size: 8, font: helv, color: rgb(0.95, 0.94, 0.91) }
   );
   y -= 58;
@@ -100,12 +115,20 @@ export async function generateWeightDisputePdf(
 
   let ry = y - 16;
   for (const [k, v] of rows) {
-    page.drawText(ascii(k), { x: margin + 10, y: ry, size: 8, font: helvBold, color: muted });
-    page.drawText(ascii(v), {
+    const valFont = k === 'SHA-256 Digest' ? mono : helv;
+    const valSize = k === 'SHA-256 Digest' ? 6.6 : 8.2;
+    page.drawText(fitText(k, helvBold, 8, 174), {
+      x: margin + 10,
+      y: ry,
+      size: 8,
+      font: helvBold,
+      color: muted
+    });
+    page.drawText(fitText(v, valFont, valSize, contentW - 200), {
       x: margin + 190,
       y: ry,
-      size: k === 'SHA-256 Digest' ? 6.6 : 8.2,
-      font: k === 'SHA-256 Digest' ? mono : helv,
+      size: valSize,
+      font: valFont,
       color: dark
     });
     ry -= 19;

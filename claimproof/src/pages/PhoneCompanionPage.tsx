@@ -224,6 +224,7 @@ export default function PhoneCompanionPage({ onBackToApp }: PhoneCompanionProps)
     async function establishP2P() {
       try {
         setConnStatus('connecting');
+        setErrorMessage('');
 
         const pc = new RTCPeerConnection({ iceServers: DEFAULT_ICE_SERVERS });
         peerConnectionRef.current = pc;
@@ -255,6 +256,10 @@ export default function PhoneCompanionPage({ onBackToApp }: PhoneCompanionProps)
             if (!isDisposed) setConnStatus('disconnected');
           }
         });
+        if (isDisposed) {
+          session.dispose();
+          return;
+        }
         sessionRef.current = session;
 
         // ICE candidate exchange

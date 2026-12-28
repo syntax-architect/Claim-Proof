@@ -37,7 +37,15 @@ import {
   type ScannerStatus
 } from '../../lib/cameraScanner';
 import { startHidListener } from '../../lib/hidScanner';
-import { FREE_AWBS_PER_DAY, addAwbsRecorded, checkRecordingQuota } from '../../lib/quota';
+import {
+  FREE_AWBS_PER_DAY,
+  FREE_RETURN_TRIAL_LIMIT,
+  addAwbsRecorded,
+  checkRecordingQuota,
+  checkReturnTrialQuota,
+  consumeReturnTrial,
+  getReturnTrialUsed
+} from '../../lib/quota';
 import { vaultSubPath } from '../../lib/vaultPaths';
 import { buildClaimFromFlag } from '../../lib/claimRules';
 import { formatRupees, cn } from '../../lib/utils';
@@ -68,6 +76,7 @@ import {
   ensurePersistentStorageAfterFirstSave
 } from '../../services/storageHealth';
 import { RECORDER_CONFIG } from '../../config/recorderConfig';
+import { getMarketplaceVideoLimitConfig, isMarketplaceVideoLimitVerified } from '../../config/marketplaceLimits';
 import { isFeatureEnabled } from '../../config/featureFlags';
 import { setRecordingActive } from '../../lib/motion';
 import { parseCommandBarcode } from '../../lib/code128';
@@ -335,6 +344,9 @@ export function VideoRecorderStation({ className }: { className?: string }) {
   const { openPaywall } = usePaywall();
   const { guardOnlineAction } = useOfflineAction();
   const license = useLicense();
+  const returnTrialUsed = useLiveQuery(() => getReturnTrialUsed(), [], 0) ?? 0;
+  const freeReturnsLeft = Math.max(0, FREE_RETURN_TRIAL_LIMIT - returnTrialUsed);
+  const canUseReturnMode = planHasFeature(license.plan, 'claimRadar') || freeReturnsLeft > 0;
 
   const [stage, setStage] = useState<Stage>('idle');
   const [mode, setMode] = useState<'camera' | 'demo' | null>(null);
@@ -638,6 +650,19 @@ export function VideoRecorderStation({ className }: { className?: string }) {
         });
         return;
       }
+      if (returnModeRef.current && licenseRef.current.plan === 'free') {
+        const retQuota = await checkReturnTrialQuota();
+        if (!retQuota.allowed) {
+          playErrorBeep();
+          toast.warn(t('recorder.returnTrial.usedTitle'), t('recorder.returnTrial.usedBody'));
+          openPaywall({
+            scope: 'claimRadar',
+            plan: 'claimradar',
+            reason: t('recorder.returnTrial.usedBody')
+          });
+          return;
+        }
+      }
       const order = await db.orders.where('awb').equals(code).first();
       const nextParcel: Parcel = order
         ? {
@@ -921,6 +946,9 @@ export function VideoRecorderStation({ className }: { className?: string }) {
             };
           });
           await db.checklistResults.bulkAdd(checklistRows);
+          if (licenseRef.current.plan === 'free') {
+            await consumeReturnTrial();
+          }
         }
 
         if (wasFlagged && type === 'return') {
@@ -1132,6 +1160,9 @@ export function VideoRecorderStation({ className }: { className?: string }) {
           };
         });
         await db.checklistResults.bulkAdd(checklistRows);
+        if (licenseRef.current.plan === 'free') {
+          await consumeReturnTrial();
+        }
       }
 
       if (wasFlagged && type === 'return') {
@@ -1260,8 +1291,12 @@ export function VideoRecorderStation({ className }: { className?: string }) {
               toast.info(t('commands.toast.dispatchMode'));
               return;
             case 'RETURN_MODE':
-              if (!planHasFeature(license.plan, 'claimRadar')) {
-                openPaywall({ scope: 'claimRadar', plan: 'claimradar' });
+              if (!canUseReturnMode) {
+                openPaywall({
+                  scope: 'claimRadar',
+                  plan: 'claimradar',
+                  reason: t('recorder.returnTrial.usedBody')
+                });
                 return;
               }
               setReturnMode(true);
@@ -1421,7 +1456,7 @@ export function VideoRecorderStation({ className }: { className?: string }) {
         await startRecordingFor(code);
       }
     },
-    [requestStop, startRecordingFor, stopAndPersist, toast, license.plan, openPaywall, openFeaturePaywall, t, lang, triggerScanFlash, triggerInvalidScanFlash]
+    [requestStop, startRecordingFor, stopAndPersist, toast, canUseReturnMode, openPaywall, openFeaturePaywall, t, lang, triggerScanFlash, triggerInvalidScanFlash]
   );
 
   const handleScanRef = useRef(handleScan);
@@ -2181,14 +2216,23 @@ export function VideoRecorderStation({ className }: { className?: string }) {
               <Toggle
                 checked={returnMode}
                 onChange={(next) => {
-                  if (next && !planHasFeature(license.plan, 'claimRadar')) {
-                    openPaywall({ scope: 'claimRadar', plan: 'claimradar' });
+                  if (next && !canUseReturnMode) {
+                    openPaywall({
+                      scope: 'claimRadar',
+                      plan: 'claimradar',
+                      reason: t('recorder.returnTrial.usedBody')
+                    });
                     return;
                   }
                   setReturnMode(next);
                 }}
                 label={<span className="text-xs">Return Unboxing Mode</span>}
               />
+              {!planHasFeature(license.plan, 'claimRadar') && freeReturnsLeft > 0 && (
+                <Badge tone="proof" data-testid="free-return-left-badge">
+                  {t('recorder.returnTrial.oneLeft')}
+                </Badge>
+              )}
             </div>
           </div>
         }
@@ -2361,7 +2405,15 @@ export function VideoRecorderStation({ className }: { className?: string }) {
               <RecordingTimerHud
                 startedAt={recordingStartedAt}
                 awb={parcel?.awb}
-                targetSizeMB={targetSizeMB}
+                marketplace={parcel?.marketplace}
+                targetSizeMB={
+                  parcel?.marketplace && parcel.marketplace !== 'Unknown'
+                    ? getMarketplaceVideoLimitConfig(parcel.marketplace).maxVideoMB
+                    : targetSizeMB
+                }
+                targetSizeVerified={
+                  parcel?.marketplace ? isMarketplaceVideoLimitVerified(parcel.marketplace) : false
+                }
                 elapsedRef={elapsedRef}
               />
               {returnMode && (

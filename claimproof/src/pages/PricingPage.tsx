@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BadgeCheck,
@@ -141,7 +141,17 @@ export default function PricingPage() {
   const [accountSession, setAccountSession] = useState<Session | null>(null);
   const [promptSignInPlan, setPromptSignInPlan] = useState<PlanId | null>(null);
   const [checkoutBusyPlan, setCheckoutBusyPlan] = useState<PlanId | null>(null);
+  const checkoutTimerRef = useRef<number | null>(null);
   const [paymentStatus, setPaymentStatus] = useState<PaymentStatusState | null>(null);
+
+  const clearCheckoutTimer = () => {
+    if (checkoutTimerRef.current !== null) {
+      window.clearTimeout(checkoutTimerRef.current);
+      checkoutTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => clearCheckoutTimer, []);
   const authConfigured = isAccountAuthConfigured();
   const tierGuardEnabled = isFeatureEnabled('tierUpgradeGuard');
   const statusModalsEnabled = isFeatureEnabled('paymentStatusModals');
@@ -199,6 +209,7 @@ export default function PricingPage() {
         );
         setToken('');
         setMovePrompt(null);
+        setPromptSignInPlan(null);
         if (statusModalsEnabled) {
           setPaymentStatus({
             kind,
@@ -242,12 +253,12 @@ export default function PricingPage() {
           onOpenOfflineKey: focusLicenseInput
         },
         () => {
-          void trackEvent('purchase_started', { plan: planId, interval });
           if (authConfigured && !accountSession && promptSignInPlan !== planId) {
             setPromptSignInPlan(planId);
             document.getElementById('account-checkout-card')?.scrollIntoView({ behavior: 'smooth' });
             return;
           }
+          void trackEvent('purchase_started', { plan: planId, interval });
           setCheckoutBusyPlan(planId);
           window.open(url, '_blank', 'noopener,noreferrer');
           if (statusModalsEnabled) {
@@ -262,7 +273,11 @@ export default function PricingPage() {
             'Opening Razorpay checkout',
             'Complete payment in the new tab. Return here to auto-activate or paste your offline license key.'
           );
-          window.setTimeout(() => setCheckoutBusyPlan(null), 2500);
+          clearCheckoutTimer();
+          checkoutTimerRef.current = window.setTimeout(() => {
+            checkoutTimerRef.current = null;
+            setCheckoutBusyPlan(null);
+          }, 2500);
         }
       );
     } else {
@@ -653,15 +668,18 @@ export default function PricingPage() {
                     ? t('tier.upgradeTo', { plan: plan.name })
                     : t('tier.buyPlan', { plan: plan.name })}
                 </Button>
-              ) : (
+              ) : (() => {
+                const supportUrl = getWhatsAppBuyUrl(plan.name, interval);
+                const isExternal = supportUrl.startsWith('https://');
+                return (
                 <a
-                  href={getWhatsAppBuyUrl(plan.name, interval)}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  href={supportUrl}
+                  target={isExternal ? '_blank' : undefined}
+                  rel={isExternal ? 'noopener noreferrer' : undefined}
                   onClick={(e) => {
-                    const supportUrl = getWhatsAppBuyUrl(plan.name, interval);
-                    if (supportUrl.startsWith('https://')) {
-                      const allowed = guardOnlineAction(
+                    if (isExternal) {
+                      e.preventDefault();
+                      guardOnlineAction(
                         {
                           actionLabel: `Open checkout support for ${plan.name}`,
                           showOfflineKeyHint: true,
@@ -676,10 +694,7 @@ export default function PricingPage() {
                           window.open(supportUrl, '_blank', 'noopener,noreferrer');
                         }
                       );
-                      if (!allowed) {
-                        e.preventDefault();
-                        return;
-                      }
+                      return;
                     }
                     void trackEvent('purchase_started', { plan: plan.id, interval, channel: 'whatsapp' });
                   }}
@@ -693,7 +708,8 @@ export default function PricingPage() {
                   <ExternalLink className="h-4 w-4" />
                   <span>Contact support to buy</span>
                 </a>
-              )}
+                );
+              })()}
             </Card>
           );
         })}
@@ -770,13 +786,24 @@ export default function PricingPage() {
                 if (s) setPromptSignInPlan(null);
               }}
             />
-            {promptSignInPlan && !accountSession && (
+            {promptSignInPlan &&
+              !accountSession &&
+              !(isPaidActive && (PLAN_RANK[promptSignInPlan] ?? 0) <= activeRank) && (
               <div className="mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-line pt-3">
                 <Button
                   variant="secondary"
                   size="sm"
                   icon={ExternalLink}
+                  loading={checkoutBusyPlan === promptSignInPlan}
+                  disabled={Boolean(checkoutBusyPlan)}
                   onClick={() => {
+                    if (checkoutBusyPlan) return;
+                    const planObj = PLANS.find((p) => p.id === promptSignInPlan);
+                    const amountInr = planObj
+                      ? interval === 'annual'
+                        ? planObj.annualPrice
+                        : planObj.monthlyPrice
+                      : undefined;
                     const url = getPaymentUrl(promptSignInPlan, interval);
                     if (!url) return;
                     guardOnlineAction(
@@ -786,14 +813,25 @@ export default function PricingPage() {
                         onOpenOfflineKey: focusLicenseInput
                       },
                       () => {
+                        void trackEvent('purchase_started', {
+                          plan: promptSignInPlan,
+                          interval
+                        });
+                        setCheckoutBusyPlan(promptSignInPlan);
                         window.open(url, '_blank', 'noopener,noreferrer');
                         if (statusModalsEnabled) {
                           setPaymentStatus({
                             kind: 'checkout_opened',
                             plan: promptSignInPlan,
+                            amountInr,
                             onPasteKey: focusLicenseInput
                           });
                         }
+                        clearCheckoutTimer();
+                        checkoutTimerRef.current = window.setTimeout(() => {
+                          checkoutTimerRef.current = null;
+                          setCheckoutBusyPlan(null);
+                        }, 2500);
                       }
                     );
                   }}

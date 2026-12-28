@@ -18,8 +18,15 @@ import {
   type ClaimKitProgress,
   type ClaimKitResult
 } from '../../services/claimKitBuilder';
-import { getPreferredVideoFormat, type PreferredFormat } from '../../services/videoProcessing';
-import { MARKETPLACE_LIMITS } from '../../config/marketplaceLimits';
+import {
+  canReencodeVideoInBrowser,
+  getPreferredVideoFormat,
+  type PreferredFormat
+} from '../../services/videoProcessing';
+import {
+  isMarketplaceVideoLimitVerified,
+  MARKETPLACE_LIMITS
+} from '../../config/marketplaceLimits';
 import { isFeatureEnabled } from '../../config/featureFlags';
 import { db } from '../../db/schema';
 import { findDispatchEvidence, findReturnEvidence, generateDisputeText } from '../../services/claimEngine';
@@ -40,9 +47,10 @@ export function ClaimKitModal({ claim, open, onClose, onSuccess }: ClaimKitModal
 
   // Configuration options state
   const [sizePreset, setSizePreset] = useState<SizePreset>('none');
-  const [customSizeMB, setCustomSizeMB] = useState<number>(50);
+  const [customSizeMB, setCustomSizeMB] = useState<number>(MARKETPLACE_LIMITS.Unknown.maxVideoMB);
   const [blurAddress, setBlurAddress] = useState<boolean>(false);
   const [destination, setDestination] = useState<'folder' | 'zip'>('folder');
+  const [canReencode, setCanReencode] = useState<boolean>(true);
 
   // Generation state
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
@@ -65,10 +73,12 @@ export function ClaimKitModal({ claim, open, onClose, onSuccess }: ClaimKitModal
   useEffect(() => {
     if (open) {
       setFormatInfo(getPreferredVideoFormat());
+      setCanReencode(canReencodeVideoInBrowser());
       setResult(null);
       setErrorInfo(null);
       setIsGenerating(false);
       setPreflight(null);
+      setSizePreset('none');
       setProgress({
         stage: 'gathering',
         percent: 0,
@@ -86,15 +96,26 @@ export function ClaimKitModal({ claim, open, onClose, onSuccess }: ClaimKitModal
             const disputeText = claim.disputeText?.trim()
               ? claim.disputeText
               : generateDisputeText(claim, dispatchRec, returnRec);
-            setPreflight(
-              runClaimPreflightAudit({
-                claim,
-                dispatchRec,
-                returnRec,
-                checklistRows,
-                disputeText
-              })
-            );
+            const report = runClaimPreflightAudit({
+              claim,
+              dispatchRec,
+              returnRec,
+              checklistRows,
+              disputeText
+            });
+            setPreflight(report);
+            // Offer the smaller copy automatically when the clip exceeds the marketplace limit
+            const sizeCheck = report.checks.find((c) => c.id === 'file_size');
+            if (
+              sizeCheck &&
+              sizeCheck.status === 'warn' &&
+              sizeCheck.detail.includes('exceeding') &&
+              canReencodeVideoInBrowser()
+            ) {
+              if (claim.marketplace === 'Amazon') setSizePreset('amazon');
+              else if (claim.marketplace === 'Flipkart') setSizePreset('flipkart');
+              else setSizePreset('meesho');
+            }
           } catch {
             setPreflight(null);
           }
@@ -439,12 +460,23 @@ export function ClaimKitModal({ claim, open, onClose, onSuccess }: ClaimKitModal
                   <div className="space-y-0.5">
                     <div className="text-xs font-semibold text-slate-200">
                       {t('claimKit.options.targetSizePreset', {
-                        sizeMB: 50,
-                        marketplace: 'Meesho'
+                        sizeMB: MARKETPLACE_LIMITS.Meesho.maxVideoMB,
+                        marketplace: 'Meesho',
+                        verifiedSuffix: isMarketplaceVideoLimitVerified('Meesho') ? '' : ' · UNVERIFIED'
                       })}
                     </div>
                     <div className="text-[11px] text-slate-400">
-                      Re-encodes only if original video exceeds 50 MB.
+                      Creates a smaller copy only if over {MARKETPLACE_LIMITS.Meesho.maxVideoMB} MB (full length &amp; timestamp kept; original untouched).{' '}
+                      {MARKETPLACE_LIMITS.Meesho.sourceUrl && (
+                        <a
+                          href={MARKETPLACE_LIMITS.Meesho.sourceUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="underline hover:text-proof-300"
+                        >
+                          Source
+                        </a>
+                      )}
                     </div>
                   </div>
                 </label>
@@ -468,12 +500,23 @@ export function ClaimKitModal({ claim, open, onClose, onSuccess }: ClaimKitModal
                   <div className="space-y-0.5">
                     <div className="text-xs font-semibold text-slate-200">
                       {t('claimKit.options.targetSizePreset', {
-                        sizeMB: 25,
-                        marketplace: 'Amazon'
+                        sizeMB: MARKETPLACE_LIMITS.Amazon.maxVideoMB,
+                        marketplace: 'Amazon',
+                        verifiedSuffix: isMarketplaceVideoLimitVerified('Amazon') ? '' : ' · UNVERIFIED'
                       })}
                     </div>
                     <div className="text-[11px] text-slate-400">
-                      SAFE-T portal attachment limit (25 MB).
+                      Creates a smaller copy only if over {MARKETPLACE_LIMITS.Amazon.maxVideoMB} MB (full length &amp; timestamp kept; original untouched).{' '}
+                      {MARKETPLACE_LIMITS.Amazon.sourceUrl && (
+                        <a
+                          href={MARKETPLACE_LIMITS.Amazon.sourceUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="underline hover:text-proof-300"
+                        >
+                          Source
+                        </a>
+                      )}
                     </div>
                   </div>
                 </label>
@@ -497,16 +540,33 @@ export function ClaimKitModal({ claim, open, onClose, onSuccess }: ClaimKitModal
                   <div className="space-y-0.5">
                     <div className="text-xs font-semibold text-slate-200">
                       {t('claimKit.options.targetSizePreset', {
-                        sizeMB: 100,
-                        marketplace: 'Flipkart'
+                        sizeMB: MARKETPLACE_LIMITS.Flipkart.maxVideoMB,
+                        marketplace: 'Flipkart',
+                        verifiedSuffix: isMarketplaceVideoLimitVerified('Flipkart') ? '' : ' · UNVERIFIED'
                       })}
                     </div>
                     <div className="text-[11px] text-slate-400">
-                      SPF portal video upload limit (100 MB).
+                      Creates a smaller copy only if over {MARKETPLACE_LIMITS.Flipkart.maxVideoMB} MB (full length &amp; timestamp kept; original untouched).{' '}
+                      {MARKETPLACE_LIMITS.Flipkart.sourceUrl && (
+                        <a
+                          href={MARKETPLACE_LIMITS.Flipkart.sourceUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="underline hover:text-proof-300"
+                        >
+                          Source
+                        </a>
+                      )}
                     </div>
                   </div>
                 </label>
               </div>
+
+              {!canReencode && (
+                <div className="rounded-lg border border-warn-500/30 bg-warn-500/10 p-3 text-[11px] text-warn-300">
+                  This browser cannot create smaller video copies locally. The original video will be exported untouched — lower the max recording duration in Settings for future recordings.
+                </div>
+              )}
 
               {sizePreset === 'custom' && (
                 <div className="mt-2 flex items-center gap-3">

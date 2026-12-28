@@ -44,7 +44,13 @@ export default function VerifyProofPage() {
   const handleCertFile = async (file: File) => {
     setErrorMsg('');
     setResult(null);
-    const text = await file.text();
+    let text = '';
+    try {
+      text = await file.text();
+    } catch {
+      setErrorMsg(t('verify.error.invalidCert'));
+      return;
+    }
     const parsed = parseVerificationCertificate(text);
     if (!parsed) {
       setErrorMsg(t('verify.error.invalidCert'));

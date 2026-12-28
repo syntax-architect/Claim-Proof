@@ -6,6 +6,8 @@ import {
   FolderArchive,
   IndianRupee,
   LayoutDashboard,
+  PanelLeftClose,
+  PanelLeftOpen,
   Radar,
   ScanBarcode,
   Settings,
@@ -23,7 +25,7 @@ import { prefetchRoute } from '../../lib/routePrefetch';
 import { useWorkspaceMode } from '../../lib/workspaceMode';
 import { startWalkthroughTour } from '../../services/onboardingService';
 import { BRAND } from '../../config/brand';
-import { Badge, Logo } from '../ui';
+import { Badge, Logo, LogoMark } from '../ui';
 import { useI18n, type I18nKey } from '../../lib/i18n';
 
 interface NavEntry {
@@ -49,10 +51,12 @@ const SHORTCUT_HINTS: Partial<Record<Route, string>> = {
 function NavItem({
   entry,
   active,
+  collapsed,
   onClick
 }: {
   entry: NavEntry;
   active: boolean;
+  collapsed?: boolean;
   onClick: () => void;
 }) {
   const Icon = entry.icon;
@@ -64,9 +68,11 @@ function NavItem({
       onMouseEnter={() => prefetchRoute(entry.route)}
       onFocus={() => prefetchRoute(entry.route)}
       aria-current={active ? 'page' : undefined}
+      aria-label={collapsed ? entry.label : undefined}
       title={hint ? `${entry.label} (${hint})` : entry.label}
       className={cn(
-        'group relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors duration-150',
+        'group relative flex w-full items-center rounded-xl py-2 text-sm font-medium transition-colors duration-150',
+        collapsed ? 'justify-center px-0' : 'gap-3 px-3',
         active ? 'text-proof-300' : 'text-slate-400 hover:bg-ink-800/60 hover:text-slate-200'
       )}
     >
@@ -89,25 +95,65 @@ function NavItem({
             : cn(entry.iconColor ?? 'text-slate-400', 'opacity-75 group-hover:opacity-100')
         )}
       />
-      <span className="relative z-10 flex-1 truncate text-left">{entry.label}</span>
-      {entry.badge !== undefined && entry.badge > 0 && (
+      {!collapsed && <span className="relative z-10 flex-1 truncate text-left">{entry.label}</span>}
+      {!collapsed && entry.badge !== undefined && entry.badge > 0 && (
         <span className="relative z-10">
           <Badge tone={entry.badgeTone ?? 'neutral'}>{entry.badge}</Badge>
         </span>
+      )}
+      {collapsed && entry.badge !== undefined && entry.badge > 0 && (
+        <span
+          className={cn(
+            'absolute right-1.5 top-1.5 z-20 h-2 w-2 rounded-full',
+            entry.badgeTone === 'danger' ? 'bg-danger-400' : 'bg-proof-400'
+          )}
+          aria-hidden="true"
+        />
       )}
     </button>
   );
 }
 
+const SIDEBAR_COLLAPSED_KEY = 'saboot_sidebar_collapsed';
+
+export function useSidebarCollapsed(): [boolean, () => void] {
+  const [collapsed, setCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const toggle = () => {
+    setCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(next));
+      } catch {
+        /* ignore storage errors */
+      }
+      return next;
+    });
+  };
+  return [collapsed, toggle];
+}
+
 export default function Sidebar({
   route,
-  navigate
+  navigate,
+  collapsed: controlledCollapsed,
+  onToggleCollapsed
 }: {
   route: Route;
   navigate: (r: Route) => void;
+  collapsed?: boolean;
+  onToggleCollapsed?: () => void;
 }) {
   const { t } = useI18n();
   const [workspaceMode, setWorkspaceMode] = useWorkspaceMode();
+  const [internalCollapsed, internalToggle] = useSidebarCollapsed();
+  const collapsed = controlledCollapsed ?? internalCollapsed;
+  const toggleCollapsed = onToggleCollapsed ?? internalToggle;
   const [advancedOpen, setAdvancedOpen] = useState(
     () => route === 'money' || route === 'verify'
   );
@@ -167,44 +213,89 @@ export default function Sidebar({
   ];
 
   return (
-    <aside className="hidden w-60 shrink-0 flex-col border-r border-line bg-ink-900/60 px-3 py-5 backdrop-blur-xl md:flex">
-      <div className="mb-5 border-b border-line/70 px-3 pb-5">
-        <Logo />
+    <aside
+      data-testid="app-sidebar"
+      data-collapsed={collapsed ? 'true' : 'false'}
+      className={cn(
+        'fixed inset-y-0 left-0 z-30 hidden h-dvh shrink-0 flex-col border-r border-line bg-ink-900/95 py-3.5 backdrop-blur-xl transition-[width] duration-200 ease-out md:flex',
+        collapsed ? 'w-[68px] px-2.5' : 'w-60 px-3'
+      )}
+    >
+      <div
+        className={cn(
+          'mb-3 flex shrink-0 items-center border-b border-line/70 pb-3',
+          collapsed ? 'flex-col gap-2 px-0' : 'justify-between gap-2 px-2'
+        )}
+      >
+        {collapsed ? (
+          <button
+            type="button"
+            onClick={() => navigate('overview')}
+            aria-label={BRAND.legalName}
+            title={BRAND.legalName}
+            className="flex items-center justify-center rounded-lg p-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-proof-500/60"
+          >
+            <LogoMark className="h-8 w-8" />
+          </button>
+        ) : (
+          <Logo />
+        )}
+        <button
+          type="button"
+          onClick={toggleCollapsed}
+          aria-expanded={!collapsed}
+          aria-label={collapsed ? t('sidebar.expand') : t('sidebar.collapse')}
+          title={collapsed ? t('sidebar.expand') : t('sidebar.collapse')}
+          data-testid="sidebar-collapse-toggle"
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-transparent text-slate-400 transition-colors hover:border-line hover:bg-ink-800/70 hover:text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-proof-500/60"
+        >
+          {collapsed ? (
+            <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
+          ) : (
+            <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
+          )}
+        </button>
       </div>
 
-      <div className="space-y-6 overflow-y-auto">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto">
         <div>
-          <div className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">
-            {t('sidebar.groupDaily')}
-          </div>
+          {!collapsed && (
+            <div className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+              {t('sidebar.groupDaily')}
+            </div>
+          )}
           <nav className="space-y-1">
             {operate.map((entry) => (
               <NavItem
                 key={entry.route}
                 entry={entry}
                 active={route === entry.route}
+                collapsed={collapsed}
                 onClick={() => navigate(entry.route)}
               />
             ))}
           </nav>
         </div>
         <div>
-          <div className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">
-            {t('sidebar.groupTools')}
-          </div>
+          {!collapsed && (
+            <div className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+              {t('sidebar.groupTools')}
+            </div>
+          )}
           <nav className="space-y-1">
             {manage.map((entry) => (
               <NavItem
                 key={entry.route}
                 entry={entry}
                 active={route === entry.route}
+                collapsed={collapsed}
                 onClick={() => navigate(entry.route)}
               />
             ))}
           </nav>
         </div>
 
-        {workspaceMode === 'essentials' && (
+        {workspaceMode === 'essentials' && !collapsed && (
           <div>
             <button
               type="button"
@@ -228,6 +319,7 @@ export default function Sidebar({
                     key={entry.route}
                     entry={entry}
                     active={route === entry.route}
+                    collapsed={collapsed}
                     onClick={() => navigate(entry.route)}
                   />
                 ))}
@@ -235,57 +327,88 @@ export default function Sidebar({
             )}
           </div>
         )}
+        {workspaceMode === 'essentials' && collapsed && (
+          <nav className="space-y-1 border-t border-line/60 pt-3">
+            {advancedEntries.map((entry) => (
+              <NavItem
+                key={entry.route}
+                entry={entry}
+                active={route === entry.route}
+                collapsed
+                onClick={() => navigate(entry.route)}
+              />
+            ))}
+          </nav>
+        )}
       </div>
 
-      <div className="mt-auto space-y-2.5 pt-6">
-        <div
-          className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-ink-950/60 p-1"
-          data-testid="sidebar-workspace-mode"
-        >
-          <button
-            type="button"
-            onClick={() => setWorkspaceMode('essentials')}
-            aria-pressed={workspaceMode === 'essentials'}
-            className={cn(
-              'rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors',
-              workspaceMode === 'essentials'
-                ? 'bg-proof-500/20 text-proof-300'
-                : 'text-slate-500 hover:text-slate-300'
-            )}
+      <div className={cn('mt-auto shrink-0 pt-4', collapsed ? 'space-y-2' : 'space-y-2.5')}>
+        {!collapsed && (
+          <div
+            className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-ink-950/60 p-1"
+            data-testid="sidebar-workspace-mode"
           >
-            {t('workspace.dailyMode')}
-          </button>
-          <button
-            type="button"
-            onClick={() => setWorkspaceMode('full')}
-            aria-pressed={workspaceMode === 'full'}
-            className={cn(
-              'rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors',
-              workspaceMode === 'full'
-                ? 'bg-proof-500/20 text-proof-300'
-                : 'text-slate-500 hover:text-slate-300'
-            )}
-          >
-            {t('workspace.allTools')}
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={() => setWorkspaceMode('essentials')}
+              aria-pressed={workspaceMode === 'essentials'}
+              className={cn(
+                'rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors',
+                workspaceMode === 'essentials'
+                  ? 'bg-proof-500/20 text-proof-300'
+                  : 'text-slate-500 hover:text-slate-300'
+              )}
+            >
+              {t('workspace.dailyMode')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setWorkspaceMode('full')}
+              aria-pressed={workspaceMode === 'full'}
+              className={cn(
+                'rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors',
+                workspaceMode === 'full'
+                  ? 'bg-proof-500/20 text-proof-300'
+                  : 'text-slate-500 hover:text-slate-300'
+              )}
+            >
+              {t('workspace.allTools')}
+            </button>
+          </div>
+        )}
         <button
           type="button"
           onClick={() => startWalkthroughTour()}
           data-testid="sidebar-walkthrough-button"
-          className="flex w-full items-center gap-2.5 rounded-xl border border-line bg-ink-800/40 px-3 py-2 text-xs font-medium text-slate-300 transition-colors hover:border-proof-400/40 hover:bg-proof-500/10 hover:text-proof-300"
+          title={t('sidebar.guideAndTour')}
+          aria-label={collapsed ? t('sidebar.guideAndTour') : undefined}
+          className={cn(
+            'flex w-full items-center rounded-xl border border-line bg-ink-800/40 py-2 text-xs font-medium text-slate-300 transition-colors hover:border-proof-400/40 hover:bg-proof-500/10 hover:text-proof-300',
+            collapsed ? 'justify-center px-0' : 'gap-2.5 px-3'
+          )}
         >
           <Compass className="h-4 w-4 shrink-0 text-proof-400" />
-          <span className="truncate">{t('sidebar.guideAndTour')}</span>
+          {!collapsed && <span className="truncate">{t('sidebar.guideAndTour')}</span>}
         </button>
-        <div className="glass-soft flex items-center gap-2.5 p-3">
-          <ShieldCheck className="h-4 w-4 shrink-0 text-proof-400" />
-          <div className="min-w-0">
-            <div className="text-[11px] font-semibold text-slate-200">Local-first storage</div>
-            <div className="text-[11px] text-slate-500">₹0 server · files stay on this PC</div>
+        {!collapsed ? (
+          <>
+            <div className="glass-soft flex items-center gap-2.5 p-3">
+              <ShieldCheck className="h-4 w-4 shrink-0 text-proof-400" />
+              <div className="min-w-0">
+                <div className="text-[11px] font-semibold text-slate-200">Local-first storage</div>
+                <div className="text-[11px] text-slate-500">₹0 server · files stay on this PC</div>
+              </div>
+            </div>
+            <div className="px-3 font-mono text-[11px] text-slate-600">{BRAND.legalName} v1.0.0</div>
+          </>
+        ) : (
+          <div
+            title="Local-first storage — ₹0 server · files stay on this PC"
+            className="flex items-center justify-center rounded-xl border border-line/60 bg-ink-800/30 py-2 text-proof-400"
+          >
+            <ShieldCheck className="h-4 w-4 shrink-0" />
           </div>
-        </div>
-        <div className="px-3 font-mono text-[11px] text-slate-600">{BRAND.legalName} v1.0.0</div>
+        )}
       </div>
     </aside>
   );

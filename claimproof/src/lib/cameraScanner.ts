@@ -39,6 +39,8 @@ export interface CameraScannerHandle {
   setZoom: (value: number) => Promise<boolean>;
 }
 
+const CAMERA_REARM_GAP_MS = 3000;
+
 const PREFERRED_FORMATS = [
   'code_128',
   'code_39',
@@ -62,7 +64,7 @@ export async function startCameraScanner(
   let busy = false;
   let lastRun = 0;
   let lastCode = '';
-  let lastAt = 0;
+  let lastSeenAt = 0;
   let lastInvalidCode = '';
   let lastInvalidAt = 0;
 
@@ -268,9 +270,12 @@ export async function startCameraScanner(
 
           if (processed.valid) {
             const now = Date.now();
-            if (processed.code !== lastCode || now - lastAt > settings.debounceMs) {
+            const rearmGapMs = Math.max(CAMERA_REARM_GAP_MS, settings.debounceMs);
+            const isSameCode = processed.code === lastCode;
+            const outOfViewLongEnough = now - lastSeenAt >= rearmGapMs;
+            lastSeenAt = now;
+            if (!isSameCode || outOfViewLongEnough) {
               lastCode = processed.code;
-              lastAt = now;
               if (settings.beepOnScan) {
                 playGoodScanBeep();
               }

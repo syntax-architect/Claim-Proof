@@ -176,6 +176,20 @@ describe('PaywallModal Component', () => {
       });
       expect(results).toHaveNoViolations();
     });
+
+    it('opens only one tab and fires purchase_started once when clicking online WhatsApp link', () => {
+      vi.stubEnv('VITE_SUPPORT_WHATSAPP_NUMBER', '919900112233');
+      vi.spyOn(plans, 'getPaymentUrl').mockReturnValue(null);
+      const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+
+      renderPaywall();
+      const link = screen.getByRole('link', { name: /Contact support to buy/i });
+      const ev = new MouseEvent('click', { bubbles: true, cancelable: true });
+      link.dispatchEvent(ev);
+
+      expect(ev.defaultPrevented).toBe(true);
+      expect(openSpy).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('handles license key entry and successful activation', async () => {

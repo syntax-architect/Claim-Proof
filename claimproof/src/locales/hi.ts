@@ -342,7 +342,7 @@ export const hi: Record<I18nKey, string> = {
   'claimKit.options.heading': 'क्लेम किट विकल्प',
   'claimKit.options.targetSize': 'लक्षित वीडियो आकार सीमा',
   'claimKit.options.targetSizeNone': 'कोई संपीड़न नहीं (मूल रिकॉर्डिंग गुणवत्ता)',
-  'claimKit.options.targetSizePreset': 'अधिकतम {sizeMB} MB ({marketplace} मानक सीमा)',
+  'claimKit.options.targetSizePreset': 'अधिकतम {sizeMB} MB ({marketplace}{verifiedSuffix})',
   'claimKit.options.targetSizeCustom': 'कस्टम आकार सीमा (MB)',
   'claimKit.options.blurAddress': 'शिपिंग लेबल पर प्राप्तकर्ता का पता धुंधला करें',
   'claimKit.options.blurAddressHelp':
@@ -678,6 +678,10 @@ export const hi: Record<I18nKey, string> = {
   'recorder.pip.connected': 'ड्यूल-कैमरा PiP सक्रिय',
   'recorder.pip.refreshLabel': 'कैमरा सूची रीफ़्रेश करें (फ़ोन वेबकैम खोजें)',
   'recorder.pip.refreshed': '{count} कैमरा मिले',
+  'recorder.returnTrial.oneLeft': '1 निःशुल्क रिटर्न शेष',
+  'recorder.returnTrial.usedTitle': 'निःशुल्क रिटर्न ट्रायल पूरा हुआ',
+  'recorder.returnTrial.usedBody':
+    'आपने अपना 1 निःशुल्क रिटर्न अनबॉक्सिंग वीडियो उपयोग कर लिया है। असीमित रिटर्न वीडियो और क्लेम किट के लिए ClaimRadar Pro में अपग्रेड करें।',
   'recorder.pip.failed':
     'दूसरा कैमरा नहीं खुल सका। जाँचें कि कोई अन्य ऐप इसका उपयोग तो नहीं कर रहा।',
 
@@ -1214,11 +1218,11 @@ export const hi: Record<I18nKey, string> = {
   'payment.pendingSubtitle':
     'Razorpay से अभी अंतिम पुष्टि नहीं मिली है। कृपया दोबारा भुगतान न करें।',
   'payment.pendingBody':
-    'UPI या बैंक भुगतान को पुष्टि होने में कुछ मिनट लग सकते हैं। पुष्टि होते ही आपकी ऑफ़लाइन लाइसेंस की ईमेल पर भेजी जाएगी। यदि पैसा कट गया है तो support@saboot.in पर लिखें।',
+    'UPI या बैंक भुगतान को पुष्टि होने में कुछ मिनट लग सकते हैं। पुष्टि होते ही आपकी ऑफ़लाइन लाइसेंस की ईमेल पर भेजी जाएगी। यदि पैसा कट गया है तो {supportEmail} पर लिखें।',
   'payment.failedTitle': 'भुगतान पूरा नहीं हो सका',
   'payment.failedSubtitle': 'इस PC के प्लान में कोई बदलाव नहीं किया गया।',
   'payment.failedBody':
-    'भुगतान रुक गया या पूरा नहीं हो सका। अपना UPI ऐप, कार्ड लिमिट या इंटरनेट जांचकर फिर प्रयास करें। राशि कटने पर आम तौर पर 5–7 कार्य दिवस में वापस आ जाती है।',
+    'भुगतान रुक गया या पूरा नहीं हो सका। अपना UPI ऐप, कार्ड लिमिट या इंटरनेट जांचकर फिर प्रयास करें। राशि कटने पर आम तौर पर 5–7 कार्य दिवस में वापस आ जाती है या {supportEmail} पर लिखें।',
   'payment.cancelledTitle': 'चेकआउट रद्द किया गया',
   'payment.cancelledSubtitle': 'इस पेज से कोई शुल्क शुरू नहीं हुआ है।',
   'payment.cancelledBody':
@@ -1228,7 +1232,7 @@ export const hi: Record<I18nKey, string> = {
   'payment.returnSuccessBody':
     'आपका भुगतान सफल लगता है। ईमेल में मिली साइन की गई ऑफ़लाइन लाइसेंस की पेस्ट करें या अकाउंट साइन-इन से तुरंत एक्टिवेट करें।',
   'payment.retryButton': 'पुनः प्रयास करें',
-  'payment.contactSupport': 'support@saboot.in पर ईमेल करें',
+  'payment.contactSupport': '{supportEmail} पर ईमेल करें',
   'payment.viewPlans': 'प्लान देखें',
 
   // ==========================================
@@ -1314,7 +1318,7 @@ export const hi: Record<I18nKey, string> = {
     'रीसेट चुनने पर केवल आपकी प्राथमिकताएँ डिफ़ॉल्ट मानों पर लौटेंगी। आपका बिज़नेस डेटा और एविडेंस वीडियो बिल्कुल सुरक्षित रहेंगे।',
   'settings.reset.willResetHeading': 'क्या रीसेट होगा:',
   'settings.reset.willResetBody':
-    'थीम (डार्क), भाषा (English), स्यूडो-लोकलाइज़ेशन (बंद), वर्कस्पेस व्यू (डेली एसेंशियल्स), कस्टम क्लेम विंडो, बारकोड स्कैनर सेटिंग्स, रिकॉर्डर साइज़ (25 MB) व अधिकतम समय (5 मिनट), सहेजा गया मुख्य कैमरा, वॉइस कॉलआउट (चालू), ऑडियो बीप (चालू) और टेलीमेट्री (बंद)।',
+    'थीम (डार्क), भाषा (English), स्यूडो-लोकलाइज़ेशन (बंद), वर्कस्पेस व्यू (डेली एसेंशियल्स), कस्टम क्लेम विंडो, बारकोड स्कैनर सेटिंग्स, रिकॉर्डर साइज़ (50 MB डिफ़ॉल्ट) व अधिकतम समय (5 मिनट), सहेजा गया मुख्य कैमरा, वॉइस कॉलआउट (चालू), ऑडियो बीप (चालू) और टेलीमेट्री (बंद)।',
   'settings.reset.willKeepHeading': 'क्या पूरी तरह सुरक्षित रहेगा:',
   'settings.reset.willKeepBody':
     'सभी ऑर्डर, बैच, डिस्पैच व रिटर्न वीडियो, वॉल्ट फ़ोल्डर व डिस्क फ़ाइलें, क्लेम, सक्रिय लाइसेंस, दैनिक काउंटर, ऑपरेटर, रद्द AWB, SKU लागत/बिन और RTO पिनकोड।',
@@ -1322,5 +1326,26 @@ export const hi: Record<I18nKey, string> = {
   'settings.reset.cancel': 'रद्द करें',
   'settings.reset.successTitle': 'सेटिंग्स डिफ़ॉल्ट पर रीसेट हो गईं',
   'settings.reset.successBody':
-    'प्राथमिकताएँ बहाल हो गईं। आपके सभी ऑर्डर, वीडियो, क्लेम और लाइसेंस डेटा सुरक्षित हैं।'
+    'प्राथमिकताएँ बहाल हो गईं। आपके सभी ऑर्डर, वीडियो, क्लेम और लाइसेंस डेटा सुरक्षित हैं।',
+
+  // Claim evidence vault reconnect hint
+  'claims.evidence.fileOnDiskHint':
+    'रिकॉर्डिंग का मेटाडेटा मिल गया है, लेकिन वीडियो फ़ाइल आपके लोकल वॉल्ट फ़ोल्डर में सेव है। वीडियो देखने के लिए सेटिंग्स में जाकर वॉल्ट फ़ोल्डर दोबारा जोड़ें।',
+
+  // Settings workspace view
+  'settings.workspace.title': 'वर्कस्पेस व्यू',
+  'settings.workspace.sub':
+    'नेविगेशन को केवल दैनिक 3-स्टेप काम पर केंद्रित रखें, या सभी वेयरहाउस और एनालिटिक्स टूल्स एक साथ दिखाएँ।',
+  'settings.workspace.essentialsTitle': 'डेली एसेंशियल्स',
+  'settings.workspace.essentialsSub': 'मुख्य 3-स्टेप लूप + सिमटे हुए टूल्स',
+  'settings.workspace.fullTitle': 'पूरा वर्कस्पेस',
+  'settings.workspace.fullSub': 'सभी पेज और वेयरहाउस टूल्स दिखाएँ',
+  'settings.workspace.updatedTitle': 'वर्कस्पेस अपडेट हो गया',
+  'settings.workspace.essentialsActive': 'डेली एसेंशियल्स व्यू चालू हो गया।',
+  'settings.workspace.fullActive': 'पूरा वर्कस्पेस व्यू चालू हो गया।',
+
+  // Service worker update notice
+  'sw.updateTitle': 'नया वर्ज़न तैयार है',
+  'sw.updateMessage':
+    'SABOOT का नया वर्ज़न उपलब्ध है। अपनी मौजूदा रिकॉर्डिंग पूरी करने के बाद यह टैब रीफ़्रेश करें।'
 };

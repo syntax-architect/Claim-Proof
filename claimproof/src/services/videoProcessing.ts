@@ -16,6 +16,17 @@ export interface PreferredFormat {
 }
 
 /**
+ * Returns true when this browser supports creating a smaller re-encoded copy
+ * locally via canvas.captureStream + MediaRecorder.
+ */
+export function canReencodeVideoInBrowser(): boolean {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return false;
+  if (typeof MediaRecorder === 'undefined') return false;
+  const canvas = document.createElement('canvas');
+  return typeof (canvas as HTMLCanvasElement & { captureStream?: unknown }).captureStream === 'function';
+}
+
+/**
  * Detects whether the browser supports MP4 recording and encoding.
  * Prefers MP4 when available, falls back to WebM.
  */

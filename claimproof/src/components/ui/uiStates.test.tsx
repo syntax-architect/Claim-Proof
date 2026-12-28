@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AlertCircle, HelpCircle, Video } from 'lucide-react';
-import { EmptyState, LoadingSkeleton, ErrorState } from './index';
+import { CountUp, EmptyState, LoadingSkeleton, ErrorState } from './index';
 
 describe('UI Primitives: EmptyState, LoadingSkeleton, ErrorState', () => {
   let container: HTMLDivElement;
@@ -181,6 +181,43 @@ describe('UI Primitives: EmptyState, LoadingSkeleton, ErrorState', () => {
         secondaryBtn?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
       });
       expect(handleSecondary).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('CountUp', () => {
+    it('never renders a negative number when rAF timestamp is earlier than performance.now()', async () => {
+      let rafCallback: FrameRequestCallback | null = null;
+      const perfSpy = vi.spyOn(performance, 'now').mockReturnValue(1000);
+      vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+        rafCallback = cb;
+        return 1;
+      });
+      vi.stubGlobal('cancelAnimationFrame', () => {
+        rafCallback = null;
+      });
+
+      try {
+        await act(async () => {
+          root.render(<CountUp value={10} duration={600} />);
+        });
+
+        expect(rafCallback).not.toBeNull();
+        // Simulate vsync timestamp earlier than performance.now()
+        await act(async () => {
+          rafCallback?.(900);
+        });
+        expect(container.textContent).toBe('0');
+        expect(container.textContent).not.toContain('-');
+
+        // Simulate completion timestamp
+        await act(async () => {
+          rafCallback?.(1700);
+        });
+        expect(container.textContent).toBe('10');
+      } finally {
+        perfSpy.mockRestore();
+        vi.unstubAllGlobals();
+      }
     });
   });
 });

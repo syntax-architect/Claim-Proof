@@ -5,13 +5,14 @@ import { DbRecoveryDialog } from './components/ui/DbRecoveryDialog';
 import { I18nProvider, useI18n } from './lib/i18n';
 import { syncLicenseIfDue } from './services/licenseService';
 import { completeOAuthCallbackIfPresent } from './services/accountAuthService';
+import { setupSwUpdateListener } from './lib/swUpdate';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import {
   completeTour,
   getOnboardingState,
   saveTourProgress
 } from './services/onboardingService';
-import Sidebar, { MobileNav } from './components/shell/Sidebar';
+import Sidebar, { MobileNav, useSidebarCollapsed } from './components/shell/Sidebar';
 import TopBar from './components/shell/TopBar';
 import { startHidListener } from './lib/hidScanner';
 import { scheduleIdlePrefetch } from './lib/routePrefetch';
@@ -224,8 +225,20 @@ function OAuthCallbackListener() {
   return null;
 }
 
+function SwUpdateListener() {
+  const toast = useToast();
+  const { t } = useI18n();
+  useEffect(() => {
+    return setupSwUpdateListener(() => {
+      toast.info(t('sw.updateTitle'), t('sw.updateMessage'));
+    });
+  }, [toast, t]);
+  return null;
+}
+
 export default function App() {
   const [route, navigate] = useHashRoute();
+  const [sidebarCollapsed, toggleSidebarCollapsed] = useSidebarCollapsed();
   useRouteSeo(route);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -417,14 +430,24 @@ export default function App() {
               <LicenseSyncListener />
               <PaymentReturnListener navigate={navigate} />
       <OAuthCallbackListener />
+      <SwUpdateListener />
               <DbRecoveryDialog />
             <SkipLink />
             <div className="flex h-full min-h-screen">
-              <Sidebar route={route} navigate={navigate} />
-              <div className="flex min-w-0 flex-1 flex-col">
+              <Sidebar
+                route={route}
+                navigate={navigate}
+                collapsed={sidebarCollapsed}
+                onToggleCollapsed={toggleSidebarCollapsed}
+              />
+              <div
+                className={`flex min-w-0 flex-1 flex-col transition-[padding-left] duration-200 ease-out ${
+                  sidebarCollapsed ? 'md:pl-[68px]' : 'md:pl-60'
+                }`}
+              >
                 {/* Sticky shell cluster: header, urgency banner and tab rail move as one,
                     so the tab rail can never slide beneath the header when scrolling. */}
-                <div className="sticky top-0 z-40">
+                <div className="sticky top-0 z-40 bg-ink-950">
                   <TopBar route={route} />
                   <ClaimUrgencyAlertBanner navigate={navigate} />
                   <MobileNav route={route} navigate={navigate} />

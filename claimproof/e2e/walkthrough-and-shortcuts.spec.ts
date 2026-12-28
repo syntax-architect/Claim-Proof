@@ -50,6 +50,8 @@ test.describe('Calm Walkthrough, Anytime Replay & Keyboard Shortcuts', () => {
 
   test('keyboard shortcuts modal opens with ? and closes with Escape', async ({ page }) => {
     await page.goto('/');
+    // Wait until the app shell is hydrated and global keydown listeners are registered
+    await expect(page.locator('[data-testid="topbar-help-button"]')).toBeVisible({ timeout: 10000 });
     await page.keyboard.press('?');
     const modal = page.locator('[data-testid="keyboard-shortcuts-modal"]');
     await expect(modal).toBeVisible();

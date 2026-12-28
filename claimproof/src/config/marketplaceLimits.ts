@@ -17,6 +17,7 @@ export interface MarketplaceLimitConfig {
   recommendedFormat: 'mp4' | 'webm';
   sourceUrl: string;
   lastVerified: string; // 'UNVERIFIED' or ISO date string
+  verified: boolean;
   notes: string;
 }
 
@@ -31,7 +32,8 @@ export const MARKETPLACE_LIMITS: Record<Marketplace, MarketplaceLimitConfig> = {
     recommendedFormat: 'mp4',
     sourceUrl: 'https://supplier.meesho.com/support',
     lastVerified: UNVERIFIED_LIMIT_STATUS,
-    notes: 'Standard seller support ticket upload limit for video evidence.'
+    verified: false,
+    notes: 'Placeholder reference — confirm actual video upload limit inside Meesho Supplier Panel.'
   },
   Flipkart: {
     marketplace: 'Flipkart',
@@ -41,7 +43,8 @@ export const MARKETPLACE_LIMITS: Record<Marketplace, MarketplaceLimitConfig> = {
     recommendedFormat: 'mp4',
     sourceUrl: 'https://seller.flipkart.com/help/protection-fund',
     lastVerified: UNVERIFIED_LIMIT_STATUS,
-    notes: 'Seller Protection Fund portal attachment limit for packaging videos.'
+    verified: false,
+    notes: 'Placeholder reference — confirm actual video upload limit inside Flipkart Seller Hub.'
   },
   Amazon: {
     marketplace: 'Amazon',
@@ -51,7 +54,8 @@ export const MARKETPLACE_LIMITS: Record<Marketplace, MarketplaceLimitConfig> = {
     recommendedFormat: 'mp4',
     sourceUrl: 'https://sellercentral.amazon.in/help/hub/reference/G202103440',
     lastVerified: UNVERIFIED_LIMIT_STATUS,
-    notes: 'SAFE-T communication case attachment size limit.'
+    verified: false,
+    notes: 'Placeholder reference — confirm actual SAFE-T attachment limit inside Seller Central.'
   },
   AJIO: {
     marketplace: 'AJIO',
@@ -61,7 +65,8 @@ export const MARKETPLACE_LIMITS: Record<Marketplace, MarketplaceLimitConfig> = {
     recommendedFormat: 'mp4',
     sourceUrl: 'https://supplier.ajio.com/',
     lastVerified: UNVERIFIED_LIMIT_STATUS,
-    notes: 'Supplier dispute ticket attachment limit.'
+    verified: false,
+    notes: 'Placeholder reference — confirm actual video upload limit inside AJIO Supplier Portal.'
   },
   Snapdeal: {
     marketplace: 'Snapdeal',
@@ -71,7 +76,8 @@ export const MARKETPLACE_LIMITS: Record<Marketplace, MarketplaceLimitConfig> = {
     recommendedFormat: 'mp4',
     sourceUrl: 'https://sellers.snapdeal.com/',
     lastVerified: UNVERIFIED_LIMIT_STATUS,
-    notes: 'Seller dispute claims attachment limit.'
+    verified: false,
+    notes: 'Placeholder reference — confirm actual video upload limit inside Snapdeal Seller Zone.'
   },
   Myntra: {
     marketplace: 'Myntra',
@@ -81,7 +87,8 @@ export const MARKETPLACE_LIMITS: Record<Marketplace, MarketplaceLimitConfig> = {
     recommendedFormat: 'mp4',
     sourceUrl: 'https://partner.myntra.com/',
     lastVerified: UNVERIFIED_LIMIT_STATUS,
-    notes: 'Partner portal dispute evidence attachment limit.'
+    verified: false,
+    notes: 'Placeholder reference — confirm actual video upload limit inside Myntra Partner Portal.'
   },
   GlowRoad: {
     marketplace: 'GlowRoad',
@@ -91,7 +98,8 @@ export const MARKETPLACE_LIMITS: Record<Marketplace, MarketplaceLimitConfig> = {
     recommendedFormat: 'mp4',
     sourceUrl: 'https://glowroad.com/',
     lastVerified: UNVERIFIED_LIMIT_STATUS,
-    notes: 'Supplier return dispute ticket attachment limit.'
+    verified: false,
+    notes: 'Placeholder reference — confirm actual video upload limit inside GlowRoad Supplier Portal.'
   },
   Unknown: {
     marketplace: 'Unknown',
@@ -101,13 +109,29 @@ export const MARKETPLACE_LIMITS: Record<Marketplace, MarketplaceLimitConfig> = {
     recommendedFormat: 'mp4',
     sourceUrl: '',
     lastVerified: UNVERIFIED_LIMIT_STATUS,
-    notes: 'Default recommendation when marketplace is unidentified.'
+    verified: false,
+    notes: 'Default operational limit when marketplace is unidentified. Confirm in your seller panel.'
   }
 };
 
 /**
- * Returns the recommended target size (in MB) for a marketplace, or null if no preset.
+ * Returns the full video size limit config for a marketplace.
+ */
+export function getMarketplaceVideoLimitConfig(marketplace: Marketplace): MarketplaceLimitConfig {
+  return MARKETPLACE_LIMITS[marketplace] ?? MARKETPLACE_LIMITS.Unknown;
+}
+
+/**
+ * Returns true only when a marketplace's video upload limit has been officially verified.
+ */
+export function isMarketplaceVideoLimitVerified(marketplace: Marketplace): boolean {
+  const cfg = getMarketplaceVideoLimitConfig(marketplace);
+  return Boolean(cfg.verified && cfg.lastVerified && cfg.lastVerified !== UNVERIFIED_LIMIT_STATUS);
+}
+
+/**
+ * Returns the recommended target size (in MB) for a marketplace.
  */
 export function getMarketplaceTargetSizeMB(marketplace: Marketplace): number {
-  return MARKETPLACE_LIMITS[marketplace]?.maxVideoMB ?? 50;
+  return getMarketplaceVideoLimitConfig(marketplace).maxVideoMB;
 }

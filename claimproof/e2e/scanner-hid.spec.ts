@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { skipOnboardingIfOpen, mintTestLicense } from './test-helpers';
+import { skipOnboardingIfOpen } from './test-helpers';
 
 test.describe('Keyboard-Wedge HID Scanner & Scanner Test Workbench', () => {
   test.beforeEach(async ({ page }) => {

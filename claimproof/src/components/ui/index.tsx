@@ -319,9 +319,10 @@ export function CountUp({ value, duration = 600 }: { value: number; duration?: n
     const start = performance.now();
     let raf = 0;
     const step = (t: number) => {
-      const p = Math.min(1, (t - start) / duration);
+      const p = Math.max(0, Math.min(1, (t - start) / duration));
       const eased = 1 - Math.pow(1 - p, 3);
-      setDisplay(Math.round(from + (value - from) * eased));
+      const rounded = Math.round(from + (value - from) * eased);
+      setDisplay(Object.is(rounded, -0) ? 0 : rounded);
       if (p < 1) raf = requestAnimationFrame(step);
       else prev.current = value;
     };

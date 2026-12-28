@@ -24,7 +24,8 @@ export const FREE_TIER_LIMITS = {
   labelsPerDay: null as number | null,
   videosPerDay: 5,
   sampleClaimPreviews: 1,
-  trialClaimKits: 1
+  trialClaimKits: 1,
+  trialReturns: 1
 } as const;
 
 export const PLAN_RANK: Record<LicensePlan, number> = {

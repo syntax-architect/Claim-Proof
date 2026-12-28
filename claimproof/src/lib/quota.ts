@@ -11,9 +11,11 @@ export const FREE_LABELS_PER_DAY: number | null = FREE_TIER_LIMITS.labelsPerDay;
 export const FREE_AWBS_PER_DAY = FREE_TIER_LIMITS.videosPerDay;
 export const FREE_ACTIVE_CLAIMS_LIMIT = FREE_TIER_LIMITS.sampleClaimPreviews;
 export const FREE_CLAIM_KIT_TRIAL_LIMIT = FREE_TIER_LIMITS.trialClaimKits;
+export const FREE_RETURN_TRIAL_LIMIT = FREE_TIER_LIMITS.trialReturns;
 export const CONSUMABLES_THRESHOLD = 1500;
 
 const CLAIM_KIT_TRIAL_KEY = 'claim_kit_trial_used';
+const RETURN_TRIAL_KEY = 'return_unboxing_trial_used';
 
 export interface QuotaCheck {
   allowed: boolean;
@@ -167,5 +169,42 @@ export async function consumeClaimKitTrial(): Promise<QuotaCheck> {
       await setSetting(CLAIM_KIT_TRIAL_KEY, used + 1);
     }
     return { allowed, used, limit: FREE_CLAIM_KIT_TRIAL_LIMIT };
+  });
+}
+
+/** Number of Return Unboxing trial recordings already used on the Free tier (persisted in IndexedDB). */
+export async function getReturnTrialUsed(): Promise<number> {
+  return safeCount(await getSetting<number>(RETURN_TRIAL_KEY, 0));
+}
+
+/** Remaining free Return Unboxing recordings (0 or 1). */
+export async function getFreeReturnTrialsLeft(): Promise<number> {
+  const used = await getReturnTrialUsed();
+  return Math.max(0, FREE_RETURN_TRIAL_LIMIT - used);
+}
+
+/** Check whether a Free-tier seller can record their 1 free Return Unboxing video WITHOUT consuming it yet. */
+export async function checkReturnTrialQuota(): Promise<QuotaCheck> {
+  const plan = await getLicensePlan();
+  const used = await getReturnTrialUsed();
+  if (plan !== 'free') return { allowed: true, used, limit: null };
+  return {
+    allowed: used < FREE_RETURN_TRIAL_LIMIT,
+    used,
+    limit: FREE_RETURN_TRIAL_LIMIT
+  };
+}
+
+/** Consume 1 Return Unboxing trial recording atomically for Free-tier users. Paid plans bypass. */
+export async function consumeReturnTrial(): Promise<QuotaCheck> {
+  const plan = await getLicensePlan();
+  return db.transaction('rw', db.settings, async () => {
+    const used = safeCount(await getSetting<number>(RETURN_TRIAL_KEY, 0));
+    if (plan !== 'free') return { allowed: true, used, limit: null };
+    const allowed = used < FREE_RETURN_TRIAL_LIMIT;
+    if (allowed) {
+      await setSetting(RETURN_TRIAL_KEY, used + 1);
+    }
+    return { allowed, used, limit: FREE_RETURN_TRIAL_LIMIT };
   });
 }

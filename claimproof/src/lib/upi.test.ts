@@ -26,8 +26,9 @@ describe('UPI payment helpers & Production Security', () => {
     });
 
     it('exposes default SABOOT_VPA constant in development/test mode', () => {
-      expect(SABOOT_VPA).toBe('saboot@upi');
-      expect(CLAIMPROOF_VPA).toBe('saboot@upi');
+      const expected = import.meta.env.VITE_SABOOT_VPA || 'saboot@upi';
+      expect(SABOOT_VPA).toBe(expected);
+      expect(CLAIMPROOF_VPA).toBe(SABOOT_VPA);
     });
 
     it('removes placeholder UPI address from production builds', () => {

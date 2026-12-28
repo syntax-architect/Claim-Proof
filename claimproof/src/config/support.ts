@@ -1,4 +1,5 @@
 import { BRAND } from './brand';
+import { isValidSupportWhatsApp } from './checkoutEnv';
 import type { BillingInterval } from '../types';
 
 /**
@@ -7,14 +8,6 @@ import type { BillingInterval } from '../types';
  * WhatsApp number is read strictly from environment configuration (never a placeholder).
  */
 
-const PLACEHOLDER_PHONE_DIGITS = new Set([
-  '919876543210',
-  '9876543210',
-  '910000000000',
-  '0000000000',
-  '1234567890'
-]);
-
 function readConfiguredWhatsAppNumber(customNumber?: string): string | null {
   const envNumber =
     (typeof import.meta !== 'undefined' &&
@@ -22,10 +15,7 @@ function readConfiguredWhatsAppNumber(customNumber?: string): string | null {
     undefined;
 
   const raw = (customNumber ?? envNumber ?? '').trim();
-  if (!raw) return null;
-
-  const digits = raw.replace(/[^0-9]/g, '');
-  if (!digits || digits.length < 10 || PLACEHOLDER_PHONE_DIGITS.has(digits)) {
+  if (!isValidSupportWhatsApp(raw)) {
     return null;
   }
   return raw;

@@ -5,6 +5,7 @@ import { defineConfig } from 'vitest/config';
 import { loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { assertProductionCheckoutEnv } from './src/config/checkoutEnv.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -49,29 +50,10 @@ function versionedServiceWorkerPlugin() {
   };
 }
 
-export default defineConfig(({ mode }) => {
-  if (mode === 'production') {
+export default defineConfig(({ command, mode }) => {
+  if (command === 'build' && mode === 'production') {
     const fileEnv = loadEnv(mode, __dirname, 'VITE_');
-    const rawWa = (
-      process.env.VITE_SUPPORT_WHATSAPP_NUMBER ||
-      fileEnv.VITE_SUPPORT_WHATSAPP_NUMBER ||
-      process.env.VITE_WHATSAPP_NUMBER ||
-      fileEnv.VITE_WHATSAPP_NUMBER ||
-      ''
-    ).trim();
-    const digits = rawWa.replace(/[^0-9]/g, '');
-    const isPlaceholder =
-      !digits ||
-      digits.length < 10 ||
-      digits === '919876543210' ||
-      digits === '9876543210' ||
-      digits === '910000000000' ||
-      digits === '0000000000';
-    if (isPlaceholder) {
-      console.warn(
-        '[SABOOT build warning] VITE_SUPPORT_WHATSAPP_NUMBER is missing or a placeholder. Production builds will fall back to mailto:support@saboot.in instead of a WhatsApp link.'
-      );
-    }
+    assertProductionCheckoutEnv({ ...fileEnv, ...process.env }, { command, mode });
   }
 
   return {

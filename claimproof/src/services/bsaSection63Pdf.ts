@@ -80,9 +80,24 @@ export async function generateBsaSection63DraftPdf(
     borderColor: warnBorder,
     borderWidth: 1
   });
+  const fitText = (raw: string, font: typeof helv, size: number, maxW: number): string => {
+    const safe = ascii(raw);
+    if (font.widthOfTextAtSize(safe, size) <= maxW) return safe;
+    let out = safe;
+    while (out.length > 1 && font.widthOfTextAtSize(`${out}...`, size) > maxW) {
+      out = out.slice(0, -1);
+    }
+    return `${out}...`;
+  };
+
   page.drawText(
-    'DRAFT TEMPLATE ONLY - NOT LEGAL ADVICE. Verify fields, wording, and Part B expert requirements with legal counsel.',
-    { x: margin + 10, y: y - 19, size: 7.8, font: helvBold, color: dark }
+    fitText(
+      'DRAFT TEMPLATE ONLY - NOT LEGAL ADVICE. Verify fields, wording, and Part B expert requirements with legal counsel.',
+      helvBold,
+      7.4,
+      contentW - 20
+    ),
+    { x: margin + 10, y: y - 19, size: 7.4, font: helvBold, color: dark }
   );
   y -= 44;
 
@@ -126,12 +141,20 @@ export async function generateBsaSection63DraftPdf(
 
   let ry = y - 15;
   for (const [label, value] of partARows) {
-    page.drawText(ascii(label), { x: margin + 10, y: ry, size: 8, font: helvBold, color: muted });
-    page.drawText(ascii(value), {
+    const valFont = label.includes('Hash') ? mono : helv;
+    const valSize = label.includes('Hash Value') || label.includes('Chain') ? 6.6 : 8;
+    page.drawText(fitText(label, helvBold, 8, 134), {
+      x: margin + 10,
+      y: ry,
+      size: 8,
+      font: helvBold,
+      color: muted
+    });
+    page.drawText(fitText(value, valFont, valSize, contentW - 160), {
       x: margin + 150,
       y: ry,
-      size: label.includes('Hash Value') || label.includes('Chain') ? 6.6 : 8,
-      font: label.includes('Hash') ? mono : helv,
+      size: valSize,
+      font: valFont,
       color: dark
     });
     ry -= rowH;

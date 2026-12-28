@@ -39,7 +39,8 @@ describe('Tier enforcement & rebalanced Free quotas', () => {
       labelsPerDay: null,
       videosPerDay: 5,
       sampleClaimPreviews: 1,
-      trialClaimKits: 1
+      trialClaimKits: 1,
+      trialReturns: 1
     });
     expect(FREE_LABELS_PER_DAY).toBeNull();
     expect(FREE_AWBS_PER_DAY).toBe(5);

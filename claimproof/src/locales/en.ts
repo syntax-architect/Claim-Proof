@@ -342,7 +342,7 @@ export const en = {
   'claimKit.options.heading': 'Claim Kit Options',
   'claimKit.options.targetSize': 'Target Video Size Limit',
   'claimKit.options.targetSizeNone': 'No compression (Original recording quality)',
-  'claimKit.options.targetSizePreset': '{sizeMB} MB max ({marketplace} standard limit)',
+  'claimKit.options.targetSizePreset': '{sizeMB} MB max ({marketplace}{verifiedSuffix})',
   'claimKit.options.targetSizeCustom': 'Custom size limit (MB)',
   'claimKit.options.blurAddress': 'Blur shipping label recipient address',
   'claimKit.options.blurAddressHelp':
@@ -609,6 +609,10 @@ export const en = {
   'recorder.pip.connected': 'Dual-camera PiP active',
   'recorder.pip.refreshLabel': 'Refresh camera list (detect phone webcams)',
   'recorder.pip.refreshed': 'Detected {count} camera(s)',
+  'recorder.returnTrial.oneLeft': '1 free return left',
+  'recorder.returnTrial.usedTitle': 'Free return trial used',
+  'recorder.returnTrial.usedBody':
+    'You have used your 1 free Return Unboxing video. Upgrade to ClaimRadar Pro for unlimited return videos and Claim Kits.',
   'recorder.pip.failed':
     'Could not open the second camera. Check that no other app is using it and retry.',
 
@@ -1213,11 +1217,11 @@ export const en = {
   'payment.pendingSubtitle':
     'We have not received final confirmation from Razorpay yet. Please do not pay again.',
   'payment.pendingBody':
-    'UPI and bank payments sometimes take a few minutes to settle. Once confirmed, your signed offline license key will be emailed to you. If money was deducted, contact support@saboot.in with your payment reference.',
+    'UPI and bank payments sometimes take a few minutes to settle. Once confirmed, your signed offline license key will be emailed to you. If money was deducted, contact {supportEmail} with your payment reference.',
   'payment.failedTitle': 'Payment could not be completed',
   'payment.failedSubtitle': 'No plan was changed on this workstation.',
   'payment.failedBody':
-    'Your payment did not go through or was interrupted. Check your UPI app, card limit, or internet connection and try again. If money was deducted, it usually reverses in 5–7 business days or write to support@saboot.in.',
+    'Your payment did not go through or was interrupted. Check your UPI app, card limit, or internet connection and try again. If money was deducted, it usually reverses in 5–7 business days or write to {supportEmail}.',
   'payment.cancelledTitle': 'Checkout cancelled',
   'payment.cancelledSubtitle': 'No charge was initiated from this page.',
   'payment.cancelledBody':
@@ -1228,7 +1232,7 @@ export const en = {
   'payment.returnSuccessBody':
     'Your payment appears successful. Paste the signed offline license key emailed to you (or use Account Sign-In to auto-activate immediately).',
   'payment.retryButton': 'Try again',
-  'payment.contactSupport': 'Email support@saboot.in',
+  'payment.contactSupport': 'Email {supportEmail}',
   'payment.viewPlans': 'Review plans',
 
   // ==========================================
@@ -1314,7 +1318,7 @@ export const en = {
     'Choose Reset to restore only your preferences back to default values. Your business data and evidence videos are never touched.',
   'settings.reset.willResetHeading': 'What will reset:',
   'settings.reset.willResetBody':
-    'Theme (Dark), language (English), pseudo-localization (Off), workspace view (Daily Essentials), custom claim windows, barcode scanner settings, recorder target size (25 MB) & max duration (5 min), saved primary camera, voice callouts (On), audio beeps (On), and telemetry opt-in (Off).',
+    'Theme (Dark), language (English), pseudo-localization (Off), workspace view (Daily Essentials), custom claim windows, barcode scanner settings, recorder target size (50 MB default) & max duration (5 min), saved primary camera, voice callouts (On), audio beeps (On), and telemetry opt-in (Off).',
   'settings.reset.willKeepHeading': 'What stays completely safe:',
   'settings.reset.willKeepBody':
     'All orders, batches, dispatch & return videos, Vault folder & disk files, claims, active license, daily counters, operators, cancelled AWBs, SKU costs/bins, and RTO pincodes.',
@@ -1322,7 +1326,28 @@ export const en = {
   'settings.reset.cancel': 'Cancel',
   'settings.reset.successTitle': 'Settings reset to defaults',
   'settings.reset.successBody':
-    'Preferences restored. All orders, videos, claims, and license data remain intact.'
+    'Preferences restored. All orders, videos, claims, and license data remain intact.',
+
+  // Claim evidence vault reconnect hint
+  'claims.evidence.fileOnDiskHint':
+    'Recording metadata found, but video file is stored in your local Vault folder. Reconnect your Vault folder in Settings to replay.',
+
+  // Settings workspace view
+  'settings.workspace.title': 'Workspace View',
+  'settings.workspace.sub':
+    'Keep navigation focused on the core daily loop, or show every warehouse & analytics tool at once.',
+  'settings.workspace.essentialsTitle': 'Daily Essentials',
+  'settings.workspace.essentialsSub': 'Core 3-step loop + collapsible tools',
+  'settings.workspace.fullTitle': 'Full Workspace',
+  'settings.workspace.fullSub': 'Show all pages & warehouse tools',
+  'settings.workspace.updatedTitle': 'Workspace updated',
+  'settings.workspace.essentialsActive': 'Daily Essentials view active.',
+  'settings.workspace.fullActive': 'Full Workspace view active.',
+
+  // Service worker update notice
+  'sw.updateTitle': 'New version ready',
+  'sw.updateMessage':
+    'A newer version of SABOOT is available. Refresh this tab after finishing your current recording to load it.'
 };
 
 export type I18nKey = keyof typeof en;

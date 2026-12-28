@@ -7,8 +7,12 @@ export interface RecordingTimerHudProps {
   startedAt: number | null;
   /** Active parcel AWB shown alongside the timer. */
   awb?: string;
+  /** Active parcel marketplace label (e.g. Amazon, Meesho). */
+  marketplace?: string;
   /** Target file size limit in MB for warning colorization. */
   targetSizeMB: number;
+  /** Whether the marketplace upload limit is officially verified. */
+  targetSizeVerified?: boolean;
   /** Optional ref updated with the latest elapsed seconds for non-rendering callers. */
   elapsedRef?: React.MutableRefObject<number>;
 }
@@ -21,7 +25,9 @@ export interface RecordingTimerHudProps {
 export const RecordingTimerHud = memo(function RecordingTimerHud({
   startedAt,
   awb,
+  marketplace,
   targetSizeMB,
+  targetSizeVerified = false,
   elapsedRef
 }: RecordingTimerHudProps) {
   const [elapsed, setElapsed] = useState(0);
@@ -51,6 +57,12 @@ export const RecordingTimerHud = memo(function RecordingTimerHud({
   const estimatedMB = estimatedMBNum.toFixed(1);
   const isApproachingTarget = estimatedMBNum >= targetSizeMB * 0.85 && estimatedMBNum <= targetSizeMB;
   const isOverTarget = estimatedMBNum > targetSizeMB;
+  const mpLabel = marketplace && marketplace !== 'Unknown' ? marketplace : null;
+  const limitMetaParts = [
+    mpLabel,
+    !targetSizeVerified ? 'unverified' : null
+  ].filter(Boolean);
+  const limitMetaSuffix = limitMetaParts.length > 0 ? ` (${limitMetaParts.join(' · ')})` : '';
 
   return (
     <div
@@ -72,8 +84,12 @@ export const RecordingTimerHud = memo(function RecordingTimerHud({
           isOverTarget || isApproachingTarget ? 'font-semibold text-warn-400' : 'text-slate-400'
         )}
       >
-        ~{estimatedMB} MB / Target: &lt;{targetSizeMB} MB
-        {isOverTarget ? ' · Over limit (original kept safe)' : isApproachingTarget ? ' · Approaching limit' : ''}
+        ~{estimatedMB} MB / Target: &lt;{targetSizeMB} MB{limitMetaSuffix}
+        {isOverTarget
+          ? ' · Over limit (original kept safe)'
+          : isApproachingTarget
+            ? ' · Approaching limit'
+            : ''}
       </span>
     </div>
   );

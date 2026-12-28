@@ -1,16 +1,18 @@
 /**
  * Recorder & Video Configuration for SABOOT.
  *
- * NOTE: Marketplace video size limits or policies vary across platforms
- * and are NOT claimed by SABOOT. Target video size and maximum duration
- * are user-configurable settings. Values below are default operational safeguards
- * marked as "needs verification" per project policy.
+ * Single source of truth: defaultTargetSizeMB is derived directly from
+ * MARKETPLACE_LIMITS.Unknown.maxVideoMB so the recorder, Settings, and Claim Kit
+ * never disagree. Marketplace upload limits themselves are flagged `verified: false`
+ * until officially confirmed.
  */
 
+import { MARKETPLACE_LIMITS } from './marketplaceLimits';
+
 export const RECORDER_CONFIG = {
-  // Default target video file size in megabytes (needs verification)
-  defaultTargetSizeMB: 25 as number,
-  // Default maximum recording duration safeguard in seconds (needs verification: 5 minutes default)
+  // Default target video file size in MB (single source of truth from marketplaceLimits.ts)
+  defaultTargetSizeMB: MARKETPLACE_LIMITS.Unknown.maxVideoMB as number,
+  // Default maximum recording duration safeguard in seconds (5 minutes; ~45 MB at 1.2 Mbps)
   defaultMaxDurationSec: 300 as number,
   // Video recording bitrate in bps (~1.2 Mbps = ~150 KB/sec)
   videoBitsPerSecond: 1_200_000,

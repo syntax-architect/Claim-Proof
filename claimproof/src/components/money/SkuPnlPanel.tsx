@@ -13,6 +13,8 @@ import { useI18n } from '../../lib/i18n';
 import { formatPaise } from '../../lib/money';
 import { computeSkuPnl } from '../../services/skuPnlService';
 import { generateWeightDisputePdf } from '../../services/weightDisputePdf';
+import { FeatureLockedError } from '../../services/licenseService';
+import { usePaywall } from '../../providers/PaywallProvider';
 import { downloadBlob } from '../../lib/utils';
 import { istDateKey } from '../../lib/dateUtils';
 import { Badge, Button, Card, useToast } from '../ui';
@@ -20,6 +22,7 @@ import { Badge, Button, Card, useToast } from '../ui';
 export function SkuPnlPanel() {
   const { t } = useI18n();
   const toast = useToast();
+  const { openPaywall } = usePaywall();
 
   const canPnl = isFeatureEnabled('skuCogsPnl');
   const canVol = isFeatureEnabled('volumetricWeight');
@@ -337,13 +340,21 @@ export function SkuPnlPanel() {
                   divisor: Number(divisor),
                   billingSlabGrams: Number(billingSlabG),
                   ratePerSlabPaise: parsedRatePerSlabPaise
-                }).then((bytes) => {
-                  downloadBlob(
-                    new Blob([bytes as BlobPart], { type: 'application/pdf' }),
-                    `Weight_Dispute_Pack_${istDateKey()}.pdf`
-                  );
-                  toast.success(t('volumetric.exported'));
-                });
+                })
+                  .then((bytes) => {
+                    downloadBlob(
+                      new Blob([bytes as BlobPart], { type: 'application/pdf' }),
+                      `Weight_Dispute_Pack_${istDateKey()}.pdf`
+                    );
+                    toast.success(t('volumetric.exported'));
+                  })
+                  .catch((err) => {
+                    if (err instanceof FeatureLockedError) {
+                      openPaywall({ plan: err.requiredPlan, reason: err.message });
+                      return;
+                    }
+                    toast.error('Could not generate Weight Dispute PDF', 'Check the entered dimensions and try again.');
+                  });
               }}
               data-testid="export-weight-dispute-btn"
             >

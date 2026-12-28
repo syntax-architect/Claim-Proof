@@ -4,6 +4,7 @@
  * extracts four timed JPEG stills stitched into a 2×2 evidence collage. */
 
 import { BRAND } from '../config/brand';
+import { RECORDER_CONFIG } from '../config/recorderConfig';
 import { formatIST } from '../lib/dateUtils';
 import { triggerEmergencySave } from './recorderCrashGuard';
 import type { RecordingType } from '../types';
@@ -96,7 +97,7 @@ export class RecordingPipeline {
   private mime = '';
   private chunks: Blob[] = [];
   private recordedBytes = 0;
-  private maxDurationSec = 300;
+  private maxDurationSec = RECORDER_CONFIG.defaultMaxDurationSec;
   private meta: OverlayMeta | null = null;
   private events: PipelineEvents | null = null;
   private startedAt = 0;
@@ -372,7 +373,7 @@ export class RecordingPipeline {
     this.maxDurationFired = false;
     this.startedAt = performance.now();
     this.recordedBytes = 0;
-    this.maxDurationSec = options?.maxDurationSec ?? 300;
+    this.maxDurationSec = options?.maxDurationSec ?? RECORDER_CONFIG.defaultMaxDurationSec;
 
     const mime = pickMime();
     this.mime = mime;
@@ -380,7 +381,7 @@ export class RecordingPipeline {
       const stream = this.canvas.captureStream(24);
       this.recorder = new MediaRecorder(stream, {
         ...(mime ? { mimeType: mime } : {}),
-        videoBitsPerSecond: 1_200_000
+        videoBitsPerSecond: RECORDER_CONFIG.videoBitsPerSecond
       });
       this.chunks = [];
       this.recorder.ondataavailable = (e) => {

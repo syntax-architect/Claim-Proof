@@ -157,8 +157,7 @@ export function SmartLabelWorkbench() {
         : {
             ...opts,
             preset: opts.preset === 'custom' ? '4x6' : opts.preset,
-            invoiceMode: 'remove',
-            valmoPlusAsValmo: false
+            invoiceMode: 'remove'
           },
     [canUseProPack]
   );

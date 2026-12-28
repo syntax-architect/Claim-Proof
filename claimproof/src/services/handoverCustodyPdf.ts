@@ -102,7 +102,17 @@ export async function generateHandoverCustodyPdf(
     borderWidth: 0.7
   });
 
-  page.drawText(safeAscii(`Pickup Agent : ${agentName || 'Not specified'}`), {
+  const fitSummaryText = (raw: string, font: typeof helv, size: number, maxW: number): string => {
+    const safe = safeAscii(raw);
+    if (font.widthOfTextAtSize(safe, size) <= maxW) return safe;
+    let out = safe;
+    while (out.length > 1 && font.widthOfTextAtSize(`${out}...`, size) > maxW) {
+      out = out.slice(0, -1);
+    }
+    return `${out}...`;
+  };
+
+  page.drawText(fitSummaryText(`Pickup Agent : ${agentName || 'Not specified'}`, helvBold, 9.5, contentW - 24), {
     x: margin + 12,
     y: y - 16,
     size: 9.5,
@@ -110,16 +120,47 @@ export async function generateHandoverCustodyPdf(
     color: dark
   });
   page.drawText(
-    safeAscii(
-      `Phone: ${agentPhone || '-'}   |   ID / Badge: ${agentIdCode || '-'}   |   Courier: ${courier}`
+    fitSummaryText(
+      `Phone: ${agentPhone || '-'}   |   ID / Badge: ${agentIdCode || '-'}   |   Courier: ${courier}`,
+      helv,
+      8.5,
+      contentW - 24
     ),
     { x: margin + 12, y: y - 31, size: 8.5, font: helv, color: muted }
   );
   page.drawText(
-    safeAscii(`TOTAL HANDED OVER: ${totalParcels} parcel(s)  |  ${totalUnits} unit(s)`),
+    fitSummaryText(`TOTAL HANDED OVER: ${totalParcels} parcel(s)  |  ${totalUnits} unit(s)`, helvBold, 9, contentW - 24),
     { x: margin + 12, y: y - 46, size: 9, font: helvBold, color: dark }
   );
   y -= 70;
+
+  const fitText = (raw: string, font: typeof helv, size: number, maxW: number): string => {
+    const safe = safeAscii(raw);
+    if (font.widthOfTextAtSize(safe, size) <= maxW) return safe;
+    let out = safe;
+    while (out.length > 1 && font.widthOfTextAtSize(`${out}...`, size) > maxW) {
+      out = out.slice(0, -1);
+    }
+    return `${out}...`;
+  };
+
+  const wrapText = (raw: string, font: typeof helv, size: number, maxW: number): string[] => {
+    const words = safeAscii(raw).split(/\s+/).filter(Boolean);
+    if (words.length === 0) return [''];
+    const lines: string[] = [];
+    let current = words[0];
+    for (let i = 1; i < words.length; i++) {
+      const candidate = `${current} ${words[i]}`;
+      if (font.widthOfTextAtSize(candidate, size) <= maxW) {
+        current = candidate;
+      } else {
+        lines.push(current);
+        current = words[i];
+      }
+    }
+    lines.push(current);
+    return lines;
+  };
 
   // Parcel table header
   page.drawText('AWB / ORDER / SKU SCAN-OUT CHECKLIST', {
@@ -131,46 +172,51 @@ export async function generateHandoverCustodyPdf(
   });
   y -= 16;
 
-  page.drawRectangle({
-    x: margin,
-    y: y - 4,
-    width: contentW,
-    height: 16,
-    color: dark
-  });
-  page.drawText('#', { x: margin + 6, y, size: 8, font: helvBold, color: gold });
-  page.drawText('AWB', { x: margin + 30, y, size: 8, font: helvBold, color: gold });
-  page.drawText('ORDER ID', { x: margin + 190, y, size: 8, font: helvBold, color: gold });
-  page.drawText('SKU', { x: margin + 340, y, size: 8, font: helvBold, color: gold });
-  page.drawText('QTY', { x: margin + 485, y, size: 8, font: helvBold, color: gold });
-  y -= 16;
+  const drawTableHeader = () => {
+    page.drawRectangle({
+      x: margin,
+      y: y - 4,
+      width: contentW,
+      height: 16,
+      color: dark
+    });
+    page.drawText('#', { x: margin + 6, y: y + 1, size: 8, font: helvBold, color: gold });
+    page.drawText('AWB', { x: margin + 30, y: y + 1, size: 8, font: helvBold, color: gold });
+    page.drawText('ORDER ID', { x: margin + 190, y: y + 1, size: 8, font: helvBold, color: gold });
+    page.drawText('SKU', { x: margin + 340, y: y + 1, size: 8, font: helvBold, color: gold });
+    page.drawText('QTY', { x: margin + 485, y: y + 1, size: 8, font: helvBold, color: gold });
+    y -= 20;
+  };
+
+  drawTableHeader();
 
   for (let i = 0; i < labels.length; i++) {
     if (y < margin + 170) {
       page = pdfDoc.addPage([pageW, pageH]);
       y = pageH - margin;
       drawHeader();
+      drawTableHeader();
     }
     const l = labels[i];
     if (i % 2 === 1) {
       page.drawRectangle({ x: margin, y: y - 3, width: contentW, height: 14, color: bg });
     }
     page.drawText(String(i + 1), { x: margin + 6, y, size: 8, font: mono, color: muted });
-    page.drawText(safeAscii((l.awb || '-').slice(0, 24)), {
+    page.drawText(fitText(l.awb || '-', mono, 8, 152), {
       x: margin + 30,
       y,
       size: 8,
       font: mono,
       color: dark
     });
-    page.drawText(safeAscii((l.orderId || '-').slice(0, 22)), {
+    page.drawText(fitText(l.orderId || '-', mono, 8, 142), {
       x: margin + 190,
       y,
       size: 8,
       font: mono,
       color: muted
     });
-    page.drawText(safeAscii((l.sku || '-').slice(0, 22)), {
+    page.drawText(fitText(l.sku || '-', helv, 8, 136), {
       x: margin + 340,
       y,
       size: 8,
@@ -178,19 +224,27 @@ export async function generateHandoverCustodyPdf(
       color: dark
     });
     page.drawText(String(l.qty || 1), { x: margin + 488, y, size: 8, font: helvBold, color: dark });
-    y -= 14;
+    y -= 15;
   }
 
   y -= 16;
   if (notes.trim()) {
-    page.drawText(safeAscii(`Notes: ${notes.trim()}`), {
-      x: margin,
-      y,
-      size: 8.5,
-      font: helv,
-      color: muted
-    });
-    y -= 20;
+    for (const noteLine of wrapText(`Notes: ${notes.trim()}`, helv, 8.5, contentW)) {
+      if (y < margin + 40) {
+        page = pdfDoc.addPage([pageW, pageH]);
+        y = pageH - margin;
+        drawHeader();
+      }
+      page.drawText(noteLine, {
+        x: margin,
+        y,
+        size: 8.5,
+        font: helv,
+        color: muted
+      });
+      y -= 13;
+    }
+    y -= 8;
   }
 
   // Signature + Photo Proof Section

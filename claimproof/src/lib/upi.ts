@@ -10,19 +10,13 @@
  * automated checkout relies on Razorpay Payment Links or server-generated dynamic QR codes.
  */
 
-export const PLACEHOLDER_UPI_ADDRESSES = [
-  'saboot@upi',
-  'claimproof@upi',
-  'placeholder@upi'
-] as const;
+import {
+  PLACEHOLDER_UPI_ADDRESSES,
+  isPlaceholderUpiAddress,
+  isValidProductionVpa
+} from '../config/checkoutEnv';
 
-export function isPlaceholderUpiAddress(address?: string | null): boolean {
-  if (!address || !address.trim()) return true;
-  const normalized = address.trim().toLowerCase();
-  return PLACEHOLDER_UPI_ADDRESSES.includes(
-    normalized as (typeof PLACEHOLDER_UPI_ADDRESSES)[number]
-  );
-}
+export { PLACEHOLDER_UPI_ADDRESSES, isPlaceholderUpiAddress };
 
 /**
  * Resolves the merchant VPA.
@@ -35,19 +29,19 @@ export function getMerchantVpa(
     {}
 ): string {
   const explicit =
-    (typeof env.VITE_SABOOT_VPA === 'string' && env.VITE_SABOOT_VPA) ||
-    (typeof env.VITE_PAYMENT_VPA === 'string' && env.VITE_PAYMENT_VPA) ||
-    (typeof env.VITE_CLAIMPROOF_VPA === 'string' && env.VITE_CLAIMPROOF_VPA);
+    (typeof env.VITE_SABOOT_VPA === 'string' ? env.VITE_SABOOT_VPA.trim() : '') ||
+    (typeof env.VITE_PAYMENT_VPA === 'string' ? env.VITE_PAYMENT_VPA.trim() : '') ||
+    (typeof env.VITE_CLAIMPROOF_VPA === 'string' ? env.VITE_CLAIMPROOF_VPA.trim() : '');
 
-  // In production builds, placeholder addresses are completely removed.
+  // In production builds, placeholder or malformed addresses are completely removed.
   const isProd =
     env.PROD === true ||
     env.NODE_ENV === 'production' ||
     (typeof import.meta !== 'undefined' && Boolean(import.meta.env?.PROD));
 
-  if (explicit && explicit.trim().length > 0) {
-    if (isProd && isPlaceholderUpiAddress(explicit)) return '';
-    return explicit.trim();
+  if (explicit.length > 0) {
+    if (isProd && !isValidProductionVpa(explicit)) return '';
+    return explicit;
   }
 
   if (isProd) {

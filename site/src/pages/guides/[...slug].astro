@@ -1,6 +1,7 @@
 ---
 import { getCollection, render } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import { APP_URL } from '../../config/site';
 
 export async function getStaticPaths() {
   const guides = await getCollection('guides');
@@ -124,7 +125,7 @@ const breadcrumbSchema = {
       <p style="color: var(--color-text-muted); font-size: 0.95rem; margin-bottom: 1.5rem;">
         Launch SABOOT on any Chromium browser. No installations or cloud subscriptions required.
       </p>
-      <a href="https://app.saboot.in" class="btn btn-primary" target="_blank" rel="noopener noreferrer">
+      <a href={APP_URL} class="btn btn-primary" target="_blank" rel="noopener noreferrer">
         Start Free Proof Station
       </a>
     </div>

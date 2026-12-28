@@ -70,7 +70,7 @@ export function OverviewView({
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <KpiCard
           label="Live MRR"
           value={formatPaiseINR(mrrPaise)}
@@ -90,9 +90,9 @@ export function OverviewView({
           tone={expiring7d.length > 0 ? 'warn' : 'info'}
         />
         <KpiCard
-          label="Security & Abuse Alerts"
+          label="Security Alerts"
           value={abuseFlagged.length + failedPayments.length + hmacFailures.length}
-          sub={`${duplicateHits.length} duplicate hits · ${hmacFailures.length} HMAC fails`}
+          sub={`${duplicateHits.length} dup · ${hmacFailures.length} HMAC fails`}
           tone={abuseFlagged.length + failedPayments.length + hmacFailures.length > 0 ? 'danger' : 'success'}
         />
       </div>
@@ -132,7 +132,7 @@ export function OverviewView({
                 </div>
               </div>
             ) : (
-              <div className="flex h-14 w-full max-w-[260px] shrink-0 items-center justify-center rounded-xl border border-dashed border-[#E8E2D4]/15 bg-[#0B0C0E]/50 px-3 text-center text-[11px] text-[#8F8B82]">
+              <div className="flex h-14 w-full shrink-0 items-center justify-center rounded-xl border border-dashed border-[#E8E2D4]/15 bg-[#0B0C0E]/50 px-3 text-center text-[11px] text-[#8F8B82] sm:max-w-[260px]">
                 No captured payments yet
               </div>
             )}
@@ -242,7 +242,8 @@ export function OverviewView({
                   : 'success'
               }
             >
-              {abuseFlagged.length + failedPayments.length + hmacFailures.length} alerts
+              {abuseFlagged.length + failedPayments.length + hmacFailures.length}{' '}
+              {abuseFlagged.length + failedPayments.length + hmacFailures.length === 1 ? 'alert' : 'alerts'}
             </Badge>
           </div>
           {abuseFlagged.length === 0 && failedPayments.length === 0 && hmacFailures.length === 0 ? (
@@ -274,10 +275,12 @@ export function OverviewView({
                   key={evt.eventId}
                   className="admin-card-soft flex items-center justify-between gap-3 border-[#D9534A]/30 p-3"
                 >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5 truncate font-mono text-xs font-semibold text-[#E88A82]">
-                      <AlertTriangle className="h-3 w-3 shrink-0" />
-                      {evt.eventType} · {evt.razorpayPaymentId}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start gap-1.5 break-all font-mono text-xs font-semibold text-[#E88A82]">
+                      <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
+                      <span>
+                        {evt.eventType} · {evt.razorpayPaymentId}
+                      </span>
                     </div>
                     <div className="truncate text-xs text-[#A9A59B]">{evt.accountEmail}</div>
                   </div>

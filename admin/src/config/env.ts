@@ -9,15 +9,16 @@ export interface AdminEnv {
   isConfigured: boolean;
 }
 
-function readEnv(key: 'VITE_SUPABASE_URL' | 'VITE_SUPABASE_ANON_KEY' | 'VITE_ADMIN_API_URL'): string {
-  const raw = import.meta.env[key];
+function readStaticEnv(raw: unknown): string {
   return typeof raw === 'string' ? raw.trim() : '';
 }
 
 export const ADMIN_ENV: AdminEnv = (() => {
-  const supabaseUrl = readEnv('VITE_SUPABASE_URL');
-  const supabaseAnonKey = readEnv('VITE_SUPABASE_ANON_KEY');
-  const adminApiUrl = readEnv('VITE_ADMIN_API_URL').replace(/\/+$/, '');
+  // Use static property access so Vite only inlines these 3 approved public keys
+  // and never serializes the entire import.meta.env object into the bundle.
+  const supabaseUrl = readStaticEnv(import.meta.env.VITE_SUPABASE_URL);
+  const supabaseAnonKey = readStaticEnv(import.meta.env.VITE_SUPABASE_ANON_KEY);
+  const adminApiUrl = readStaticEnv(import.meta.env.VITE_ADMIN_API_URL).replace(/\/+$/, '');
   return {
     supabaseUrl,
     supabaseAnonKey,
@@ -33,6 +34,6 @@ export const IDLE_WARNING_MS = 60 * 1000; // 60-second pre-lock warning countdow
  * Preview/mock mode is strictly DEV-only.
  * Production builds must NEVER fall back to simulated data.
  */
-export function canUsePreviewMode(isDev: boolean = Boolean(import.meta.env?.DEV)): boolean {
+export function canUsePreviewMode(isDev: boolean = Boolean(import.meta.env.DEV)): boolean {
   return isDev;
 }

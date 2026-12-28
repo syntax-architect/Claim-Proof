@@ -163,7 +163,7 @@ export function AccountsView({
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search email, phone, business, jti…"
+                placeholder="Search email, JTI, phone…"
                 aria-label="Search accounts"
                 className="w-full bg-transparent text-xs text-[#F2EFE8] placeholder:text-[#8F8B82] focus:outline-none"
               />
@@ -188,7 +188,64 @@ export function AccountsView({
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Mobile card list */}
+        <div className="divide-y divide-[#E8E2D4]/10 md:hidden">
+          {filtered.length === 0 ? (
+            <div className="px-4 py-8 text-center text-xs text-[#8F8B82]">
+              No accounts match your filter.
+            </div>
+          ) : (
+            filtered.map((acc) => (
+              <button
+                key={acc.id}
+                type="button"
+                onClick={() => onSelectAccount(acc)}
+                className="flex w-full flex-col gap-2.5 px-4 py-3.5 text-left transition active:bg-[#181A1F]"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-semibold text-[#F2EFE8]">
+                      {acc.businessName}
+                    </div>
+                    <div className="truncate text-[11px] text-[#A9A59B]">
+                      {acc.email}
+                    </div>
+                  </div>
+                  <Badge
+                    tone={
+                      acc.status === 'active'
+                        ? 'success'
+                        : acc.status === 'revoked'
+                          ? 'danger'
+                          : 'warn'
+                    }
+                  >
+                    {acc.status.toUpperCase()}
+                  </Badge>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <Badge tone="champagne">{TIER_LABELS[acc.plan]}</Badge>
+                    <span className="mono-tabular font-mono text-[11px] text-[#A9A59B]">
+                      {acc.seatsUsed}/{acc.seatsTotal} seats
+                    </span>
+                  </div>
+                  <div className="text-right">
+                    <div className="mono-tabular font-mono text-xs font-semibold text-[#F2EFE8]">
+                      {formatPaiseINR(acc.mrrPaise)}
+                    </div>
+                    <div className="mono-tabular font-mono text-[10px] text-[#E3C896]">
+                      {formatRelativeDays(acc.expiresAt)}
+                    </div>
+                  </div>
+                </div>
+              </button>
+            ))
+          )}
+        </div>
+
+        {/* Desktop table */}
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full min-w-[760px] text-left text-xs">
             <thead className="border-b border-[#E8E2D4]/12 bg-[#181A1F] text-[#8F8B82]">
               <tr>
@@ -274,13 +331,14 @@ export function AccountsView({
           aria-label={`Account details for ${selectedAccount.businessName}`}
         >
           <div className="flex h-full w-full max-w-xl flex-col border-l border-[#E8E2D4]/15 bg-[#121316] shadow-2xl">
-            <div className="flex items-start justify-between border-b border-[#E8E2D4]/12 p-5">
-              <div>
-                <h3 className="font-display text-xl font-bold text-[#F2EFE8]">
+            <div className="flex items-start justify-between gap-3 border-b border-[#E8E2D4]/12 p-4 sm:p-5">
+              <div className="min-w-0">
+                <h3 className="truncate font-display text-lg font-bold text-[#F2EFE8] sm:text-xl">
                   {selectedAccount.businessName}
                 </h3>
                 <p className="mt-0.5 text-xs text-[#A9A59B]">
-                  {selectedAccount.ownerName} · {selectedAccount.email} · {selectedAccount.phone}
+                  {selectedAccount.ownerName} · <span className="break-all">{selectedAccount.email}</span> ·{' '}
+                  <span className="whitespace-nowrap">{selectedAccount.phone}</span>
                 </p>
               </div>
               <button
@@ -290,13 +348,13 @@ export function AccountsView({
                   setModal('none');
                   onSelectAccount(null);
                 }}
-                className="rounded-lg p-1.5 text-[#8F8B82] hover:bg-[#1F2228] hover:text-[#F2EFE8]"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#8F8B82] hover:bg-[#1F2228] hover:text-[#F2EFE8]"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <div className="flex-1 space-y-5 overflow-y-auto p-5">
+            <div className="flex-1 space-y-5 overflow-y-auto p-4 pb-8 sm:p-5">
               {selectedAccount.abuseFlagged && (
                 <div
                   role="alert"
@@ -326,33 +384,33 @@ export function AccountsView({
                 <button
                   type="button"
                   onClick={() => openIssueModal(selectedAccount)}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#C9A45C] px-3 py-2 text-xs font-semibold text-[#14110A] hover:bg-[#B8923F]"
+                  className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-[#C9A45C] px-3 py-2 text-xs font-semibold text-[#14110A] hover:bg-[#B8923F]"
                 >
-                  <KeyRound className="h-3.5 w-3.5" /> Issue License
+                  <KeyRound className="h-3.5 w-3.5 shrink-0" /> Issue License
                 </button>
                 <button
                   type="button"
                   disabled={!selectedAccount.activeJti}
                   onClick={() => openUpdateModal(selectedAccount)}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#D4B483]/40 bg-[#D4B483]/12 px-3 py-2 text-xs font-semibold text-[#E3C896] hover:bg-[#D4B483]/20 disabled:opacity-40"
+                  className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#D4B483]/40 bg-[#D4B483]/12 px-3 py-2 text-xs font-semibold text-[#E3C896] hover:bg-[#D4B483]/20 disabled:opacity-40"
                 >
-                  <CalendarPlus className="h-3.5 w-3.5" /> Plan / Extend
+                  <CalendarPlus className="h-3.5 w-3.5 shrink-0" /> Plan / Extend
                 </button>
                 {selectedAccount.status === 'revoked' && onReinstateLicense ? (
                   <button
                     type="button"
                     disabled={!selectedAccount.activeJti}
                     onClick={openReinstateModal}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#6CC29A]/40 bg-[#6CC29A]/12 px-3 py-2 text-xs font-semibold text-[#6CC29A] hover:bg-[#6CC29A]/20 disabled:opacity-40"
+                    className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#6CC29A]/40 bg-[#6CC29A]/12 px-3 py-2 text-xs font-semibold text-[#6CC29A] hover:bg-[#6CC29A]/20 disabled:opacity-40"
                   >
-                    <RotateCcw className="h-3.5 w-3.5" /> Reinstate License
+                    <RotateCcw className="h-3.5 w-3.5 shrink-0" /> Reinstate License
                   </button>
                 ) : (
                   <button
                     type="button"
                     disabled={!selectedAccount.activeJti}
                     onClick={openRevokeModal}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#D9534A]/40 bg-[#D9534A]/12 px-3 py-2 text-xs font-semibold text-[#E88A82] hover:bg-[#D9534A]/20 disabled:opacity-40"
+                    className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#D9534A]/40 bg-[#D9534A]/12 px-3 py-2 text-xs font-semibold text-[#E88A82] hover:bg-[#D9534A]/20 disabled:opacity-40"
                   >
                     <Ban className="h-3.5 w-3.5" /> Revoke Key
                   </button>
@@ -454,7 +512,7 @@ export function AccountsView({
           {/* Confirmation Modals */}
           {modal === 'issue' && (
             <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4">
-              <div className="admin-card w-full max-w-lg space-y-4 p-6">
+              <div className="admin-card max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto p-5 sm:p-6">
                 <div className="flex items-center justify-between">
                   <h4 className="font-display text-lg font-bold text-[#F2EFE8]">
                     Issue New ES256 License
@@ -475,7 +533,7 @@ export function AccountsView({
 
                 {!issuedResult ? (
                   <>
-                    <div className="grid grid-cols-2 gap-3 text-xs">
+                    <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
                       <label className="space-y-1">
                         <span className="text-[#A9A59B]">Tier</span>
                         <select
@@ -532,7 +590,7 @@ export function AccountsView({
                           className="w-full rounded-lg border border-[#E8E2D4]/15 bg-[#0B0C0E] px-2.5 py-2 text-[#F2EFE8]"
                         />
                       </label>
-                      <label className="col-span-2 space-y-1">
+                      <label className="space-y-1 sm:col-span-2">
                         <span className="text-[#A9A59B]">Payment Reference / UTR (required)</span>
                         <input
                           type="text"
@@ -930,7 +988,7 @@ export function AccountsView({
 
       {modal === 'create_customer' && onCreateCustomer && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4">
-          <div className="admin-card w-full max-w-md space-y-4 p-6" role="dialog" aria-modal="true" aria-labelledby="add-customer-title">
+          <div className="admin-card max-h-[90vh] w-full max-w-md space-y-4 overflow-y-auto p-5 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="add-customer-title">
             <div className="flex items-center justify-between">
               <h4 id="add-customer-title" className="font-display text-lg font-bold text-[#F2EFE8]">
                 Add Customer Account

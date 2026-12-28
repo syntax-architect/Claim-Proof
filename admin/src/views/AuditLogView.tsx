@@ -37,28 +37,28 @@ export function AuditLogView({ entries }: { entries: AuditLogEntry[] }) {
 
   return (
     <div className="admin-card overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E8E2D4]/12 p-5">
-        <div>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E8E2D4]/12 p-4 sm:p-5">
+        <div className="min-w-0">
           <h2 className="font-display text-lg font-bold text-[#F2EFE8]">Immutable Audit Log</h2>
           <p className="text-xs text-[#A9A59B]">
             Append-only timeline of every admin action with before/after JSON diffs (IST).
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full items-center gap-2 sm:w-auto">
           <input
             type="text"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             placeholder="Filter actor, action, target…"
             aria-label="Filter audit log"
-            className="rounded-xl border border-[#E8E2D4]/15 bg-[#0B0C0E] px-3 py-1.5 text-xs text-[#F2EFE8] placeholder:text-[#8F8B82] focus:border-[#D4B483] focus:outline-none"
+            className="min-w-0 flex-1 rounded-xl border border-[#E8E2D4]/15 bg-[#0B0C0E] px-3 py-2 text-xs text-[#F2EFE8] placeholder:text-[#8F8B82] focus:border-[#D4B483] focus:outline-none sm:w-56 sm:flex-none"
           />
           <button
             type="button"
             onClick={handleExport}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#D4B483]/40 bg-[#D4B483]/12 px-3 py-1.5 text-xs font-semibold text-[#E3C896] hover:bg-[#D4B483]/20"
+            className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#D4B483]/40 bg-[#D4B483]/12 px-3 py-1.5 text-xs font-semibold text-[#E3C896] hover:bg-[#D4B483]/20"
           >
-            <Download className="h-3.5 w-3.5" /> Export CSV
+            <Download className="h-3.5 w-3.5 shrink-0" /> Export CSV
           </button>
         </div>
       </div>
@@ -70,17 +70,17 @@ export function AuditLogView({ entries }: { entries: AuditLogEntry[] }) {
           </div>
         ) : (
           filtered.map((entry) => (
-          <div key={entry.id} className="space-y-2 p-5">
+          <div key={entry.id} className="space-y-2 p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <Badge tone="champagne">{entry.action}</Badge>
-                <span className="text-xs font-semibold text-[#F2EFE8]">{entry.target}</span>
+                <span className="break-all text-xs font-semibold text-[#F2EFE8]">{entry.target}</span>
               </div>
               <span className="mono-tabular font-mono text-[11px] text-[#8F8B82]">
                 {formatIST(entry.createdAt)}
               </span>
             </div>
-            <div className="text-xs text-[#A9A59B]">
+            <div className="break-words text-xs text-[#A9A59B]">
               Actor: <span className="font-mono text-[#F2EFE8]">{entry.actorEmail}</span>
               {entry.reason ? ` · Reason: ${entry.reason}` : ''}
             </div>

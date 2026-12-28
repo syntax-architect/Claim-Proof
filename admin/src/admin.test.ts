@@ -484,9 +484,9 @@ describe('SABOOT Admin Control Plane helpers & security config', () => {
     cleanup();
 
     render(createElement(PaymentsView, { webhooks: events, onReconcile: vi.fn() }));
-    expect(screen.getByText('pay_live_900')).toBeTruthy();
-    expect(screen.getByText('₹4,499')).toBeTruthy();
-    expect(screen.getByText('ClaimRadar Pro')).toBeTruthy();
+    expect(screen.getAllByText('pay_live_900').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('₹4,499').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('ClaimRadar Pro').length).toBeGreaterThanOrEqual(1);
     cleanup();
 
     render(createElement(AuditLogView, { entries: logs }));
@@ -752,6 +752,6 @@ describe('SABOOT Admin Control Plane helpers & security config', () => {
     expect((screen.getByRole('button', { name: /Clear Abuse Flag/i }) as HTMLButtonElement).disabled).toBe(true);
 
     fireEvent.change(screen.getByLabelText('Search accounts'), { target: { value: 'zzzz-no-match' } });
-    expect(screen.getByText('No accounts match your filter.')).toBeTruthy();
+    expect(screen.getAllByText('No accounts match your filter.').length).toBeGreaterThanOrEqual(1);
   });
 });

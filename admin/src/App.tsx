@@ -316,16 +316,26 @@ export default function App() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E8E2D4]/12 bg-[#121316]/90 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-2">
-            <span className="font-display text-base font-bold text-[#F2EFE8]">
+        <header className="flex items-center justify-between gap-2 border-b border-[#E8E2D4]/12 bg-[#121316]/90 px-3 py-2.5 sm:gap-3 sm:px-6 sm:py-3">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="truncate font-display text-sm font-bold text-[#F2EFE8] sm:text-base">
               {NAV_ITEMS.find((n) => n.id === tab)?.label}
             </span>
             {session.previewMode && (
-              <Badge tone="warn">SIMULATED PREVIEW — NO LIVE WRITES</Badge>
+              <span className="hidden sm:inline-flex">
+                <Badge tone="warn">SIMULATED PREVIEW — NO LIVE WRITES</Badge>
+              </span>
             )}
           </div>
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+            <button
+              type="button"
+              onClick={() => setCommandOpen(true)}
+              aria-label="Open command search"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#E8E2D4]/15 bg-[#181A1F] text-[#D4B483] hover:border-[#D4B483]/45 hover:text-[#F2EFE8] sm:hidden"
+            >
+              <Search className="h-4 w-4" />
+            </button>
             <button
               type="button"
               onClick={() => setCommandOpen(true)}
@@ -344,24 +354,26 @@ export default function App() {
             <button
               type="button"
               onClick={() => void signOut('Session locked manually by administrator.')}
-              className="inline-flex items-center gap-1 rounded-lg border border-[#D4B483]/35 bg-[#D4B483]/10 px-2.5 py-1 text-xs font-semibold text-[#E3C896] hover:bg-[#D4B483]/20"
+              className="inline-flex min-h-[36px] shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-[#D4B483]/35 bg-[#D4B483]/10 px-2.5 py-1 text-xs font-semibold text-[#E3C896] hover:bg-[#D4B483]/20"
             >
-              <Lock className="h-3 w-3" /> Lock Now
+              <Lock className="h-3 w-3 shrink-0" /> Lock Now
             </button>
           </div>
         </header>
 
         {/* System Health & Environment Strip */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E8E2D4]/10 bg-[#0F1013] px-4 py-1.5 font-mono text-[10px] text-[#8F8B82] sm:px-6">
-          <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-[#E8E2D4]/10 bg-[#0F1013] px-3 py-1.5 font-mono text-[10px] text-[#8F8B82] sm:px-6">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5">
             <span>
               API:{' '}
               <strong className={apiError ? 'text-[#E88A82]' : 'text-[#6CC29A]'}>
                 {session.previewMode
                   ? 'SIMULATED'
-                  : apiLatencyMs !== null
-                    ? `${apiLatencyMs}ms`
-                    : 'CONNECTED'}
+                  : apiError
+                    ? 'ERROR'
+                    : apiLatencyMs !== null
+                      ? `${apiLatencyMs}ms`
+                      : 'CONNECTED'}
               </strong>
             </span>
             <span>
@@ -397,23 +409,40 @@ export default function App() {
           </div>
         )}
 
-        {/* Mobile nav */}
-        <div className="flex gap-1 overflow-x-auto border-b border-[#E8E2D4]/12 bg-[#121316] px-3 py-2 md:hidden">
-          {NAV_ITEMS.map(({ id, label }) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setTab(id)}
-              className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold ${
-                tab === id ? 'bg-[#D4B483]/15 text-[#E3C896]' : 'text-[#A9A59B]'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        {/* Mobile bottom thumb-friendly navigation bar */}
+        <nav
+          aria-label="Mobile navigation"
+          className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-[#E8E2D4]/15 bg-[#121316]/95 px-1 py-1.5 backdrop-blur-md md:hidden"
+          style={{ paddingBottom: 'max(0.375rem, env(safe-area-inset-bottom))' }}
+        >
+          {NAV_ITEMS.map(({ id, icon: Icon }) => {
+            const shortLabel =
+              id === 'overview'
+                ? 'Overview'
+                : id === 'accounts'
+                  ? 'Accounts'
+                  : id === 'payments'
+                    ? 'Payments'
+                    : id === 'audit'
+                      ? 'Audit'
+                      : 'System';
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setTab(id)}
+                className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-[10px] font-semibold transition ${
+                  tab === id ? 'bg-[#D4B483]/15 text-[#E3C896]' : 'text-[#8F8B82] hover:text-[#F2EFE8]'
+                }`}
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                <span className="truncate">{shortLabel}</span>
+              </button>
+            );
+          })}
+        </nav>
 
-        <main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6">
+        <main className="mx-auto w-full max-w-7xl flex-1 p-3 pb-24 sm:p-6 md:pb-6">
           {apiError && (
             <div
               role="alert"

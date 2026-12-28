@@ -18,7 +18,7 @@ export function Badge({
   };
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold tracking-wide ${styles[tone]}`}
+      className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-2 py-0.5 text-[11px] font-semibold tracking-wide ${styles[tone]}`}
     >
       {children}
     </span>
@@ -47,18 +47,18 @@ export function KpiCard({
             ? 'text-[#9DB1C6]'
             : 'text-[#F2EFE8]';
   return (
-    <div className="admin-card relative overflow-hidden p-5">
+    <div className="admin-card relative min-w-0 overflow-hidden p-3.5 sm:p-5">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#D4B483]/45 to-transparent"
       />
-      <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#8F8B82]">
+      <div className="truncate text-[10px] font-semibold uppercase tracking-[0.12em] text-[#8F8B82] sm:text-[11px] sm:tracking-[0.14em]">
         {label}
       </div>
-      <div className={`mono-tabular mt-2 font-display text-2xl font-bold ${valueTone}`}>
+      <div className={`mono-tabular mt-1.5 truncate font-display text-lg font-bold sm:mt-2 sm:text-2xl ${valueTone}`}>
         {value}
       </div>
-      {sub && <div className="mt-1 text-xs text-[#A9A59B]">{sub}</div>}
+      {sub && <div className="mt-1 line-clamp-2 text-[11px] text-[#A9A59B] sm:text-xs">{sub}</div>}
     </div>
   );
 }

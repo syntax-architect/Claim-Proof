@@ -24,12 +24,12 @@ export function SystemControlsView({
           <KeyRound className="h-4 w-4 text-[#D4B483]" />
           <span>Signing Key &amp; Milestone Gate</span>
         </div>
-        <div className="admin-card-soft flex items-center justify-between p-4">
-          <div>
+        <div className="admin-card-soft flex flex-wrap items-center justify-between gap-2 p-4">
+          <div className="min-w-0">
             <div className="text-[11px] uppercase tracking-wider text-[#8F8B82]">
               Active LICENSE_JWT_KID
             </div>
-            <div className="mt-1 font-mono text-sm font-bold text-[#E3C896]">
+            <div className="mt-1 break-all font-mono text-sm font-bold text-[#E3C896]">
               {state.activeJwtKid}
             </div>
           </div>
@@ -39,7 +39,7 @@ export function SystemControlsView({
         </div>
 
         <div className="admin-card-soft space-y-2 p-4">
-          <div className="flex items-center justify-between text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="font-semibold text-[#F2EFE8]">
               Razorpay Subscriptions Unlock Gate
             </span>
@@ -100,12 +100,14 @@ export function SystemControlsView({
                 <div className="text-xs font-semibold text-[#F2EFE8]">{label}</div>
                 <div className="mt-0.5 text-[11px] text-[#8F8B82]">{hint}</div>
               </label>
-              <input
+              <button
                 id={inputId}
-                type="checkbox"
-                checked={checked}
+                type="button"
+                role="switch"
+                aria-checked={checked}
+                aria-label={label}
                 disabled={pendingKey === key}
-                onChange={async () => {
+                onClick={async () => {
                   setToggleError(null);
                   setPendingKey(key);
                   try {
@@ -118,8 +120,18 @@ export function SystemControlsView({
                     setPendingKey(null);
                   }
                 }}
-                className="h-4 w-4 cursor-pointer accent-[#C9A45C] disabled:opacity-40"
-              />
+                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition disabled:opacity-40 ${
+                  checked
+                    ? 'border-[#D4B483]/60 bg-[#C9A45C]'
+                    : 'border-[#E8E2D4]/20 bg-[#1F2228]'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-[#F2EFE8] shadow transition ${
+                    checked ? 'translate-x-6' : 'translate-x-1'
+                  }`}
+                />
+              </button>
             </div>
           );
         })}

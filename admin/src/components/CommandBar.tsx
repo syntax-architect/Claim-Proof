@@ -67,7 +67,7 @@ export function CommandBar({
       role="dialog"
       aria-modal="true"
       aria-label="Global Command Search"
-      className="fixed inset-0 z-[70] flex items-start justify-center bg-black/70 p-4 pt-20 backdrop-blur-sm"
+      className="fixed inset-0 z-[70] flex items-start justify-center bg-black/70 p-3 pt-4 backdrop-blur-sm sm:p-4 sm:pt-20"
     >
       <button
         type="button"
@@ -83,7 +83,7 @@ export function CommandBar({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search customers, email, phone, JTI, Razorpay payment ID, UTR…"
+            placeholder="Search email, JTI, payment ID, UTR…"
             aria-label="Command bar search input"
             className="w-full bg-transparent text-sm text-[#F2EFE8] placeholder:text-[#8F8B82] focus:outline-none"
           />

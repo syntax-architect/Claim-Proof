@@ -858,7 +858,7 @@ export const adminApi = {
     if (!raw?.customer) {
       throw new AdminApiError('Server did not return the created customer.', 502, 'INVALID_CUSTOMER_RESPONSE');
     }
-    return mapRawCustomerToAccount(raw.customer);
+    return mapRawCustomerToAdminAccount(raw.customer);
   },
   updateLicense: (opts: AdminApiCallOpts, jti: string, body: UpdateLicensePayload) => {
     const payload: Record<string, unknown> = {};

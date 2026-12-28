@@ -1176,4 +1176,139 @@ describe('admin-api security guards & control plane mutations', () => {
     );
     expect(badUri.status).toBe(400);
   });
+
+  it('POST /customers creates a customer with audit log, validates fields, and rejects duplicate emails (409)', async () => {
+    const customers: CustomerRow[] = [];
+    const auditLogs: AuditLogInput[] = [];
+    const nowIso = '2026-12-28T08:00:00.000Z';
+
+    const db: AdminDbAdapter = {
+      async listCustomers({ search }) {
+        const filtered = search
+          ? customers.filter((c) => c.email.toLowerCase().includes(search.toLowerCase()))
+          : customers;
+        return { customers: filtered, total: filtered.length };
+      },
+      async createCustomer(row) {
+        const created: CustomerRow = {
+          id: `cust-${customers.length + 1}`,
+          email: row.email,
+          business_name: row.business_name ?? null,
+          phone: row.phone ?? null,
+          notes: row.notes ?? null,
+          status: row.status ?? 'active',
+          gstin: null,
+          created_at: nowIso,
+          updated_at: nowIso
+        };
+        customers.push(created);
+        return created;
+      },
+      async getCustomerById() {
+        return null;
+      },
+      async listLicenses() {
+        return [];
+      },
+      async getLicenseByJti() {
+        return null;
+      },
+      async createLicense() {
+        throw new Error('unused');
+      },
+      async updateLicenseByJti() {
+        return null;
+      },
+      async upsertRevocation() {
+        throw new Error('unused');
+      },
+      async deleteRevocation() {
+        return null;
+      },
+      async listRevocations() {
+        return [];
+      },
+      async getDeviceById() {
+        return null;
+      },
+      async deleteDeviceById() {
+        return null;
+      },
+      async listWebhooks() {
+        return { webhooks: [], total: 0 };
+      },
+      async getWebhookById() {
+        return null;
+      },
+      async updateWebhookPayload() {
+        return null;
+      },
+      async insertAuditLog(entry) {
+        auditLogs.push(entry);
+        return { ...entry, id: `aud-${auditLogs.length}`, created_at: nowIso };
+      },
+      async listAuditLogs() {
+        return { logs: [], total: 0 };
+      }
+    };
+
+    const aal2Token = makeFakeJwt({ aal: 'aal2', sub: 'admin-1', email: ALLOWED_EMAIL });
+    const opts = {
+      db,
+      allowedOrigin: ALLOWED_ORIGIN,
+      allowedEmails: [ALLOWED_EMAIL],
+      verifyAuthUser: async () => ({
+        id: 'admin-1',
+        email: ALLOWED_EMAIL,
+        app_metadata: { role: 'super_admin' }
+      }),
+      rateLimiter: new SlidingWindowRateLimiter(100, 60_000),
+      signingKeyJwk: null,
+      kid: 'test-kid'
+    };
+
+    const post = (body: unknown) =>
+      handleAdminApiRequest(
+        new Request('https://api.saboot.in/admin-api/customers', {
+          method: 'POST',
+          headers: {
+            origin: ALLOWED_ORIGIN,
+            authorization: `Bearer ${aal2Token}`,
+            'content-type': 'application/json'
+          },
+          body: JSON.stringify(body)
+        }),
+        opts
+      );
+
+    // 1. Valid creation -> 201 + audit log
+    const createdRes = await post({
+      email: 'Owner@Example.com',
+      business_name: 'SABOOT Owner',
+      phone: '+91 9900112233',
+      notes: 'Owner test account'
+    });
+    expect(createdRes.status).toBe(201);
+    const createdBody = (await createdRes.json()) as { ok: boolean; customer: CustomerRow };
+    expect(createdBody.ok).toBe(true);
+    expect(createdBody.customer.email).toBe('owner@example.com');
+    expect(auditLogs).toHaveLength(1);
+    expect(auditLogs[0].action).toBe('customer.created');
+
+    // 2. Duplicate email (case-insensitive) -> 409
+    const dupRes = await post({ email: 'owner@example.com' });
+    expect(dupRes.status).toBe(409);
+
+    // 3. Invalid email -> 400
+    const badEmailRes = await post({ email: 'not-an-email' });
+    expect(badEmailRes.status).toBe(400);
+
+    // 4. Unknown extra field -> 400
+    const extraFieldRes = await post({ email: 'new@example.com', is_admin: true });
+    expect(extraFieldRes.status).toBe(400);
+
+    // 5. Invalid phone -> 400
+    const badPhoneRes = await post({ email: 'new2@example.com', phone: 'abc' });
+    expect(badPhoneRes.status).toBe(400);
+  });
 });

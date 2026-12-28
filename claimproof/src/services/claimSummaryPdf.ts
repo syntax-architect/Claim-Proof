@@ -33,8 +33,16 @@ export interface ClaimSummaryPdfInput {
 }
 
 function hasNonAsciiChars(str: string): boolean {
-  for (let i = 0; i < str.length; i++) {
-    if (str.charCodeAt(i) > 127) return true;
+  // Normalize common English typography so ₹ / em-dash / quotes stay crisp selectable PDF text
+  const normalized = str
+    .replace(/₹/g, 'Rs.')
+    .replace(/[—–]/g, '-')
+    .replace(/[·•]/g, '|')
+    .replace(/[‘’]/g, "'")
+    .replace(/[“”]/g, '"')
+    .replace(/[✓✔]/g, '[x]');
+  for (let i = 0; i < normalized.length; i++) {
+    if (normalized.charCodeAt(i) > 127) return true;
   }
   return false;
 }
@@ -115,6 +123,14 @@ function sanitizePdfText(str: string): string {
       out += '[x]';
     } else if (ch === '₹') {
       out += 'Rs.';
+    } else if (ch === '—' || ch === '–') {
+      out += '-';
+    } else if (ch === '·' || ch === '•') {
+      out += '|';
+    } else if (ch === '‘' || ch === '’') {
+      out += "'";
+    } else if (ch === '“' || ch === '”') {
+      out += '"';
     } else if (code >= 0x20 && code <= 0x7e) {
       out += ch;
     } else {

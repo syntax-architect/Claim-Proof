@@ -518,6 +518,13 @@ export interface AdminDbAdapter {
     payments: PaymentRow[];
     webhooks: WebhookEventRow[];
   } | null>;
+  createCustomer?(row: {
+    email: string;
+    business_name?: string | null;
+    phone?: string | null;
+    notes?: string | null;
+    status?: string;
+  }): Promise<CustomerRow>;
   listLicenses(filters?: { status?: string; limit?: number }): Promise<LicenseRow[]>;
   getLicenseByJti(jti: string): Promise<LicenseRow | null>;
   createLicense(row: Partial<LicenseRow> & { jti: string; plan: string; status: string }): Promise<LicenseRow>;
@@ -1320,6 +1327,77 @@ export async function handleAdminApiRequest(
       };
     });
     return makeJsonResponse({ ok: true, customers, total: result.total }, 200, cors.headers);
+  }
+
+  // ── POST /customers ────────────────────────────────────────────────────
+  if (method === 'POST' && path === '/customers') {
+    const parsedReq = await readBoundedAdminBody(req);
+    if (!parsedReq.ok) {
+      return makeJsonResponse({ ok: false, error: parsedReq.error }, parsedReq.status, cors.headers);
+    }
+    const body = parsedReq.body;
+    const strict = validateStrictObject(body, ['email', 'business_name', 'phone', 'notes', 'status']);
+    if (!strict.ok) {
+      return makeJsonResponse({ ok: false, error: strict.error }, 400, cors.headers);
+    }
+
+    const email = sanitizeAdminText(body.email, 254).toLowerCase();
+    if (!email || !isValidEmail(email)) {
+      return makeJsonResponse({ ok: false, error: 'A valid customer email is required.' }, 400, cors.headers);
+    }
+
+    const businessName = body.business_name !== undefined && body.business_name !== null
+      ? sanitizeAdminText(body.business_name, 160) || null
+      : null;
+
+    let phone: string | null = null;
+    if (body.phone !== undefined && body.phone !== null && String(body.phone).trim() !== '') {
+      const cleanPhone = sanitizeAdminText(body.phone, 24);
+      if (!isValidPhone(cleanPhone)) {
+        return makeJsonResponse({ ok: false, error: 'Invalid phone number format.' }, 400, cors.headers);
+      }
+      phone = cleanPhone;
+    }
+
+    const notes = body.notes !== undefined && body.notes !== null
+      ? sanitizeAdminText(body.notes, 500) || null
+      : null;
+
+    const status = body.status === undefined || body.status === null ? 'active' : String(body.status);
+    if (!['active', 'suspended', 'churned'].includes(status)) {
+      return makeJsonResponse({ ok: false, error: 'Invalid customer status.' }, 400, cors.headers);
+    }
+
+    if (!options.db.createCustomer) {
+      return makeJsonResponse({ ok: false, error: 'Customer creation is not enabled on this server.' }, 501, cors.headers);
+    }
+
+    // Prevent duplicate email cleanly
+    const existing = await options.db.listCustomers({ search: email, limit: 10, offset: 0 });
+    if (existing.customers.some((c) => c.email.toLowerCase() === email)) {
+      return makeJsonResponse({ ok: false, error: `Customer "${email}" already exists.` }, 409, cors.headers);
+    }
+
+    const created = await options.db.createCustomer({
+      email,
+      business_name: businessName,
+      phone,
+      notes,
+      status
+    });
+
+    await options.db.insertAuditLog({
+      actor_id: admin.userId,
+      actor_email: admin.email,
+      action: 'customer.created',
+      target_type: 'customer',
+      target_id: created.id,
+      before_state: null,
+      after_state: { email: created.email, business_name: created.business_name, status: created.status },
+      ip_hash: admin.ipHash
+    });
+
+    return makeJsonResponse({ ok: true, customer: created }, 201, cors.headers);
   }
 
   // ── GET /customers/:id ─────────────────────────────────────────────────

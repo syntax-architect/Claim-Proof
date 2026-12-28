@@ -1,4 +1,4 @@
-import { useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { Camera, Eraser, FileSignature, FileDown } from 'lucide-react';
 import { useI18n } from '../../lib/i18n';
 import { downloadBlob } from '../../lib/utils';
@@ -17,8 +17,18 @@ export function HandoverCustodyModal({ open, onClose, labels }: HandoverCustodyM
   const { t } = useI18n();
   const toast = useToast();
 
-  const couriers = Array.from(new Set(labels.map((l) => l.courier))).sort();
+  const couriers = useMemo(
+    () => Array.from(new Set(labels.map((l) => l.courier))).sort(),
+    [labels]
+  );
   const [courier, setCourier] = useState<string>(couriers[0] || 'All');
+
+  useEffect(() => {
+    if (!open) return;
+    if (courier !== 'All' && !couriers.includes(courier as ExtractedLabel['courier'])) {
+      setCourier(couriers[0] || 'All');
+    }
+  }, [open, couriers, courier]);
   const [agentName, setAgentName] = useState('');
   const [agentPhone, setAgentPhone] = useState('');
   const [agentIdCode, setAgentIdCode] = useState('');

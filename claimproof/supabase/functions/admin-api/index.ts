@@ -99,6 +99,22 @@ Deno.serve(async (req: Request): Promise<Response> => {
       };
     },
 
+    async createCustomer(row) {
+      const { data, error } = await supabase
+        .from('cp_customers')
+        .insert({
+          email: row.email,
+          business_name: row.business_name ?? null,
+          phone: row.phone ?? null,
+          notes: row.notes ?? null,
+          status: row.status ?? 'active'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      return data as CustomerRow;
+    },
+
     async getCustomerById(id: string) {
       const { data: customer, error: cErr } = await supabase
         .from('cp_customers')

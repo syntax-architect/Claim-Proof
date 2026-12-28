@@ -769,14 +769,16 @@ export function VideoRecorderStation({ className }: { className?: string }) {
             playErrorBeep();
             toast.error(
               'Camera disconnected mid-recording',
-              'The camera was unplugged or lost signal. In-progress footage was safely preserved in the vault.'
+              'The camera was unplugged or lost signal. Saving in-progress footage safely to your vault.'
             );
-            void emergencySaveRef.current?.('camera_disconnected');
             setCameraError('device_unplugged');
             setMode('demo');
-            setStage('idle');
-            setRecordingStartedAt(null);
-            setParcel(null);
+            setStage('saving');
+            void Promise.resolve(emergencySaveRef.current?.('camera_disconnected')).finally(() => {
+              setStage('idle');
+              setRecordingStartedAt(null);
+              setParcel(null);
+            });
           }
         },
         { maxDurationSec }

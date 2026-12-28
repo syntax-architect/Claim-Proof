@@ -659,8 +659,11 @@ export function ClaimRadarDashboard({ className }: { className?: string }) {
   const won = claims.filter((c) => c.status === 'won');
 
   const isFreePreview = !hasPaidClaimRadar && freePreviewEnabled;
+  const prioritizedClaims: ClaimItem[] = isFreePreview
+    ? [...pending, ...claims.filter((c) => c.status !== 'pending' && c.status !== 'prepared')]
+    : claims;
   const visibleClaims: ClaimItem[] = isFreePreview
-    ? claims.slice(0, FREE_ACTIVE_CLAIMS_LIMIT)
+    ? prioritizedClaims.slice(0, FREE_ACTIVE_CLAIMS_LIMIT)
     : claims;
   const displayClaims: ClaimItem[] = sampleClaim ? [sampleClaim, ...visibleClaims] : visibleClaims;
   const lockedClaimsCount = isFreePreview

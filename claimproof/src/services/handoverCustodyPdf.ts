@@ -190,8 +190,18 @@ export async function generateHandoverCustodyPdf(
 
   drawTableHeader();
 
+  const drawFooter = (p: typeof page) => {
+    p.drawText(
+      safeAscii(
+        `Generated locally by ${BRAND.name} (${BRAND.domain}) on ${formatIST(handoverAt)} - Zero cloud upload.`
+      ),
+      { x: margin, y: 20, size: 7.5, font: helv, color: muted }
+    );
+  };
+
   for (let i = 0; i < labels.length; i++) {
     if (y < margin + 170) {
+      drawFooter(page);
       page = pdfDoc.addPage([pageW, pageH]);
       y = pageH - margin;
       drawHeader();
@@ -351,12 +361,7 @@ export async function generateHandoverCustodyPdf(
   }
 
   // Footer
-  page.drawText(
-    safeAscii(
-      `Generated locally by ${BRAND.name} (${BRAND.domain}) on ${formatIST(handoverAt)} - Zero cloud upload.`
-    ),
-    { x: margin, y: 20, size: 7.5, font: helv, color: muted }
-  );
+  drawFooter(page);
 
   return pdfDoc.save();
 }

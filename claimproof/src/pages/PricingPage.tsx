@@ -316,19 +316,48 @@ export default function PricingPage() {
 
       {/* Current license status — compact on Free tier so plans stay above the fold */}
       {license.plan === 'free' ? (
-        <div className="flex flex-col gap-3 rounded-2xl border border-warn-500/35 bg-warn-500/10 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div
+          className={cn(
+            'flex flex-col gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center sm:justify-between',
+            isExpired
+              ? 'border-danger-500/40 bg-danger-500/10'
+              : 'border-warn-500/35 bg-warn-500/10'
+          )}
+        >
           <div className="flex min-w-0 items-start gap-3">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-warn-500/35 bg-warn-500/15 text-warn-300">
-              <ShieldCheck className="h-4.5 w-4.5" />
+            <span
+              className={cn(
+                'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border',
+                isExpired
+                  ? 'border-danger-500/40 bg-danger-500/15 text-danger-300'
+                  : 'border-warn-500/35 bg-warn-500/15 text-warn-300'
+              )}
+            >
+              {isExpired ? (
+                <AlertTriangle className="h-4.5 w-4.5" />
+              ) : (
+                <ShieldCheck className="h-4.5 w-4.5" />
+              )}
             </span>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-bold text-white">No paid license active</span>
-                <Badge tone="warn">Free Tier</Badge>
+                <span className="text-sm font-bold text-white">
+                  {license.subscriptionStatus === 'revoked'
+                    ? 'License revoked'
+                    : isExpired
+                      ? 'License expired'
+                      : 'No paid license active'}
+                </span>
+                <Badge tone={isExpired ? 'danger' : 'warn'}>
+                  {isExpired ? 'Free Tier Limits Active' : 'Free Tier'}
+                </Badge>
               </div>
               <p className="mt-0.5 text-xs leading-snug text-slate-300">
-                Unlimited standard labels &amp; {FREE_TIER_LIMITS.videosPerDay} videos/day free.
-                Upgrade below to stop losing money on rejected returns.
+                {license.subscriptionStatus === 'revoked'
+                  ? 'This workstation license was revoked and reverted to Free Tier limits. Contact support or activate a new key below. Your Vault videos stay safe.'
+                  : isExpired
+                    ? 'Your paid license has expired and reverted to Free Tier limits. Renew below or paste a new key to restore Pro tools. Your Vault videos stay safe.'
+                    : `Unlimited standard labels & ${FREE_TIER_LIMITS.videosPerDay} videos/day free. Upgrade below to stop losing money on rejected returns.`}
               </p>
             </div>
           </div>

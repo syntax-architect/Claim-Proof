@@ -66,7 +66,7 @@ export function OfflineActionModal({
               icon={KeyRound}
               onClick={() => {
                 onClose();
-                onOpenOfflineKey();
+                window.setTimeout(() => onOpenOfflineKey(), 0);
               }}
             >
               {t('offline.useKeyOffline')}

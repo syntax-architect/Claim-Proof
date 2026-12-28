@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -163,15 +163,21 @@ export function DisputeMessageStudio({
     [templateDef, disputeData, language]
   );
 
-  // Editable user text
+  // Editable user text (preserve saved initialText on mount)
   const [userText, setUserText] = useState<string>(initialText || renderResult.text);
+  const lastTemplateKeyRef = useRef<string>(`${category}:${language}`);
+  const onTextChangeRef = useRef(onTextChange);
+  onTextChangeRef.current = onTextChange;
 
-  // When template, language, or data changes, update user text if user hasn't explicitly customized it,
-  // or on language/template switch
+  // Reset editor text only when user switches category/language (never wipe initialText or edits)
   useEffect(() => {
-    setUserText(renderResult.text);
-    onTextChange?.(renderResult.text);
-  }, [renderResult.text, onTextChange]);
+    const key = `${category}:${language}`;
+    if (lastTemplateKeyRef.current !== key) {
+      lastTemplateKeyRef.current = key;
+      setUserText(renderResult.text);
+      onTextChangeRef.current?.(renderResult.text);
+    }
+  }, [category, language, renderResult.text]);
 
   const handleTextChange = (newVal: string) => {
     setUserText(newVal);
@@ -451,7 +457,7 @@ export function DisputeMessageStudio({
           claim={claim}
           dispatchRec={dispatchRec}
           returnRec={returnRec}
-          fullText={activeTab === 'preview' ? renderResult.text : userText}
+          fullText={userText}
         />
       )}
 
@@ -490,6 +496,7 @@ export function DisputeMessageStudio({
                     dispatchRec,
                     returnRec
                   });
+                  setActiveTab('edit');
                   handleTextChange(text);
                 }}
               >
@@ -511,9 +518,18 @@ export function DisputeMessageStudio({
                   sealId: dispatchRec?.sealId,
                   sha256: dispatchRec?.sha256
                 });
-                void navigator.clipboard?.writeText(msg).then(() => {
-                  toast.success(t('common.copied'));
-                });
+                if (!navigator.clipboard?.writeText) {
+                  toast.error(t('dispute.copyFailed'), t('dispute.copyFailedNextStep'));
+                  return;
+                }
+                void navigator.clipboard
+                  .writeText(msg)
+                  .then(() => {
+                    toast.success(t('common.copied'));
+                  })
+                  .catch(() => {
+                    toast.error(t('dispute.copyFailed'), t('dispute.copyFailedNextStep'));
+                  });
               }}
             >
               {t('escalation.whatsapp')}

@@ -19,6 +19,7 @@ SABOOT uses hardware-bound offline **ES256** licensing with **no per-gigabyte cl
 - **Limits:**
   - Basic label cropping: Unlimited (with SABOOT footer seal)
   - Proof videos: 5 / day (watermarked)
+  - Return unboxing trial: 1 free return unboxing video
   - ClaimRadar: 1 sample preview
   - Claim Kits: 1 trial Claim Kit
 - **Included features:**

@@ -10,12 +10,14 @@ import {
   RotateCcw,
   Search,
   ShieldCheck,
+  UserPlus,
   X
 } from 'lucide-react';
 import { TIER_LABELS } from '../lib/adminApi';
 import { formatIST, formatISTShort, formatPaiseINR, formatRelativeDays } from '../lib/format';
 import type {
   AdminAccount,
+  CreateCustomerRequest,
   IssueLicenseRequest,
   IssueLicenseResponse,
   PlanTier
@@ -31,7 +33,8 @@ export function AccountsView({
   onUpdatePlanOrExtend,
   onRevokeLicense,
   onReinstateLicense,
-  onClearAbuseFlag
+  onClearAbuseFlag,
+  onCreateCustomer
 }: {
   accounts: AdminAccount[];
   selectedAccount: AdminAccount | null;
@@ -49,9 +52,14 @@ export function AccountsView({
   onRevokeLicense: (accountId: string, reason: string) => Promise<void> | void;
   onReinstateLicense?: (accountId: string, reason: string) => Promise<void> | void;
   onClearAbuseFlag?: (accountId: string, reason: string) => Promise<void> | void;
+  onCreateCustomer?: (req: CreateCustomerRequest) => Promise<AdminAccount> | AdminAccount;
 }) {
   const [query, setQuery] = useState('');
-  const [modal, setModal] = useState<'none' | 'issue' | 'update' | 'revoke' | 'reinstate' | 'clear_abuse'>('none');
+  const [modal, setModal] = useState<'none' | 'create_customer' | 'issue' | 'update' | 'revoke' | 'reinstate' | 'clear_abuse'>('none');
+  const [newEmail, setNewEmail] = useState('');
+  const [newBusiness, setNewBusiness] = useState('');
+  const [newPhone, setNewPhone] = useState('');
+  const [newNotes, setNewNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
   const [unbindingDeviceId, setUnbindingDeviceId] = useState<string | null>(null);
@@ -148,16 +156,35 @@ export function AccountsView({
               manage seats, plans, and instant revocations.
             </p>
           </div>
-          <div className="flex w-full items-center gap-2 rounded-xl border border-[#E8E2D4]/15 bg-[#0B0C0E] px-3 py-2 sm:w-80">
-            <Search className="h-4 w-4 text-[#8F8B82]" />
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search email, phone, business, jti…"
-              aria-label="Search accounts"
-              className="w-full bg-transparent text-xs text-[#F2EFE8] placeholder:text-[#8F8B82] focus:outline-none"
-            />
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            <div className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-[#E8E2D4]/15 bg-[#0B0C0E] px-3 py-2 sm:w-72 sm:flex-none">
+              <Search className="h-4 w-4 text-[#8F8B82]" />
+              <input
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search email, phone, business, jti…"
+                aria-label="Search accounts"
+                className="w-full bg-transparent text-xs text-[#F2EFE8] placeholder:text-[#8F8B82] focus:outline-none"
+              />
+            </div>
+            {onCreateCustomer && (
+              <button
+                type="button"
+                data-testid="add-customer-btn"
+                onClick={() => {
+                  setNewEmail(query.includes('@') ? query.trim() : '');
+                  setNewBusiness('');
+                  setNewPhone('');
+                  setNewNotes('');
+                  setModalError(null);
+                  setModal('create_customer');
+                }}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#C9A45C] px-3.5 py-2 text-xs font-semibold text-[#14110A] transition hover:bg-[#D4B483]"
+              >
+                <UserPlus className="h-3.5 w-3.5" /> Add Customer
+              </button>
+            )}
           </div>
         </div>
 
@@ -898,6 +925,118 @@ export function AccountsView({
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {modal === 'create_customer' && onCreateCustomer && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4">
+          <div className="admin-card w-full max-w-md space-y-4 p-6" role="dialog" aria-modal="true" aria-labelledby="add-customer-title">
+            <div className="flex items-center justify-between">
+              <h4 id="add-customer-title" className="font-display text-lg font-bold text-[#F2EFE8]">
+                Add Customer Account
+              </h4>
+              <button
+                type="button"
+                aria-label="Close add customer modal"
+                disabled={submitting}
+                onClick={() => {
+                  setModalError(null);
+                  setModal('none');
+                }}
+                className="text-[#8F8B82] hover:text-[#F2EFE8] disabled:opacity-40"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="space-y-3 text-xs">
+              <label className="block space-y-1">
+                <span className="text-[#A9A59B]">Email (required)</span>
+                <input
+                  type="email"
+                  value={newEmail}
+                  onChange={(e) => setNewEmail(e.target.value)}
+                  placeholder="seller@gmail.com"
+                  className="w-full rounded-lg border border-[#E8E2D4]/15 bg-[#0B0C0E] px-2.5 py-2 text-[#F2EFE8] placeholder:text-[#8F8B82]"
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="text-[#A9A59B]">Business / Store Name</span>
+                <input
+                  type="text"
+                  value={newBusiness}
+                  onChange={(e) => setNewBusiness(e.target.value)}
+                  placeholder="e.g. Jaipur Looms"
+                  className="w-full rounded-lg border border-[#E8E2D4]/15 bg-[#0B0C0E] px-2.5 py-2 text-[#F2EFE8] placeholder:text-[#8F8B82]"
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="text-[#A9A59B]">Phone (optional)</span>
+                <input
+                  type="tel"
+                  value={newPhone}
+                  onChange={(e) => setNewPhone(e.target.value)}
+                  placeholder="+91 98XXXXXXXX"
+                  className="w-full rounded-lg border border-[#E8E2D4]/15 bg-[#0B0C0E] px-2.5 py-2 text-[#F2EFE8] placeholder:text-[#8F8B82]"
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="text-[#A9A59B]">Notes (optional)</span>
+                <input
+                  type="text"
+                  value={newNotes}
+                  onChange={(e) => setNewNotes(e.target.value)}
+                  placeholder="e.g. Owner test account"
+                  className="w-full rounded-lg border border-[#E8E2D4]/15 bg-[#0B0C0E] px-2.5 py-2 text-[#F2EFE8] placeholder:text-[#8F8B82]"
+                />
+              </label>
+            </div>
+            {modalError && (
+              <div className="rounded-lg border border-[#D9534A]/40 bg-[#D9534A]/10 px-3 py-2 text-xs text-[#F2A6A0]">
+                {modalError}
+              </div>
+            )}
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => {
+                  setModalError(null);
+                  setModal('none');
+                }}
+                className="rounded-xl border border-[#E8E2D4]/15 px-3.5 py-2 text-xs text-[#A9A59B] hover:text-[#F2EFE8] disabled:opacity-40"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                data-testid="confirm-add-customer-btn"
+                disabled={!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail.trim()) || submitting}
+                onClick={async () => {
+                  setModalError(null);
+                  setSubmitting(true);
+                  try {
+                    const created = await onCreateCustomer({
+                      email: newEmail.trim().toLowerCase(),
+                      businessName: newBusiness.trim() || undefined,
+                      phone: newPhone.trim() || undefined,
+                      notes: newNotes.trim() || undefined
+                    });
+                    setModal('none');
+                    setQuery(created.email);
+                    onSelectAccount(created);
+                  } catch (err: unknown) {
+                    setModalError(err instanceof Error ? err.message : 'Failed to add customer.');
+                  } finally {
+                    setSubmitting(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#C9A45C] px-4 py-2 text-xs font-semibold text-[#14110A] disabled:opacity-40"
+              >
+                {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                {submitting ? 'Adding…' : 'Add Customer'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

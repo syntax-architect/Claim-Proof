@@ -4,6 +4,7 @@ import type {
   AdminAccount,
   AdminOverviewResponse,
   AuditLogEntry,
+  CreateCustomerRequest,
   DeviceSeat,
   IssueLicenseRequest,
   IssueLicenseResponse,
@@ -843,6 +844,21 @@ export const adminApi = {
       expiresAt,
       whatsappTemplate
     };
+  },
+  createCustomer: async (opts: AdminApiCallOpts, body: CreateCustomerRequest) => {
+    const payload: Record<string, unknown> = { email: body.email.trim().toLowerCase() };
+    if (body.businessName?.trim()) payload.business_name = body.businessName.trim();
+    if (body.phone?.trim()) payload.phone = body.phone.trim();
+    if (body.notes?.trim()) payload.notes = body.notes.trim();
+    const raw = await adminFetch<{ ok?: boolean; customer?: Record<string, unknown> }>('/customers', {
+      ...opts,
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+    if (!raw?.customer) {
+      throw new AdminApiError('Server did not return the created customer.', 502, 'INVALID_CUSTOMER_RESPONSE');
+    }
+    return mapRawCustomerToAccount(raw.customer);
   },
   updateLicense: (opts: AdminApiCallOpts, jti: string, body: UpdateLicensePayload) => {
     const payload: Record<string, unknown> = {};

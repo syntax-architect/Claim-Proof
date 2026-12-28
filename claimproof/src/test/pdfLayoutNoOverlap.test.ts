@@ -346,6 +346,10 @@ describe('PDF Output Layout — Zero Overlaps & Zero Right-Edge Overflows', () =
       expect(findTextOverlaps(capture.texts)).toEqual([]);
       expect(findPartialBarCollisions(capture.texts, capture.rects)).toEqual([]);
       expect(findRightEdgeOverflows(capture.texts, 36)).toEqual([]);
+      // Every page (not just the last page) must include the footer
+      const pageCount = new Set(capture.texts.map((t) => t.pageIndex)).size;
+      const footerCount = capture.texts.filter((t) => t.text.includes('Zero cloud upload.')).length;
+      expect(footerCount).toBe(pageCount);
     } finally {
       capture.restore();
     }

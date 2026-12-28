@@ -439,6 +439,42 @@ export default function App() {
               accounts={accounts}
               selectedAccount={selectedAccount}
               onSelectAccount={(acc) => setSelectedAccountId(acc?.id ?? null)}
+              onCreateCustomer={async (req) => {
+                if (!session.previewMode) {
+                  if (!ADMIN_ENV.isConfigured) {
+                    const err = new Error('Admin API is not configured.');
+                    setApiError(err.message);
+                    throw err;
+                  }
+                  const created = await adminApi.createCustomer(
+                    { accessToken: session.accessToken },
+                    req
+                  );
+                  setApiError(null);
+                  setAccounts((prev) => [created, ...prev.filter((a) => a.id !== created.id)]);
+                  await refreshAuditLogs();
+                  return created;
+                }
+                const sim: AdminAccount = {
+                  id: `acc_${Date.now()}`,
+                  businessName: req.businessName || req.email,
+                  ownerName: req.businessName || req.email,
+                  email: req.email,
+                  phone: req.phone || '',
+                  plan: 'starter',
+                  status: 'expired',
+                  mrrPaise: 0,
+                  seatsUsed: 0,
+                  seatsTotal: 0,
+                  activeJti: '',
+                  expiresAt: Date.now(),
+                  devices: [],
+                  licenseHistory: []
+                };
+                setAccounts((prev) => [sim, ...prev]);
+                appendAudit('customer.created', req.email, null, { email: req.email, status: 'active' });
+                return sim;
+              }}
               onUnbindDevice={async (accountId, deviceId) => {
                 const target = accounts.find((a) => a.id === accountId);
                 const dev = target?.devices.find((d) => d.id === deviceId);

@@ -338,12 +338,21 @@ export function SmartLabelWorkbench() {
       note: 'Zero shipping labels extracted. No customer or order data included.'
     };
     const reportText = JSON.stringify(meta, null, 2);
-    void navigator.clipboard?.writeText(reportText).then(() => {
-      toast.success(
-        'Diagnostic info copied to clipboard',
-        'Only non-sensitive file names and sizes were copied. No customer or order data included.'
-      );
-    });
+    if (!navigator.clipboard?.writeText) {
+      toast.warn('Unable to auto-copy', 'Please try again in a secure browser tab.');
+      return;
+    }
+    void navigator.clipboard
+      .writeText(reportText)
+      .then(() => {
+        toast.success(
+          'Diagnostic info copied to clipboard',
+          'Only non-sensitive file names and sizes were copied. No customer or order data included.'
+        );
+      })
+      .catch(() => {
+        toast.warn('Unable to auto-copy', 'Clipboard permission was blocked by the browser.');
+      });
   }, [files, toast]);
 
   const displayLabels = useMemo(() => {
@@ -398,6 +407,14 @@ export function SmartLabelWorkbench() {
       iframe.style.height = '0';
       iframe.style.border = '0';
       iframe.src = url;
+      let cleaned = false;
+      const cleanup = () => {
+        if (cleaned) return;
+        cleaned = true;
+        URL.revokeObjectURL(url);
+        iframe.remove();
+      };
+      const fallbackTimer = setTimeout(cleanup, 60_000);
       iframe.onload = () => {
         try {
           iframe.contentWindow?.focus();
@@ -405,10 +422,8 @@ export function SmartLabelWorkbench() {
         } catch {
           downloadBlob(blob, doneInfo.fileName);
         }
-        setTimeout(() => {
-          URL.revokeObjectURL(url);
-          iframe.remove();
-        }, 60_000);
+        clearTimeout(fallbackTimer);
+        setTimeout(cleanup, 60_000);
       };
       document.body.appendChild(iframe);
     } catch {

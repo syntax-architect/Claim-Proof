@@ -118,6 +118,13 @@ export interface SystemFlagsResponse {
   auditLog?: AuditLogEntry;
 }
 
+export interface CreateCustomerRequest {
+  email: string;
+  businessName?: string;
+  phone?: string;
+  notes?: string;
+}
+
 export interface IssueLicenseRequest {
   accountId: string;
   plan: PlanTier;

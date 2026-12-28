@@ -290,7 +290,7 @@ export function PaymentStatusModal({
                 icon={KeyRound}
                 onClick={() => {
                   onClose();
-                  state.onPasteKey?.();
+                  window.setTimeout(() => state.onPasteKey?.(), 0);
                 }}
               >
                 {t('payment.ivePaidButton')}

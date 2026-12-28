@@ -111,6 +111,22 @@ describe('DisputeMessageStudio Component', () => {
     expect(counter.textContent).toContain(`${customText.length} characters`);
   });
 
+  it('preserves saved initialText on mount instead of overwriting with default template', () => {
+    const savedDraft = 'My saved custom draft note for this claim.';
+    renderStudio(
+      <DisputeMessageStudio
+        claim={mockClaim}
+        dispatchRec={mockDispatch}
+        initialText={savedDraft}
+        onTextChange={vi.fn()}
+      />
+    );
+
+    fireEvent.click(screen.getByTestId('tab-edit'));
+    const textarea = screen.getByTestId('dispute-textarea') as HTMLTextAreaElement;
+    expect(textarea.value).toBe(savedDraft);
+  });
+
   it('displays copy button and writes edited text to clipboard', async () => {
     const writeTextMock = vi.fn().mockResolvedValue(undefined);
     Object.assign(navigator, {
